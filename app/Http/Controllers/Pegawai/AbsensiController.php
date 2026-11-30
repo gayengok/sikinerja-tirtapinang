@@ -191,7 +191,6 @@ class AbsensiController extends Controller
                 'required',
                 'numeric',
                 'min:0',
-                'max:' . self::MAX_GPS_ACCURACY,
             ],
             'foto' => [
                 'required',
@@ -200,7 +199,6 @@ class AbsensiController extends Controller
                 'max:5120',
             ],
         ], [
-            'accuracy.max' => 'Akurasi lokasi melebihi 25 meter. Aktifkan Layanan lokasi dan Wi-Fi; laptop tanpa GPS fisik mungkin tetap kurang akurat.',
             'latitude.required' => 'Lokasi GPS belum tersedia.',
             'longitude.required' => 'Lokasi GPS belum tersedia.',
             'foto.required' => 'Foto presensi wajib diambil.',
@@ -212,6 +210,7 @@ class AbsensiController extends Controller
 
         $latitude = (float) $validated['latitude'];
         $longitude = (float) $validated['longitude'];
+        $accuracy = (float) $validated['accuracy'];
 
         $diLuarKantor = ! $this->isInsideGeofence($latitude, $longitude);
 
@@ -219,6 +218,13 @@ class AbsensiController extends Controller
             return back()->with(
                 'error',
                 'Presensi ditolak. Lokasi berada di luar area kantor. Jika menggunakan laptop, periksa Layanan lokasi Windows dan Wi-Fi; jangan kirim presensi sampai titik lokasi valid.'
+            );
+        }
+
+        if ($status !== 'dinas_luar' && $accuracy > self::MAX_GPS_ACCURACY) {
+            return back()->with(
+                'error',
+                'Akurasi lokasi melebihi 25 meter. Aktifkan Layanan lokasi dan Wi-Fi; laptop tanpa GPS fisik mungkin perlu menggunakan status Bekerja Di Luar.'
             );
         }
 

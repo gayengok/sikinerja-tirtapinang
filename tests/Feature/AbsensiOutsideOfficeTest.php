@@ -157,7 +157,7 @@ class AbsensiOutsideOfficeTest extends TestCase
             'jenis_presensi' => 'masuk',
             'latitude' => -2.1500000,
             'longitude' => 106.1013270,
-            'accuracy' => 10,
+            'accuracy' => 100,
             'foto' => UploadedFile::fake()->create('presensi.jpg', 10, 'image/jpeg'),
         ]);
 

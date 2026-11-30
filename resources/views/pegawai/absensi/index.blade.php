@@ -62,7 +62,8 @@
                 <div>
                     <strong>Perhatian Sistem</strong>
                     Presensi hanya diterima ketika koordinat perangkat berada di dalam area kantor.
-                    Aktifkan izin lokasi akurat dan kamera. Batas akurasi GPS maksimal 25 meter.
+                    Aktifkan izin lokasi dan kamera. Untuk presensi normal, batas akurasi GPS maksimal 25 meter;
+                    status Bekerja Di Luar dapat dicatat meskipun akurasi laptop terbatas.
                 </div>
             </div>
 
@@ -807,13 +808,16 @@
                 const { latitude, longitude, accuracy } = position.coords;
                 const inside = insideGeofence(latitude, longitude);
                 const outsideAllowed = statusInput.value === 'dinas_luar';
+                const accuracyValid = outsideAllowed
+                    ? !inside || accuracy <= MAX_ACCURACY
+                    : accuracy <= MAX_ACCURACY;
 
                 return (
                     Number.isFinite(latitude) &&
                     Number.isFinite(longitude) &&
                     Number.isFinite(accuracy) &&
                     accuracy >= 0 &&
-                    accuracy <= MAX_ACCURACY &&
+                    accuracyValid &&
                     (inside || outsideAllowed)
                 );
             };
@@ -861,7 +865,10 @@
                 const accurate = accuracy <= MAX_ACCURACY;
                 const fresh = isFresh(position);
                 const outsideAllowed = statusInput.value === 'dinas_luar';
-                const valid = (inside || outsideAllowed) && accurate && fresh;
+                const accuracyValid = outsideAllowed
+                    ? !inside || accurate
+                    : accurate;
+                const valid = (inside || outsideAllowed) && accuracyValid && fresh;
 
                 coordinates.textContent =
                     `${latitude.toFixed(7)}, ${longitude.toFixed(7)}`;
@@ -870,12 +877,12 @@
 
                 if (!fresh) {
                     locationTitle.textContent = 'GPS BELUM DIPERBARUI';
-                } else if (!accurate) {
-                    locationTitle.textContent = 'AKURASI GPS BELUM CUKUP';
                 } else if (!inside) {
                     locationTitle.textContent = outsideAllowed
                         ? 'LOKASI LUAR VALID UNTUK DINAS LUAR'
                         : 'LOKASI DI LUAR AREA KANTOR';
+                } else if (!accurate) {
+                    locationTitle.textContent = 'AKURASI GPS BELUM CUKUP';
                 } else {
                     locationTitle.textContent = 'LOKASI VALID DI DALAM AREA KANTOR';
                 }
@@ -891,7 +898,7 @@
                     setGpsStatus(
                         `${accuracyText} ${inside
                             ? 'Lokasi valid dan diperbarui otomatis.'
-                            : 'Lokasi luar diizinkan untuk status Bekerja Di Luar dan dicatat untuk verifikasi.'}`,
+                            : 'Lokasi luar diizinkan untuk status Bekerja Di Luar dan dicatat untuk verifikasi, meskipun akurasi laptop terbatas.'}`,
                         true
                     );
                 } else {

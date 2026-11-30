@@ -310,3 +310,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/profil-akun/foto', [\App\Http\Controllers\ProfileAkunController::class, 'updatePhoto'])
         ->name('profile.photo.update');
 });
+
+Route::get('/verifikasi/cuti/{token}', [\App\Http\Controllers\VerifikasiCutiController::class, 'show'])
+    ->where('token', '[a-f0-9]{64}')
+    ->middleware('throttle:30,1')
+    ->name('verifikasi.cuti');

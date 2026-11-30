@@ -274,75 +274,113 @@ class PengajuanCutiService
         int $userId,
         int $pengajuanId
     ): PengajuanCuti {
-        return DB::transaction(function () use ($userId, $pengajuanId) {
-            $pegawai = Pegawai::query()
-                ->where('user_id', $userId)
-                ->lockForUpdate()
-                ->firstOrFail();
+        if (DB::transactionLevel() !== 0) {
+            throw new \LogicException('Submit cuti wajib mengelola transaksi utama.');
+        }
 
-            $user = User::query()->lockForUpdate()->findOrFail($userId);
-            $this->validasiPemohon($user, $pegawai);
+        $penerbitan = app(PenerbitanSuratPermohonanCutiService::class);
+        $metadata = null;
+        $commitDimulai = false;
 
-            $pengajuan = PengajuanCuti::query()
-                ->lockForUpdate()
-                ->findOrFail($pengajuanId);
+        try {
+            DB::beginTransaction();
 
-            $this->validasiDraftMilikPemohon($pengajuan, $pegawai);
+            $pengajuan = $this->prosesSubmitDraft($userId, $pengajuanId);
 
-            $jenisCuti = JenisCuti::query()
-                ->lockForUpdate()
-                ->findOrFail($pengajuan->jenis_cuti_id);
-
-            $hasil = $this->validasiKebijakan(
-                $user,
-                $pegawai,
-                $jenisCuti,
-                $pengajuan->tanggal_mulai->toDateString(),
-                $pengajuan->tanggal_selesai->toDateString(),
-                $pengajuan->alasan,
-                $pengajuan->lampiran
-            );
-
-            $this->hierarkiService->tentukanHierarki($pegawai->getKey());
-
-            $this->bentrokService->validasiTidakBentrok(
-                $pegawai->getKey(),
-                $this->bentrokService->ambilTanggalDihitung($hasil['details']),
+            $penerbitan->terbitkanDalamTransaksi(
                 $pengajuanId,
-                true
+                $userId,
+                $metadata
             );
 
-            if (!$pengajuan->update([
-                'role_pemohon' => $user->role,
-                'jumlah_hari_diajukan' => $hasil['jumlah_hari_diajukan'],
-                'kebijakan_snapshot' => $this->kuotaService->snapshotKebijakan($jenisCuti),
-                'pemohon_snapshot' => $this->buatSnapshotPemohon($user, $pegawai),
-            ])) {
-                throw new \RuntimeException('Gagal memperbarui draft sebelum submit.');
+            $commitDimulai = true;
+            DB::commit();
+
+            return $pengajuan;
+        } catch (\Throwable $e) {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
             }
 
-            $pengajuan->details()->delete();
-            $this->simpanDetailDraft($pengajuan, $hasil['details']);
-
-            $this->pemetaanService->petakan($pengajuanId, $userId);
-            $this->kuotaService->reservasiPengajuan($pengajuanId, $userId);
-            $persetujuan = $this->pembentukanService->bentuk($pengajuanId, $userId);
-
-            $waktu = CarbonImmutable::now(self::TIMEZONE);
-            $nomor = sprintf('CUTI-%s-%06d', $waktu->format('Ymd'), $pengajuanId);
-
-            if (!$pengajuan->update([
-                'nomor_pengajuan' => $nomor,
-                'tanggal_pengajuan' => $waktu->toDateString(),
-                'diajukan_pada' => $waktu,
-                'status' => $persetujuan['status_pengajuan'],
-                'current_approver_id' => $persetujuan['current_approver_id'],
-            ])) {
-                throw new \RuntimeException('Gagal menyimpan pengajuan cuti.');
+            if (!$commitDimulai && $metadata !== null) {
+                $penerbitan->bersihkanFile($metadata, $pengajuanId);
             }
 
-            return $pengajuan->refresh()->load('details');
-        }, 3);
+            throw $e;
+        }
+    }
+
+    private function prosesSubmitDraft(
+        int $userId,
+        int $pengajuanId
+    ): PengajuanCuti {
+        $pegawai = Pegawai::query()
+            ->where('user_id', $userId)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        $user = User::query()->lockForUpdate()->findOrFail($userId);
+        $this->validasiPemohon($user, $pegawai);
+
+        $pengajuan = PengajuanCuti::query()
+            ->lockForUpdate()
+            ->findOrFail($pengajuanId);
+
+        $this->validasiDraftMilikPemohon($pengajuan, $pegawai);
+
+        $jenisCuti = JenisCuti::query()
+            ->lockForUpdate()
+            ->findOrFail($pengajuan->jenis_cuti_id);
+
+        $hasil = $this->validasiKebijakan(
+            $user,
+            $pegawai,
+            $jenisCuti,
+            $pengajuan->tanggal_mulai->toDateString(),
+            $pengajuan->tanggal_selesai->toDateString(),
+            $pengajuan->alasan,
+            $pengajuan->lampiran
+        );
+
+        $this->hierarkiService->tentukanHierarki($pegawai->getKey());
+
+        $this->bentrokService->validasiTidakBentrok(
+            $pegawai->getKey(),
+            $this->bentrokService->ambilTanggalDihitung($hasil['details']),
+            $pengajuanId,
+            true
+        );
+
+        if (!$pengajuan->update([
+            'role_pemohon' => $user->role,
+            'jumlah_hari_diajukan' => $hasil['jumlah_hari_diajukan'],
+            'kebijakan_snapshot' => $this->kuotaService->snapshotKebijakan($jenisCuti),
+            'pemohon_snapshot' => $this->buatSnapshotPemohon($user, $pegawai),
+        ])) {
+            throw new \RuntimeException('Gagal memperbarui draft sebelum submit.');
+        }
+
+        $pengajuan->details()->delete();
+        $this->simpanDetailDraft($pengajuan, $hasil['details']);
+
+        $this->pemetaanService->petakan($pengajuanId, $userId);
+        $this->kuotaService->reservasiPengajuan($pengajuanId, $userId);
+        $persetujuan = $this->pembentukanService->bentuk($pengajuanId, $userId);
+
+        $waktu = CarbonImmutable::now(self::TIMEZONE);
+        $nomor = sprintf('CUTI-%s-%06d', $waktu->format('Ymd'), $pengajuanId);
+
+        if (!$pengajuan->update([
+            'nomor_pengajuan' => $nomor,
+            'tanggal_pengajuan' => $waktu->toDateString(),
+            'diajukan_pada' => $waktu,
+            'status' => $persetujuan['status_pengajuan'],
+            'current_approver_id' => $persetujuan['current_approver_id'],
+        ])) {
+            throw new \RuntimeException('Gagal menyimpan pengajuan cuti.');
+        }
+
+        return $pengajuan->refresh()->load('details');
     }
 
     public function batalkanPengajuan(

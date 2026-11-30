@@ -25,6 +25,19 @@ $service = app(PengajuanCutiService::class);
 $passed = 0;
 $failed = 0;
 
+function prosesSubmitUntukPengujian(PengajuanCutiService $service, int $userId, int $pengajuanId): PengajuanCuti
+{
+    if (!app()->environment('local', 'testing') || DB::transactionLevel() < 1) {
+        throw new LogicException('Fixture submit membutuhkan transaksi pengujian lokal.');
+    }
+
+    return DB::transaction(function () use ($service, $userId, $pengajuanId) {
+        $method = new ReflectionMethod(PengajuanCutiService::class, 'prosesSubmitDraft');
+
+        return $method->invoke($service, $userId, $pengajuanId);
+    });
+}
+
 function sama(mixed $expected, mixed $actual): void
 {
     if ($expected !== $actual) {
@@ -100,7 +113,7 @@ function draft(int $pegawaiId = 2, array $attributes = [], string $mulai = '2026
 function submit(PengajuanCuti $draft): PengajuanCuti
 {
     global $service;
-    return $service->ajukanDraft(Pegawai::findOrFail($draft->pegawai_id)->user_id, $draft->id);
+    return prosesSubmitUntukPengujian($service, Pegawai::findOrFail($draft->pegawai_id)->user_id, $draft->id);
 }
 
 function tahapan(PengajuanCuti $p)
@@ -180,7 +193,7 @@ try {
     });
     uji('Pemohon lain tidak dapat submit', function () use ($service) {
         $p = draft();
-        validasi(fn () => $service->ajukanDraft(Pegawai::findOrFail(3)->user_id, $p->id), 'pengajuan_cuti_id');
+        validasi(fn () => prosesSubmitUntukPengujian($service, Pegawai::findOrFail(3)->user_id, $p->id), 'pengajuan_cuti_id');
     });
     foreach ([['is_active' => false], ['wajib_lampiran' => true], ['minimal_hari_pengajuan' => 8], ['maksimal_hari_pengajuan' => 2], ['minimal_masa_kerja_bulan' => 120], ['kuota_hari' => 2]] as $i => $attributes) {
         $fields = ['jenis_cuti_id', 'lampiran', 'tanggal_mulai', 'tanggal_selesai', 'jenis_cuti_id', 'kuota_cuti'];
@@ -256,7 +269,7 @@ try {
         }
         tetapDraft($p, $before, $details);
     });
-    uji('Submit tidak membuat surat atau SK', function () {
+    uji('Proses internal submit belum membuat surat atau SK', function () {
         $surat = SuratPermohonanCuti::count();
         $sk = SkCuti::count();
         submit(draft());

@@ -25,6 +25,19 @@ $service = app(PengajuanCutiService::class);
 $passed = 0;
 $failed = 0;
 
+function prosesSubmitUntukPengujian(PengajuanCutiService $service, int $userId, int $pengajuanId): PengajuanCuti
+{
+    if (!app()->environment('local', 'testing') || DB::transactionLevel() < 1) {
+        throw new LogicException('Fixture submit membutuhkan transaksi pengujian lokal.');
+    }
+
+    return DB::transaction(function () use ($service, $userId, $pengajuanId) {
+        $method = new ReflectionMethod(PengajuanCutiService::class, 'prosesSubmitDraft');
+
+        return $method->invoke($service, $userId, $pengajuanId);
+    });
+}
+
 function sama(mixed $expected, mixed $actual): void
 {
     if ($expected !== $actual) {
@@ -100,7 +113,7 @@ function draft(int $pegawaiId = 2, array $attributes = [], string $mulai = '2026
 function submit(PengajuanCuti $draft): PengajuanCuti
 {
     global $service;
-    return $service->ajukanDraft(Pegawai::findOrFail($draft->pegawai_id)->user_id, $draft->id);
+    return prosesSubmitUntukPengujian($service, Pegawai::findOrFail($draft->pegawai_id)->user_id, $draft->id);
 }
 
 function tahapan(PengajuanCuti $p)

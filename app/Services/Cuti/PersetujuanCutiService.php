@@ -26,11 +26,21 @@ class PersetujuanCutiService
         array $tanggalDisetujui,
         ?string $catatan = null
     ): PengajuanCuti {
-        return DB::transaction(function () use (
+        if (DB::transactionLevel() !== 0) {
+            throw new LogicException('Persetujuan wajib mengelola transaksi utama.');
+        }
+        $metadata = null;
+        $commitDimulai = false;
+        $penerbit = app(PenerbitanSuratPermohonanCutiService::class);
+        try {
+            DB::beginTransaction();
+            $hasil = (function () use (
             $userId,
             $pengajuanId,
             $tanggalDisetujui,
-            $catatan
+            $catatan,
+            &$metadata,
+            $penerbit
         ) {
             $pengajuan = PengajuanCuti::query()
                 ->lockForUpdate()
@@ -287,11 +297,27 @@ class PersetujuanCutiService
 
             $this->simpan($pengajuan);
 
+            if ($tanggalDisetujui) {
+                $penerbit->perbaruiPersetujuanDalamTransaksi($pengajuanId, $metadata);
+            }
+
             return $pengajuan->refresh()->load([
                 'details',
                 'persetujuans',
             ]);
-        }, 1);
+            })();
+            $commitDimulai = true;
+            DB::commit();
+            return $hasil;
+        } catch (\Throwable $e) {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+            if (!$commitDimulai && $metadata !== null) {
+                $penerbit->bersihkanFile($metadata, $pengajuanId);
+            }
+            throw $e;
+        }
     }
 
     public function tolakSeluruh(

@@ -29,6 +29,9 @@ class KuotaCutiService
     ): array {
         return [
             'jenis_cuti_id' => $jenisCuti->getKey(),
+            'kategori_cuti_id' => $jenisCuti->kategori_cuti_id,
+            'dasar_peraturan' => $jenisCuti->dasar_peraturan,
+            'kebijakan' => app(KebijakanCutiService::class)->ambilKebijakan($jenisCuti),
             'kode' => $jenisCuti->kode,
             'nama' => $jenisCuti->nama,
             'deskripsi' => $jenisCuti->deskripsi,
@@ -103,6 +106,12 @@ class KuotaCutiService
                 ->lockForUpdate()
                 ->findOrFail($jenisCutiId);
 
+            app(KebijakanCutiService::class)->validasiKelayakan($pegawai, $jenisCuti);
+
+            if (app(PembatasanCutiService::class)->hakDibatasi($pegawai, $jenisCuti, $tahun)) {
+                throw new LogicException('Hak cuti tahunan dibatasi oleh cuti ibadah.');
+            }
+
             $kuotaExisting = KuotaCuti::query()
                 ->pegawai($pegawaiId)
                 ->jenisCuti($jenisCutiId)
@@ -134,9 +143,14 @@ class KuotaCutiService
                 ->pegawai($pegawaiId)
                 ->jenisCuti($jenisCutiId)
                 ->tahun($tahun - 1)
+                ->whereNull('dihapus_manual_pada')
                 ->where('kode_periode', (string) ($tahun - 1))
                 ->lockForUpdate()
                 ->first();
+
+            if (app(PembatasanCutiService::class)->hakDibatasi($pegawai, $jenisCuti, $tahun - 1, false)) {
+                $kuotaSebelumnya = null;
+            }
 
             $hasil = $this->akumulasiService->hitung(
                 $pegawai,
@@ -409,6 +423,8 @@ class KuotaCutiService
                 $jenisCuti,
                 $referensiKejadian
             );
+
+            app(KebijakanCutiService::class)->validasiKelayakan($pegawai, $jenisCuti);
 
             $kuotaExisting = KuotaCuti::query()
                 ->pegawai($pegawaiId)
@@ -1225,6 +1241,34 @@ class KuotaCutiService
             );
 
             return ['kuota_id' => $kuotaId, 'mutasi_id' => $mutasi->id, 'jumlah_hari' => $jumlahHari, 'sudah_tercatat' => false, 'saldo' => $kuota->snapshotSaldo()];
+        }, 3);
+    }
+
+    public function hapusManual(int $kuotaId, int $userId, string $alasan): void
+    {
+        DB::transaction(function () use ($kuotaId, $userId, $alasan) {
+            $awal = KuotaCuti::findOrFail($kuotaId);
+            Pegawai::query()->lockForUpdate()->findOrFail($awal->pegawai_id);
+            $kuota = KuotaCuti::query()->lockForUpdate()->findOrFail($kuotaId);
+            if (!$kuota->is_active || $kuota->tanpa_batas || $kuota->dihapus_manual_pada || $kuota->kuota_terpakai || $kuota->kuota_direservasi || $kuota->detailPengajuanCutis()->exists()) {
+                throw new LogicException('Kuota tidak dapat dihapus karena tidak aktif, tanpa batas, atau memiliki riwayat pengajuan.');
+            }
+            if (KuotaCuti::query()->pegawai($kuota->pegawai_id)->jenisCuti($kuota->jenis_cuti_id)->where('tahun', '>', $kuota->tahun)->exists()) {
+                throw new LogicException('Kuota periode berikutnya sudah tersedia.');
+            }
+            $saldo = $kuota->snapshotSaldo();
+            $this->mutasiService->validasiSnapshot($saldo);
+            $jumlah = $saldo['sisa_kuota'];
+            $kuota->kuota_hangus += $jumlah;
+            $kuota->is_active = false;
+            $kuota->dihapus_manual_pada = now();
+            $kuota->alasan_hapus_manual = $alasan;
+            $kuota->dihapus_manual_oleh = $userId;
+            $kuota->save();
+            if ($jumlah > 0) {
+                $jenis = MutasiKuotaCuti::JENIS_KEDALUWARSA;
+                $this->mutasiService->catat(kuota: $kuota, jenisMutasi: $jenis, jumlahHari: $jumlah, saldoSebelum: $saldo, kodeMutasi: $this->mutasiService->buatKodeMutasi($jenis, $kuotaId, 'hapus-manual'), keterangan: $alasan, userId: $userId, metadata: ['alasan' => 'hapus_manual']);
+            }
         }, 3);
     }
 

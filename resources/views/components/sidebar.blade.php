@@ -1,4 +1,3 @@
-
 @php
     $role = auth()->user()?->role;
 @endphp
@@ -106,11 +105,11 @@
                 </summary>
                 <div class="sidebar-schedule-submenu">
                     <a href="{{ route('master.jam-kerja.index', ['jenis_jadwal' => 'normal']) }}"
-                        class="sidebar-schedule-sublink {{ request()->query('jenis_jadwal', 'normal') === 'normal' ? 'active' : '' }}">
+                        class="sidebar-schedule-sublink {{ request()->routeIs('master.jam-kerja.*') && request()->query('jenis_jadwal', 'normal') === 'normal' ? 'active' : '' }}">
                         Jam Normal
                     </a>
                     <a href="{{ route('master.jam-kerja.index', ['jenis_jadwal' => 'shift']) }}"
-                        class="sidebar-schedule-sublink {{ request()->query('jenis_jadwal') === 'shift' ? 'active' : '' }}">
+                        class="sidebar-schedule-sublink {{ request()->routeIs('master.jam-kerja.*') && request()->query('jenis_jadwal') === 'shift' ? 'active' : '' }}">
                         Jam Shift
                     </a>
                 </div>
@@ -121,6 +120,37 @@
                 <span class="sidebar-link-icon"><i class="fa-solid fa-scissors"></i></span>
                 <span class="sidebar-link-text">Jenis Potongan</span>
             </a>
+
+            <details class="sidebar-schedule-menu" @if (request()->routeIs('master.kategori-cuti.*', 'master.jenis-cuti.*', 'master.kuota-cuti.*', 'master.riwayat-cuti.*', 'master.pembatasan-cuti.*', 'master.template-surat-cuti.*')) open @endif>
+                <summary class="sidebar-link {{ request()->routeIs('master.kategori-cuti.*', 'master.jenis-cuti.*', 'master.kuota-cuti.*', 'master.riwayat-cuti.*', 'master.pembatasan-cuti.*', 'master.template-surat-cuti.*') ? 'active' : '' }}">
+                    <span class="sidebar-link-icon"><i class="fa-solid fa-calendar-days"></i></span>
+                    <span class="sidebar-link-text">Master Cuti</span>
+                    <i class="fa-solid fa-chevron-down sidebar-schedule-chevron" aria-hidden="true"></i>
+                </summary>
+                <div class="sidebar-schedule-submenu">
+                    <a href="{{ route('master.kategori-cuti.index') }}"
+                        class="sidebar-schedule-sublink {{ request()->routeIs('master.kategori-cuti.*') ? 'active' : '' }}">
+                        Kategori Cuti
+                    </a>
+                    <a href="{{ route('master.jenis-cuti.index') }}"
+                        class="sidebar-schedule-sublink {{ request()->routeIs('master.jenis-cuti.*') ? 'active' : '' }}">
+                        Jenis Cuti
+                    </a>
+                    <a href="{{ route('master.kuota-cuti.index') }}"
+                        class="sidebar-schedule-sublink {{ request()->routeIs('master.kuota-cuti.*') ? 'active' : '' }}">
+                        Kuota Cuti
+                    </a>
+                    <a href="{{ route('master.riwayat-cuti.index') }}"
+                        class="sidebar-schedule-sublink {{ request()->routeIs('master.riwayat-cuti.*') ? 'active' : '' }}">
+                        Riwayat Cuti
+                    </a>
+                    <a href="{{ route('master.pembatasan-cuti.index') }}"
+                        class="sidebar-schedule-sublink {{ request()->routeIs('master.pembatasan-cuti.*') ? 'active' : '' }}">
+                        Pembatasan Cuti
+                    </a>
+                    <a href="{{ route('master.template-surat-cuti.index') }}" class="sidebar-schedule-sublink {{ request()->routeIs('master.template-surat-cuti.*') ? 'active' : '' }}">Template Surat Cuti</a>
+                </div>
+            </details>
 
         @elseif ($role === 'kepala_bagian')
 
@@ -231,6 +261,12 @@
 
         @endif
 
+        @if (in_array($role, ['pegawai', 'atasan', 'kepala_bagian'], true))
+                <a href="{{ route($role . '.cuti.index') }}" class="sidebar-link {{ request()->routeIs($role . '.cuti.*') ? 'active' : '' }}"><span class="sidebar-link-icon"><i class="fa-solid fa-calendar-days"></i></span><span class="sidebar-link-text">Cuti Saya</span></a>
+        @endif
+        @if(in_array($role, ['atasan', 'kepala_bagian', 'direktur'], true))
+            <a href="{{ route($role . '.persetujuan-cuti.index') }}" class="sidebar-link {{ request()->routeIs($role . '.persetujuan-cuti.*') ? 'active' : '' }}"><span class="sidebar-link-icon"><i class="fa-solid fa-file-circle-check"></i></span><span class="sidebar-link-text">Persetujuan Cuti</span></a>
+        @endif
     </nav>
 
 </aside>

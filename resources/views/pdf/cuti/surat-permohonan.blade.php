@@ -22,7 +22,7 @@
             padding: 0;
             font-family: "{{ $pengaturan['font_family'] }}", sans-serif;
             font-size: {{ $pengaturan['font_size'] }}pt;
-            line-height: 1.5;
+            line-height: 1.25;
             color: #111111;
         }
 
@@ -32,7 +32,7 @@
         }
 
         .kop-surat {
-            margin-bottom: 16pt;
+            margin-bottom: 10pt;
             page-break-inside: avoid;
         }
 
@@ -60,20 +60,20 @@
         }
 
         .nama-perusahaan {
-            font-size: 1.35em;
+            font-size: 14pt;
             font-weight: bold;
             line-height: 1.25;
             margin-bottom: 4pt;
         }
 
         .alamat-perusahaan {
-            font-size: 0.85em;
-            line-height: 1.4;
+            font-size: 9pt;
+            line-height: 1.15;
         }
 
         .kontak-perusahaan {
-            font-size: 0.8em;
-            line-height: 1.4;
+            font-size: 8pt;
+            line-height: 1.15;
         }
 
         .garis-kop {
@@ -85,7 +85,7 @@
 
         .judul-surat {
             text-align: center;
-            margin-bottom: 18pt;
+            margin-bottom: 10pt;
             page-break-inside: avoid;
         }
 
@@ -148,7 +148,7 @@
 
         .penutup {
             margin-top: 14pt;
-            margin-bottom: 18pt;
+            margin-bottom: 10pt;
         }
 
         .pengesahan {
@@ -222,12 +222,12 @@
         }
 
         .footer-surat {
-            margin-top: 20pt;
+            margin-top: 8pt;
             padding-top: 6pt;
             border-top: 0.5pt solid #777777;
             text-align: center;
             font-size: 0.75em;
-            line-height: 1.4;
+            line-height: 1.15;
             white-space: pre-wrap;
             overflow-wrap: break-word;
         }
@@ -258,22 +258,11 @@
                         </div>
                     @endif
 
-                    @if ($perusahaan['telepon'] !== null)
-                        <div class="kontak-perusahaan">
-                            Telp. {{ $perusahaan['telepon'] }}
-                        </div>
-                    @endif
-
-                    @if ($perusahaan['email'] !== null)
-                        <div class="kontak-perusahaan">
-                            Email: {{ $perusahaan['email'] }}
-                        </div>
-                    @endif
-
-                    @if ($perusahaan['website'] !== null)
-                        <div class="kontak-perusahaan">
-                            Website: {{ $perusahaan['website'] }}
-                        </div>
+                    <div class="kontak-perusahaan">
+                        {{ implode(' | ', array_filter([$perusahaan['telepon'] ? 'Telp. '.$perusahaan['telepon'] : null, $perusahaan['email']])) }}
+                    </div>
+                    @if ($perusahaan['website'])
+                        <div class="kontak-perusahaan">{{ $perusahaan['website'] }}</div>
                     @endif
                 </td>
             </tr>
@@ -358,63 +347,56 @@
 
     <div class="narasi penutup">{{ $surat['isi_penutup'] }}</div>
 
+    <div style="text-align:right; margin-bottom:5pt;">{{ $surat['tempat_tanggal_terbit'] }}</div>
+    @php
+        $roles = match($pemohon['role'] ?? $pengajuan['role_pemohon'] ?? 'pegawai') {
+            'kepala_bagian' => [],
+            'atasan' => ['kepala_bagian'],
+            default => ['atasan', 'kepala_bagian'],
+        };
+        $ttdList = collect($persetujuan_ttd ?? [])->keyBy('role');
+    @endphp
     <table class="pengesahan">
         <tr>
-            <td class="kolom-verifikasi">
-                @if (
-                    $pengaturan['tampilkan_qr_code']
-                    && $verifikasi['qr_code_data_uri'] !== null
-                )
-                    <img
-                        class="qr-code"
-                        src="{{ $verifikasi['qr_code_data_uri'] }}"
-                        alt="QR Code verifikasi dokumen"
-                    >
-
-                    <div class="label-verifikasi">
-                        Pindai untuk verifikasi dokumen.
+            <td style="text-align:center; width:{{ 100 / (count($roles)+1) }}%;">
+                <div>Pemohon</div>
+                <div style="height:23mm; padding-top:2mm;"><img src="{{ $tanda_tangan['data_uri'] }}" style="max-width:38mm; max-height:20mm; width:auto; height:auto;"></div>
+                <div class="nama-pemohon">{{ $tanda_tangan['nama'] }}</div>
+                @if ($pengaturan['tampilkan_nip'] && $tanda_tangan['nip'])
+                    <div class="nip-pemohon">NIP. {{ $tanda_tangan['nip'] }}</div>
+                @endif
+            </td>
+            @foreach ($roles as $role)
+                @php($ttd = $ttdList->get($role))
+                <td style="text-align:center; width:{{ 100 / (count($roles)+1) }}%;">
+                    <div>{{ $role === 'atasan' ? 'Atasan Langsung' : 'Kepala Bagian' }}</div>
+                    <div style="height:23mm; padding-top:2mm;">
+                        @if ($ttd)
+                            <img src="{{ $ttd['data_uri'] }}" style="max-width:38mm; max-height:20mm; width:auto; height:auto;">
+                        @endif
                     </div>
-
-                    @if ($verifikasi['url'] !== null)
-                        <div class="url-verifikasi">
-                            {{ $verifikasi['url'] }}
-                        </div>
+                    @if ($ttd)
+                        <div class="nama-pemohon">{{ $ttd['nama'] }}</div>
+                        @if ($pengaturan['tampilkan_nip'] && $ttd['nip'])
+                            <div class="nip-pemohon">NIP. {{ $ttd['nip'] }}</div>
+                        @endif
+                        <div style="font-size:8pt;">{{ $ttd['status'] === 'partially_approved' ? 'Disetujui sebagian' : 'Disetujui' }} ({{ count($ttd['tanggal_disetujui']) }} hari)</div>
+                        @if ($ttd['status'] === 'partially_approved')
+                            <div style="font-size:7pt;">{{ implode(', ', $ttd['tanggal_disetujui']) }}</div>
+                        @endif
+                    @else
+                        <div style="font-size:8pt;">Belum disetujui</div>
                     @endif
-                @endif
-            </td>
-
-            <td class="kolom-pemohon">
-                <div class="tempat-tanggal">
-                    {{ $surat['tempat_tanggal_terbit'] }}
-                </div>
-
-                <div class="label-pemohon">
-                    Pemohon,
-                </div>
-
-                <div class="gambar-tanda-tangan">
-                    <img
-                        class="tanda-tangan"
-                        src="{{ $tanda_tangan['data_uri'] }}"
-                        alt="Tanda tangan pemohon"
-                    >
-                </div>
-
-                <div class="nama-pemohon">
-                    {{ $tanda_tangan['nama'] }}
-                </div>
-
-                @if (
-                    $pengaturan['tampilkan_nip']
-                    && $tanda_tangan['nip'] !== null
-                )
-                    <div class="nip-pemohon">
-                        NIP. {{ $tanda_tangan['nip'] }}
-                    </div>
-                @endif
-            </td>
+                </td>
+            @endforeach
         </tr>
     </table>
+    @if ($pengaturan['tampilkan_qr_code'] && $verifikasi['qr_code_data_uri'])
+        <div style="margin-top:8pt; text-align:left;">
+            <img src="{{ $verifikasi['qr_code_data_uri'] }}" style="width:18mm; height:18mm;">
+            <div class="label-verifikasi">Pindai untuk verifikasi dokumen.</div>
+        </div>
+    @endif
 
     @if ($surat['footer_surat'] !== null)
         <div class="footer-surat">{{ $surat['footer_surat'] }}</div>

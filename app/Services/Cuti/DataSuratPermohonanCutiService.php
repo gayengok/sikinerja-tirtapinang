@@ -186,7 +186,7 @@ class DataSuratPermohonanCutiService
                 'logo_data_uri' => $logo,
             ],
 
-            'pemohon' => $dataPemohon,
+            'pemohon' => array_merge($dataPemohon, ['role' => $pemohon['role']]),
 
             'pengajuan' => $dataPengajuan,
 
@@ -200,6 +200,8 @@ class DataSuratPermohonanCutiService
                 'tinggi' => $tandaTangan['tinggi'],
             ],
 
+            'persetujuan_ttd' => $this->siapkanTandaTanganPersetujuan($pengajuan['keputusan_surat'] ?? []),
+
             'pengaturan' => $dataTemplate['pengaturan_tampilan'],
 
             'verifikasi' => [
@@ -207,6 +209,23 @@ class DataSuratPermohonanCutiService
                 'url' => null,
             ],
         ];
+    }
+
+    public function siapkanTandaTanganPersetujuan(array $keputusan): array
+    {
+        $hasil = [];
+        foreach ($keputusan as $item) {
+            $ttd = $item['tanda_tangan'];
+            $hasil[] = [
+                'role' => $item['role'],
+                'nama' => $item['nama'],
+                'nip' => $item['nip'],
+                'data_uri' => $this->snapshotTandaTanganService->dataUriSnapshot($ttd, $item['user_id'], $ttd['tanda_tangan_id']),
+                'tanggal_disetujui' => $item['tanggal_disetujui'],
+                'status' => $item['status'],
+            ];
+        }
+        return $hasil;
     }
 
     public function dariSurat(

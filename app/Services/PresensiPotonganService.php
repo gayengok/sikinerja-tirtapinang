@@ -54,7 +54,13 @@ class PresensiPotonganService
         $rules = MasterJenisPotongan::all()->keyBy('nama_potongan');
         $events = [];
 
+        $tanggalCuti = array_flip(app(\App\Services\Cuti\PresensiCutiService::class)->tanggalDisetujui($pegawai->id, $tanggalMulai->toDateString(), $tanggalAkhir->toDateString()));
+
         for ($tanggal = $tanggalMulai->copy(); $tanggal->lte($tanggalAkhir); $tanggal->addDay()) {
+            if (isset($tanggalCuti[$tanggal->toDateString()])) {
+                continue;
+            }
+
             $absensi = $absensis->get($tanggal->toDateString());
             $jadwal = $this->jadwalUntukTanggal(
                 $jadwalKerja,

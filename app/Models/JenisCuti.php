@@ -12,6 +12,9 @@ class JenisCuti extends Model
     protected $table = 'jenis_cuti';
 
     protected $fillable = [
+        'kategori_cuti_id',
+        'kebijakan',
+        'dasar_peraturan',
         'kode',
         'nama',
         'deskripsi',
@@ -33,6 +36,7 @@ class JenisCuti extends Model
     protected function casts(): array
     {
         return [
+            'kebijakan' => 'array',
             'kuota_hari' => 'integer',
             'minimal_hari_pengajuan' => 'integer',
             'maksimal_hari_pengajuan' => 'integer',
@@ -68,5 +72,25 @@ class JenisCuti extends Model
             PengajuanCuti::class,
             'jenis_cuti_id'
         );
+    }
+
+    public function kategoriCuti()
+    {
+        return $this->belongsTo(KategoriCuti::class, 'kategori_cuti_id');
+    }
+
+    public function aturanPemicu()
+    {
+        return $this->hasMany(AturanPembatasanCuti::class, 'jenis_cuti_pemicu_id');
+    }
+
+    public function aturanTarget()
+    {
+        return $this->hasMany(AturanPembatasanCuti::class, 'jenis_cuti_target_id');
+    }
+
+    public function riwayatCuti()
+    {
+        return $this->hasMany(RiwayatCutiPegawai::class, 'jenis_cuti_id');
     }
 }

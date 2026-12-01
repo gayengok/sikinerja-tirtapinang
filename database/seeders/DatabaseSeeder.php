@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Pegawai;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -22,5 +23,10 @@ class DatabaseSeeder extends Seeder
             JamKerjaSeeder::class,
             JenisPotonganSeeder::class,
         ]);
+
+        Pegawai::where('status', 'aktif')
+            ->update(['status_kepegawaian' => 'tetap']);
+
+        $this->call(JenisCutiSeeder::class);
     }
 }

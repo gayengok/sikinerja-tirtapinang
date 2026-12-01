@@ -101,7 +101,7 @@ class AbsensiController extends Controller
                 $attendanceCalendarMonth->toDateString(),
                 $attendanceCalendarMonth->copy()->endOfMonth()->toDateString(),
             ])
-            ->get(['tanggal', 'jam_masuk', 'jam_pulang'])
+            ->get(['tanggal', 'jam_masuk', 'jam_pulang', 'status'])
             ->keyBy(fn(Absensi $absensi) => (int) $absensi->tanggal->day)
             : collect();
 
@@ -152,6 +152,10 @@ class AbsensiController extends Controller
             if ($absensiShiftMalam) {
                 $tanggalAbsensi = Carbon::parse($absensiShiftMalam->tanggal)->toDateString();
             }
+        }
+
+        if (app(\App\Services\Cuti\PresensiCutiService::class)->tanggalDisetujui($pegawai->id, $tanggalAbsensi, $tanggalAbsensi)) {
+            return back()->with('error', 'Presensi tidak tersedia pada tanggal cuti yang disetujui.');
         }
 
         $hariLiburHariIni = HariLibur::detail($tanggalAbsensi);
@@ -265,7 +269,7 @@ class AbsensiController extends Controller
                 ->lockForUpdate()
                 ->first();
 
-            if ($absensiHariIni?->status === 'cuti') {
+            if ($absensiHariIni?->status === 'cuti' || app(\App\Services\Cuti\PresensiCutiService::class)->tanggalDisetujui($pegawai->id, $tanggal, $tanggal)) {
                 return [
                     'error' => 'Absensi tidak dapat diubah karena Anda sedang cuti hari ini.',
                 ];

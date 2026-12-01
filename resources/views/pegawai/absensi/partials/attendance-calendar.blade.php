@@ -32,7 +32,9 @@
                 class="manual-calendar-day {{ $isWeekend ? 'is-weekend' : '' }} {{ $isToday ? 'is-today' : '' }} {{ $dayAttendance ? ($isComplete ? 'is-complete' : 'has-attendance') : '' }}"
                 role="gridcell" @if ($isToday) aria-current="date" @endif>
                 <span>{{ $calendarDay }}</span>
-                @if ($dayAttendance)
+                @if ($dayAttendance?->status === 'cuti')
+                    <i class="fa-solid fa-calendar-check" title="Cuti" aria-label="Cuti"></i>
+                @elseif ($dayAttendance)
                     <i class="{{ $isComplete ? 'fa-solid fa-circle-check' : 'fa-solid fa-circle' }}" aria-hidden="true"></i>
                 @elseif ($isToday)
                     <i class="fa-solid fa-circle" aria-hidden="true"></i>
@@ -44,6 +46,7 @@
     <div class="manual-calendar-legend" aria-label="Keterangan kalender">
         <span><i class="fa-solid fa-circle-check"></i> Absensi lengkap</span>
         <span><i class="fa-solid fa-circle"></i> Hari ini</span>
+        <span><i class="fa-solid fa-calendar-check"></i> Cuti</span>
     </div>
     <p class="manual-calendar-note">Tanggal presensi mengikuti waktu server dan tidak dapat diubah.</p>
 </section>

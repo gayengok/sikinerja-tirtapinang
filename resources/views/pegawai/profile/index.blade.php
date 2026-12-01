@@ -1,4 +1,3 @@
-
 @extends('layouts.apps')
 
 @section('title', 'Profil Saya')
@@ -6,6 +5,137 @@
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/pegawai/profile/index.css') }}">
     <link rel="stylesheet" href="{{ asset('css/pegawai/profile/avatar-autosave.css') }}">
+
+    <style>
+        .profile-signature-preview {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 120px;
+            padding: 12px;
+            margin: 16px 0;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            background: #f8fafc;
+        }
+
+        .profile-signature-preview img {
+            width: 100%;
+            max-width: 240px;
+            height: 100px;
+            object-fit: contain;
+        }
+
+        .profile-signature-empty {
+            color: #94a3b8;
+            font-size: 13px;
+            text-align: center;
+        }
+
+        .profile-signature-status {
+            font-size: 12px;
+            font-weight: 600;
+            color: #64748b;
+        }
+
+        .profile-signature-status.active {
+            color: #15803d;
+        }
+
+        .profile-signature-help {
+            display: block;
+            font-size: 11px;
+            color: #64748b;
+            margin: 6px 0 12px;
+        }
+
+        .profile-signature-history {
+            margin-top: 16px;
+            padding-top: 14px;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        .profile-signature-history summary {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #475569;
+            cursor: pointer;
+            list-style: none;
+        }
+
+        .profile-signature-history summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .profile-signature-history[open] summary .fa-chevron-down {
+            transform: rotate(180deg);
+        }
+
+        .profile-signature-item {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding: 14px 0;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .profile-signature-item:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .profile-signature-item img {
+            width: 72px;
+            height: 54px;
+            padding: 4px;
+            object-fit: contain;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+        }
+
+        .profile-signature-detail {
+            flex: 1;
+            min-width: 100px;
+        }
+
+        .profile-signature-detail strong {
+            display: block;
+            font-size: 13px;
+        }
+
+        .profile-signature-detail small {
+            display: block;
+            font-size: 11px;
+            color: #64748b;
+        }
+
+        .profile-signature-action {
+            padding: 7px 10px;
+            border: 1px solid #bfdbfe;
+            border-radius: 7px;
+            background: #eff6ff;
+            color: #0875ad;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .profile-signature-action.deactivate {
+            background: #fff;
+            border-color: #fecaca;
+            color: #dc2626;
+        }
+
+        .profile-signature-form input[type="file"] {
+            width: 100%;
+            font-size: 12px;
+        }
+    </style>
 @endpush
 
 @section('content')
@@ -37,7 +167,6 @@
 
     <div class="pegawai-page profile-page">
 
-        {{-- HERO --}}
         <section class="profile-hero">
 
             <div class="profile-avatar-wrapper">
@@ -118,7 +247,6 @@
 
         </section>
 
-        {{-- INFORMASI KEPEGAWAIAN --}}
         <section class="profile-card">
 
             <div class="profile-card-heading">
@@ -152,7 +280,7 @@
                     <label>Tanggal Masuk</label>
                     <strong>
                         {{ $pegawai->tanggal_masuk
-                            ? \Carbon\Carbon::parse($pegawai->tanggal_masuk)->translatedFormat('d F Y')
+                            ? \Carbon\Carbon::parse($pegawai->tanggal_masuk)->locale('id')->translatedFormat('d F Y')
                             : '-' }}
                     </strong>
                 </div>
@@ -180,7 +308,6 @@
 
         </section>
 
-        {{-- INFORMASI AKUN --}}
         <section class="profile-card">
 
             <div class="profile-card-heading">
@@ -191,12 +318,6 @@
                     <small>Kelola NIP, identitas akun, dan kata sandi Anda</small>
                 </div>
             </div>
-
-            @if (session('success'))
-                <div class="alert alert-success">
-                    {{ session('success') }}
-                </div>
-            @endif
 
             <form
                 action="{{ route('pegawai.profile.update') }}"
@@ -297,7 +418,139 @@
 
         </section>
 
-        {{-- MENU LAINNYA --}}
+        <section class="profile-card" id="tanda-tangan">
+
+            <div class="profile-card-heading">
+                <i class="fa-solid fa-signature"></i>
+
+                <div>
+                    <strong>Tanda Tangan</strong>
+                    <small>Digunakan untuk dokumen cuti</small>
+                </div>
+            </div>
+
+            <div class="profile-signature-preview">
+                <img
+                    id="profile-signature-image"
+                    src="{{ $tandaTanganAktif ? route('tanda-tangan.gambar', $tandaTanganAktif->id) : '' }}"
+                    alt="Tanda tangan saya"
+                    @if (!$tandaTanganAktif) hidden @endif
+                >
+
+                <span
+                    class="profile-signature-empty"
+                    id="profile-signature-empty"
+                    @if ($tandaTanganAktif) hidden @endif
+                >
+                    Belum ada tanda tangan aktif
+                </span>
+            </div>
+
+            <div class="profile-signature-status {{ $tandaTanganAktif ? 'active' : '' }} mb-3">
+                <i class="fa-solid fa-circle"></i>
+                {{ $tandaTanganAktif ? 'Tanda tangan aktif' : 'Belum aktif' }}
+            </div>
+
+            <form
+                action="{{ route('tanda-tangan.store') }}"
+                method="POST"
+                enctype="multipart/form-data"
+                class="profile-form profile-signature-form"
+            >
+                @csrf
+
+                <label for="gambar">
+                    {{ $tandaTanganAktif ? 'Ganti Tanda Tangan' : 'Unggah Tanda Tangan' }}
+                </label>
+
+                <input
+                    type="file"
+                    name="gambar"
+                    id="gambar"
+                    class="form-control"
+                    accept="image/png,image/jpeg"
+                    required
+                >
+
+                <small class="profile-signature-help">
+                    PNG atau JPEG, maksimal 5 MB.
+                </small>
+
+                @error('gambar')
+                    <div class="text-danger small">{{ $message }}</div>
+                @enderror
+
+                <button type="submit">
+                    <i class="fa-solid fa-floppy-disk"></i>
+                    Simpan Tanda Tangan
+                </button>
+            </form>
+
+            <details class="profile-signature-history">
+
+                <summary>
+                    <span>
+                        <i class="fa-solid fa-clock-rotate-left me-1"></i>
+                        Riwayat Tanda Tangan
+                    </span>
+
+                    <i class="fa-solid fa-chevron-down"></i>
+                </summary>
+
+                @forelse ($riwayat as $ttd)
+                    <div class="profile-signature-item">
+
+                        <img
+                            src="{{ route('tanda-tangan.gambar', $ttd->id) }}"
+                            alt="Tanda tangan versi {{ $ttd->versi }}"
+                            loading="lazy"
+                        >
+
+                        <div class="profile-signature-detail">
+                            <strong>Versi {{ $ttd->versi }}</strong>
+
+                            <small>
+                                {{ $ttd->created_at?->locale('id')->translatedFormat('d M Y, H:i') ?? '-' }}
+                            </small>
+
+                            <span class="profile-signature-status {{ $ttd->is_active ? 'active' : '' }}">
+                                {{ $ttd->is_active ? 'Aktif' : 'Nonaktif' }}
+                            </span>
+                        </div>
+
+                        <form
+                            method="POST"
+                            action="{{ route('tanda-tangan.status', $ttd->id) }}"
+                            data-signature-confirm="{{ $ttd->is_active ? 'Nonaktifkan tanda tangan ini?' : 'Aktifkan tanda tangan ini?' }}"
+                        >
+                            @csrf
+                            @method('PATCH')
+
+                            <input
+                                type="hidden"
+                                name="aktif"
+                                value="{{ $ttd->is_active ? 0 : 1 }}"
+                            >
+
+                            <button
+                                type="submit"
+                                class="profile-signature-action {{ $ttd->is_active ? 'deactivate' : '' }}"
+                            >
+                                {{ $ttd->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
+                            </button>
+                        </form>
+
+                    </div>
+                @empty
+                    <p class="profile-signature-help mt-3 mb-0">
+                        Belum ada riwayat tanda tangan.
+                    </p>
+                @endforelse
+
+            </details>
+
+        </section>
+
         <section class="profile-options-card">
 
             <a href="#">
@@ -421,7 +674,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 );
             }
 
-            // Tampilkan foto setelah server berhasil menyimpan.
             const separator = result.foto_url.includes('?')
                 ? '&'
                 : '?';
@@ -465,6 +717,56 @@ document.addEventListener('DOMContentLoaded', function () {
             'Foto tersimpan, tetapi gambar tidak dapat ditampilkan. Periksa Storage Laravel.',
             'error'
         );
+    });
+
+    const signatureInput = document.getElementById('gambar');
+    const signatureImage = document.getElementById('profile-signature-image');
+    const signatureEmpty = document.getElementById('profile-signature-empty');
+    const originalSignature = signatureImage.getAttribute('src');
+
+    let signaturePreviewUrl = null;
+
+    signatureInput.addEventListener('change', function () {
+
+        if (signaturePreviewUrl) {
+            URL.revokeObjectURL(signaturePreviewUrl);
+            signaturePreviewUrl = null;
+        }
+
+        signatureImage.src = originalSignature || '';
+        signatureImage.hidden = !originalSignature;
+        signatureEmpty.hidden = !!originalSignature;
+
+        const file = signatureInput.files[0];
+
+        if (!file) return;
+
+        if (!['image/png', 'image/jpeg'].includes(file.type)) {
+            alert('Gunakan gambar PNG atau JPEG.');
+            signatureInput.value = '';
+            return;
+        }
+
+        if (file.size > 5 * 1024 * 1024) {
+            alert('Ukuran gambar maksimal 5 MB.');
+            signatureInput.value = '';
+            return;
+        }
+
+        signaturePreviewUrl = URL.createObjectURL(file);
+
+        signatureImage.src = signaturePreviewUrl;
+        signatureImage.hidden = false;
+        signatureEmpty.hidden = true;
+
+    });
+
+    document.querySelectorAll('[data-signature-confirm]').forEach(function (form) {
+        form.addEventListener('submit', function (event) {
+            if (!window.confirm(form.dataset.signatureConfirm)) {
+                event.preventDefault();
+            }
+        });
     });
 
 });

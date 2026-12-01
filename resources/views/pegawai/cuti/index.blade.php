@@ -1,4 +1,4 @@
-@extends('layouts.apps')
+@extends(auth()->user()->role === 'pegawai' ? 'layouts.apps' : 'layouts.app')
 
 @section('title', 'Cuti Saya')
 
@@ -11,7 +11,7 @@
 
         <div class="cuti-page-header">
             <div class="cuti-page-heading">
-                <a href="{{ route('pegawai.dashboard') }}"
+                <a href="{{ route(auth()->user()->role . '.dashboard') }}"
                     class="cuti-back-button"
                     aria-label="Kembali ke dashboard">
                     <i class="fa-solid fa-arrow-left"></i>
@@ -23,8 +23,8 @@
                 </div>
             </div>
 
-            @if (\Illuminate\Support\Facades\Route::has('pegawai.cuti.create'))
-                <a href="{{ route('pegawai.cuti.create') }}"
+            @if (\Illuminate\Support\Facades\Route::has(auth()->user()->role . '.cuti.create'))
+                <a href="{{ route(auth()->user()->role . '.cuti.create') }}"
                     class="cuti-primary-button">
                     <i class="fa-solid fa-plus"></i>
                     <span>Ajukan Cuti</span>
@@ -252,45 +252,31 @@
                 </div>
 
                 <span class="cuti-year-label">
-                    {{ $pengajuan->count() }} Pengajuan
+                    {{ $pengajuan->total() }} Pengajuan
                 </span>
             </div>
 
             <div class="cuti-panel-body">
 
-                <div class="cuti-history-toolbar">
-                    <div class="cuti-search">
-                        <i class="fa-solid fa-magnifying-glass"></i>
-
-                        <input type="search"
-                            placeholder="Cari pengajuan cuti..."
-                            aria-label="Cari pengajuan cuti"
-                            disabled>
+                @forelse ($pengajuan as $item)
+                    <div class="border rounded p-3 mb-3">
+                        <strong>{{ $item->jenisCuti?->nama }}</strong>
+                        <p>{{ $item->tanggal_mulai->format('d/m/Y') }} - {{ $item->tanggal_selesai->format('d/m/Y') }} | {{ $item->jumlah_hari_diajukan }} hari</p>
+                        <p><strong>{{ $item->status_label }}</strong> | {{ $item->alasan }}</p>
+                        <p>Diajukan: {{ $item->jumlah_hari_diajukan }} hari | Disetujui: {{ $item->jumlah_hari_disetujui }} hari</p>
+                        <a class="btn btn-outline-primary mb-2" href="{{ route(auth()->user()->role . '.cuti.show', $item->id) }}"><i class="fa-solid fa-eye"></i> Detail</a>
+                        @if ($item->status === 'draft')
+                            <a class="btn btn-outline-primary" href="{{ route(auth()->user()->role . '.cuti.edit', $item->id) }}">Ubah</a>
+                            <form class="d-inline" method="POST" action="{{ route(auth()->user()->role . '.cuti.ajukan', $item->id) }}">@csrf <button class="btn btn-primary">Ajukan</button></form>
+                            <form class="d-inline" method="POST" action="{{ route(auth()->user()->role . '.cuti.destroy', $item->id) }}">@csrf @method('DELETE') <button class="btn btn-outline-danger">Hapus draft</button></form>
+                        @elseif (in_array($item->status, ['pending_atasan','pending_kepala_bagian','pending_direktur']))
+                            <form method="POST" action="{{ route(auth()->user()->role . '.cuti.batal', $item->id) }}">@csrf <input class="form-control mb-2" name="alasan" placeholder="Alasan pembatalan" required><button class="btn btn-outline-danger">Batalkan</button></form>
+                        @endif
                     </div>
-
-                    <select class="cuti-filter"
-                        aria-label="Filter status cuti"
-                        disabled>
-                        <option>Semua Status</option>
-                        <option>Dalam Pengajuan</option>
-                        <option>Disetujui</option>
-                        <option>Disetujui Sebagian</option>
-                        <option>Ditolak</option>
-                    </select>
-                </div>
-
-                <div class="cuti-empty-state">
-                    <div class="cuti-empty-icon">
-                        <i class="fa-regular fa-calendar-days"></i>
-                    </div>
-
-                    <h3>Belum Ada Pengajuan Cuti</h3>
-
-                    <p>
-                        Riwayat pengajuan cuti Anda akan ditampilkan
-                        pada halaman ini setelah pengajuan dibuat.
-                    </p>
-                </div>
+                @empty
+                    <p>Belum ada pengajuan cuti.</p>
+                @endforelse
+                {{ $pengajuan->links() }}
 
             </div>
         </section>

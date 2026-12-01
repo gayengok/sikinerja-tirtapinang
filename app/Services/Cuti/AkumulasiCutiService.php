@@ -193,10 +193,10 @@ class AkumulasiCutiService
             $jenisCuti
         );
 
-        $tahunKeSiklus = $this->hitungTahunKeSiklus(
-            $jenisCuti,
-            $tahun
-        );
+        $tahunKeSiklus = $jenisCuti->bisa_akumulasi
+            && $tahun >= $jenisCuti->tahun_awal_siklus
+            ? 1
+            : null;
 
         $hasil = [
             'tahun' => $tahun,
@@ -276,14 +276,6 @@ class AkumulasiCutiService
             );
         }
 
-        if ($tahunKeSiklus === 1) {
-            return $this->denganAlasan(
-                $hasil,
-                'awal_siklus',
-                'Awal siklus baru, akumulasi kembali nol.'
-            );
-        }
-
         if ($kuotaSebelumnya === null) {
             return $this->denganAlasan(
                 $hasil,
@@ -302,14 +294,6 @@ class AkumulasiCutiService
         $hasil['kuota_sebelumnya_id'] =
             $kuotaSebelumnya->getKey();
 
-        if ($kuotaSebelumnya->kuota_terpakai > 0) {
-            return $this->denganAlasan(
-                $hasil,
-                'cuti_sebelumnya_terpakai',
-                'Cuti tahunan sebelumnya pernah digunakan.'
-            );
-        }
-
         if ($kuotaSebelumnya->kuota_direservasi > 0) {
             $hasil['perlu_evaluasi_ulang'] = true;
 
@@ -317,6 +301,14 @@ class AkumulasiCutiService
                 $hasil,
                 'reservasi_sebelumnya_belum_selesai',
                 'Masih terdapat reservasi pada periode sebelumnya.'
+            );
+        }
+
+        if ($kuotaSebelumnya->kuota_terpakai > 0) {
+            return $this->denganAlasan(
+                $hasil,
+                'cuti_sebelumnya_terpakai',
+                'Cuti tahunan sebelumnya pernah digunakan.'
             );
         }
 
@@ -353,12 +345,19 @@ class AkumulasiCutiService
             );
         }
 
-        $akumulasiSebelumnya = max(
-            0,
-            (int) $kuotaSebelumnya->kuota_akumulasi
-        );
-
+        $maksimalAkumulasi = (int) $jenisCuti->maksimal_tahun_akumulasi;
         $tambahan = (int) $jenisCuti->tambahan_akumulasi_hari;
+        $batasAkumulasi = $maksimalAkumulasi * $tambahan;
+        $akumulasiSebelumnya = max(0, (int) $kuotaSebelumnya->kuota_akumulasi);
+
+        if ($akumulasiSebelumnya >= $batasAkumulasi) {
+            $akumulasiSebelumnya = 0;
+        }
+
+        $tambahan = min($tambahan, max(0, $batasAkumulasi - $akumulasiSebelumnya));
+        $hasil['tahun_ke_siklus'] = $tambahan > 0
+            ? min($maksimalAkumulasi + 1, 2 + ($tambahan > 0 ? intdiv($akumulasiSebelumnya, $tambahan) : 0))
+            : 1;
 
         $hasil['berhak_akumulasi'] = true;
         $hasil['akumulasi_sebelumnya'] =

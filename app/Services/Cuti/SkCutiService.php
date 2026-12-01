@@ -314,6 +314,8 @@ class SkCutiService
                 $userId
             );
 
+            app(PenghangusanHakCutiService::class)->proses($pengajuan, $tanggalDisetujui, $userId);
+
             $jumlahDisetujui = count($tanggalDisetujui);
 
             if (
@@ -338,6 +340,8 @@ class SkCutiService
             ]);
 
             $this->simpan($pengajuan);
+
+            app(PresensiCutiService::class)->sinkronkan($pengajuan);
 
             $hasil = $pengajuan->refresh()->load([
                 'details',

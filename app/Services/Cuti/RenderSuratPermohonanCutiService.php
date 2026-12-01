@@ -267,6 +267,10 @@ class RenderSuratPermohonanCutiService
             false
         );
 
+        foreach ($data['persetujuan_ttd'] ?? [] as $ttd) {
+            $this->validasiDataUri($ttd['data_uri'], 'tanda tangan persetujuan', false);
+        }
+
         $this->validasiDataUri(
             $data['verifikasi']['qr_code_data_uri'],
             'QR Code',

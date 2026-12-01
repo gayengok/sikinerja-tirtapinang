@@ -10,6 +10,7 @@ class Pegawai extends Model
     use HasFactory;
 
     protected $fillable = [
+        'status_kepegawaian',
         'user_id',
         'nama',
         'nip',
@@ -132,5 +133,15 @@ class Pegawai extends Model
     public function scopeAktif($query)
     {
         return $query->where('status', 'aktif');
+    }
+
+    public function riwayatCuti()
+    {
+        return $this->hasMany(RiwayatCutiPegawai::class, 'pegawai_id');
+    }
+
+    public function scopeTetap($query)
+    {
+        return $query->where('status_kepegawaian', 'tetap');
     }
 }

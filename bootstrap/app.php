@@ -13,9 +13,17 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withSchedule(function (Schedule $schedule): void {
-        $schedule->call([\App\Models\PeriodePenilaian::class, 'finalizeExpired'])
+        $schedule->call([
+            \App\Models\PeriodePenilaian::class,
+            'finalizeExpired'
+        ])
             ->dailyAt('00:05')
             ->name('finalize-expired-assessment-periods')
+            ->withoutOverlapping();
+
+        $schedule->command('cuti:sinkronisasi')
+            ->dailyAt('00:10')
+            ->timezone('Asia/Jakarta')
             ->withoutOverlapping();
     })
     ->withMiddleware(function (Middleware $middleware) {
@@ -23,6 +31,4 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => RoleMiddleware::class,
         ]);
     })
-    ->withExceptions(function (Exceptions $exceptions): void {
-        //
-    })->create();
+    ->withExceptions(function (Exceptions $exceptions): void {})->create();

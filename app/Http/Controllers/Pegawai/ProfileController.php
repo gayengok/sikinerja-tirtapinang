@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Pegawai;
 
 use App\Http\Controllers\Controller;
+use App\Models\TandaTanganPengguna;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -21,7 +22,18 @@ class ProfileController extends Controller
             'atasan',
         ]);
 
-        return view('pegawai.profile.index', compact('pegawai'));
+        $riwayat = TandaTanganPengguna::query()
+            ->where('user_id', $request->user()->id)
+            ->orderByDesc('versi')
+            ->get();
+
+        $tandaTanganAktif = $riwayat->firstWhere('is_active', true);
+
+        return view('pegawai.profile.index', compact(
+            'pegawai',
+            'riwayat',
+            'tandaTanganAktif'
+        ));
     }
 
     public function update(Request $request)
@@ -108,11 +120,9 @@ class ProfileController extends Controller
 
         $fotoLama = $pegawai->foto_profil;
 
-        // Simpan file baru ke disk public.
         $fotoBaru = $request->file('foto_profil')
             ->store('foto-profil', 'public');
 
-        // Jangan mengubah database jika file gagal disimpan.
         if (!$fotoBaru || !$disk->exists($fotoBaru)) {
             return response()->json([
                 'success' => false,
@@ -121,12 +131,10 @@ class ProfileController extends Controller
         }
 
         try {
-            // Update database setelah file baru tersedia.
             $pegawai->update([
                 'foto_profil' => $fotoBaru,
             ]);
         } catch (\Throwable $e) {
-            // Bersihkan file baru jika database gagal.
             $disk->delete($fotoBaru);
 
             report($e);
@@ -137,7 +145,6 @@ class ProfileController extends Controller
             ], 500);
         }
 
-        // Hapus foto lama hanya setelah database berhasil diperbarui.
         if (
             $fotoLama &&
             $fotoLama !== $fotoBaru &&

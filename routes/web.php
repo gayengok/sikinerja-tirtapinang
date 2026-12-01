@@ -33,25 +33,20 @@ use App\Http\Controllers\Pegawai\PegawaiNotificationController;
 use App\Http\Controllers\Pegawai\ProfileController;
 use Illuminate\Support\Facades\Route;
 
-// Route::get('/', function () {
-//     return view('welcome');
-// });
-
-// Route::get('/', function () {
-//     if (! auth()->check()) {
-//         return redirect()->route('login');
-//     }
-
-//     return match (auth()->user()->role) {
-//         'master' => redirect()->route('master.dashboard'),
-//         'atasan' => redirect()->route('atasan.dashboard'),
-//         'pegawai' => redirect()->route('pegawai.dashboard'),
-//         default => redirect()->route('login'),
-//     };
-// });
 
 
-// All account types use the same login page; successful login redirects by role.
+
+
+
+
+
+
+
+
+
+
+
+
 Route::get('/', [AuthenticatedSessionController::class, 'create'])->name('login');
 Route::post('/login', [AuthenticatedSessionController::class, 'store'])->name('login.store');
 
@@ -59,8 +54,6 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 });
 
-
-// MASTER ATAU ADMIN
 
 Route::middleware(['auth', 'role:master'])
     ->prefix('master')
@@ -79,8 +72,6 @@ Route::middleware(['auth', 'role:master'])
         Route::resource('jenis-potongan', JenisPotonganController::class)->parameters(['jenis-potongan' => 'jenisPotongan']);
     });
 
-
-// KEPALA DIREKSI
 Route::middleware(['auth', 'role:atasan'])
     ->prefix('atasan')
     ->name('atasan.')
@@ -141,7 +132,6 @@ Route::middleware(['auth', 'role:atasan'])
         });
     });
 
-// KEPALA KABAG
 Route::middleware(['auth', 'role:kepala_bagian'])
     ->prefix('kepala-bagian')
     ->name('kepala_bagian.')
@@ -190,7 +180,6 @@ Route::middleware(['auth', 'role:kepala_bagian'])
         });
     });
 
-// DIREKTUR
 Route::middleware(['auth', 'role:direktur'])
     ->prefix('direktur')
     ->name('direktur.')
@@ -222,7 +211,6 @@ Route::middleware(['auth', 'role:direktur'])
         });
     });
 
-// PEGAWAI
 Route::middleware(['auth', 'role:pegawai'])
     ->prefix('pegawai')
     ->name('pegawai.')
@@ -234,13 +222,7 @@ Route::middleware(['auth', 'role:pegawai'])
         Route::get('notifikasi/{notification}', [PegawaiNotificationController::class, 'open'])
             ->name('notifikasi.open');
 
-        Route::prefix('cuti')
-            ->name('cuti.')
-            ->group(function () {
 
-                Route::get('/', [CutiController::class, 'index'])
-                    ->name('index');
-            });
 
         Route::prefix('laporan-harian')
             ->name('laporan-harian.')
@@ -315,3 +297,85 @@ Route::get('/verifikasi/cuti/{token}', [\App\Http\Controllers\VerifikasiCutiCont
     ->where('token', '[a-f0-9]{64}')
     ->middleware('throttle:30,1')
     ->name('verifikasi.cuti');
+
+Route::middleware(['auth', 'role:master'])
+    ->prefix('master')
+    ->name('master.')
+    ->group(function () {
+        Route::resource('kategori-cuti', \App\Http\Controllers\Master\KategoriCutiController::class)->parameters(['kategori-cuti' => 'kategoriCuti'])->except(['show', 'create', 'edit']);
+
+        Route::resource(
+            'jenis-cuti',
+            \App\Http\Controllers\Master\JenisCutiController::class
+        )->parameters([
+            'jenis-cuti' => 'jenisCuti',
+        ])->except(['show']);
+
+        Route::patch(
+            'jenis-cuti/{jenisCuti}/status',
+            [\App\Http\Controllers\Master\JenisCutiController::class, 'status']
+        )->name('jenis-cuti.status');
+
+        Route::get(
+            'kuota-cuti',
+            [\App\Http\Controllers\Master\KuotaCutiController::class, 'index']
+        )->name('kuota-cuti.index');
+
+        Route::post(
+            'kuota-cuti',
+            [\App\Http\Controllers\Master\KuotaCutiController::class, 'store']
+        )->name('kuota-cuti.store');
+
+        Route::delete('kuota-cuti/{kuotaCuti}', [\App\Http\Controllers\Master\KuotaCutiController::class, 'destroy'])->name('kuota-cuti.destroy');
+
+        Route::post('kuota-cuti/manual', [\App\Http\Controllers\Master\KuotaCutiController::class, 'manual'])->name('kuota-cuti.manual');
+
+        Route::post(
+            'kuota-cuti/{kuotaCuti}/penyesuaian',
+            [\App\Http\Controllers\Master\KuotaCutiController::class, 'penyesuaian']
+        )->name('kuota-cuti.penyesuaian');
+
+        Route::patch(
+            'kuota-cuti/{kuotaCuti}/tutup',
+            [\App\Http\Controllers\Master\KuotaCutiController::class, 'tutup']
+        )->name('kuota-cuti.tutup');
+        Route::resource('riwayat-cuti', \App\Http\Controllers\Master\RiwayatCutiPegawaiController::class)->parameters(['riwayat-cuti' => 'riwayatCuti'])->only(['index','store','update','destroy']);
+        Route::resource('template-surat-cuti', \App\Http\Controllers\Master\TemplateSuratCutiController::class)->parameters(['template-surat-cuti' => 'templateSuratCuti'])->except(['show']);
+        Route::post('template-surat-cuti/{templateSuratCuti}/versi', [\App\Http\Controllers\Master\TemplateSuratCutiController::class, 'versi'])->name('template-surat-cuti.versi');
+        Route::patch('template-surat-cuti/{templateSuratCuti}/status', [\App\Http\Controllers\Master\TemplateSuratCutiController::class, 'status'])->name('template-surat-cuti.status');
+        Route::resource('pembatasan-cuti', \App\Http\Controllers\Master\AturanPembatasanCutiController::class)->parameters(['pembatasan-cuti' => 'pembatasanCuti'])->only(['index','store','update','destroy']);
+    });
+
+
+Route::middleware(['auth'])->prefix('tanda-tangan')->name('tanda-tangan.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\TandaTanganController::class, 'index'])->name('index');
+    Route::post('/', [\App\Http\Controllers\TandaTanganController::class, 'store'])->name('store');
+    Route::patch('/{id}/status', [\App\Http\Controllers\TandaTanganController::class, 'status'])->whereNumber('id')->name('status');
+    Route::get('/{id}/gambar', [\App\Http\Controllers\TandaTanganController::class, 'gambar'])->whereNumber('id')->name('gambar');
+});
+
+foreach (['pegawai', 'atasan', 'kepala_bagian'] as $role) {
+    Route::middleware(['auth', 'role:' . $role])->prefix($role . '/cuti')->name($role . '.cuti.')->controller(\App\Http\Controllers\Pegawai\CutiController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/create', 'create')->name('create');
+        Route::post('/', 'store')->name('store');
+        Route::get('/{id}/edit', 'edit')->name('edit');
+        Route::put('/{id}', 'update')->name('update');
+        Route::delete('/{id}', 'destroy')->name('destroy');
+        Route::post('/{id}/ajukan', 'ajukan')->name('ajukan');
+        Route::post('/{id}/batal', 'batal')->name('batal');
+        Route::get('/{id}', 'show')->whereNumber('id')->name('show');
+        Route::get('/{id}/surat', 'surat')->whereNumber('id')->name('surat');
+        Route::get('/{id}/sk', 'sk')->whereNumber('id')->name('sk');
+    });
+}
+
+foreach (['atasan', 'kepala_bagian', 'direktur'] as $role) {
+    Route::middleware(['auth', 'role:' . $role])->prefix(str_replace('_', '-', $role) . '/persetujuan-cuti')->name($role . '.persetujuan-cuti.')->controller(\App\Http\Controllers\PersetujuanCutiController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/{id}', 'show')->whereNumber('id')->name('show');
+        Route::post('/{id}', 'proses')->whereNumber('id')->name('proses');
+        Route::get('/{id}/surat', 'surat')->whereNumber('id')->name('surat');
+        Route::get('/{id}/sk', 'sk')->whereNumber('id')->name('sk');
+    });
+}

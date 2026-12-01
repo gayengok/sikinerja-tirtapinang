@@ -143,6 +143,73 @@ class PenerbitanSuratPermohonanCutiService
         return $surat;
     }
 
+    public function perbaruiPersetujuanDalamTransaksi(
+        int $pengajuanId,
+        ?array &$metadata
+    ): SuratPermohonanCuti {
+        if (DB::transactionLevel() === 0 || $metadata !== null) {
+            throw new LogicException('Transaksi pembaruan surat tidak valid.');
+        }
+
+        $lama = $this->versioningService->ambilVersiAktif($pengajuanId);
+        if (!$lama || !$lama->isFinal()) {
+            throw new LogicException('Surat aktif tidak tersedia.');
+        }
+
+        $pengajuan = \App\Models\PengajuanCuti::query()->lockForUpdate()->findOrFail($pengajuanId);
+        $keputusan = [];
+        foreach ($pengajuan->persetujuans()->orderBy('urutan')->lockForUpdate()->get() as $tahap) {
+            if (!in_array($tahap->role_approver, ['atasan', 'kepala_bagian'], true)) {
+                continue;
+            }
+            if (!in_array($tahap->status, ['approved', 'partially_approved'], true)) {
+                continue;
+            }
+            if (!app(PersetujuanCutiService::class)->verifikasiKeputusan($tahap)) {
+                throw new LogicException('Integritas keputusan persetujuan tidak valid.');
+            }
+            $keputusan[] = [
+                'role' => $tahap->role_approver,
+                'nama' => $tahap->approver_snapshot['nama'],
+                'nip' => $tahap->approver_snapshot['nip'] ?? null,
+                'user_id' => $tahap->approver_snapshot['keputusan_user_id'],
+                'tanda_tangan' => $tahap->approver_snapshot['tanda_tangan_snapshot'],
+                'tanggal_disetujui' => $tahap->tanggal_disetujui,
+                'status' => $tahap->status,
+            ];
+        }
+
+        $baru = $lama->replicate(['latest_pengajuan_id']);
+        $snapshot = $lama->pengajuan_snapshot;
+        $snapshot['keputusan_surat'] = $keputusan;
+        $snapshot['status_terkini'] = $pengajuan->status;
+        $baru->pengajuan_snapshot = $snapshot;
+        $versi = $this->versioningService->versiBerikutnya($pengajuanId);
+        $token = $this->qrCodeService->buatToken();
+        $data = $this->dataService->dariSurat($lama);
+        $data['persetujuan_ttd'] = $this->dataService->siapkanTandaTanganPersetujuan($keputusan);
+        if ($data['pengaturan']['tampilkan_qr_code']) {
+            $data['verifikasi'] = $this->qrCodeService->buatDataVerifikasi($token);
+        }
+        $binary = $this->renderService->renderData($data);
+        $metadata = $this->fileService->simpan($pengajuanId, $versi, $binary);
+        $this->versioningService->nonaktifkanVersiAktif($pengajuanId);
+        $baru->fill([
+            'versi' => $versi,
+            'status_dokumen' => SuratPermohonanCuti::STATUS_FINAL,
+            'file_path' => $metadata['file_path'],
+            'file_hash' => $metadata['file_hash'],
+            'ukuran_file' => $metadata['ukuran_file'],
+            'token_verifikasi' => $token,
+            'is_latest' => true,
+            'diterbitkan_pada' => now('Asia/Jakarta'),
+        ]);
+        if (!$baru->save()) {
+            throw new RuntimeException('Gagal menyimpan versi surat.');
+        }
+        return $baru;
+    }
+
     public function bersihkanFile(
         array $metadata,
         int $pengajuanId

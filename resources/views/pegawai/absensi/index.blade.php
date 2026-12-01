@@ -715,16 +715,36 @@
                         weight: 3,
                         fillColor: '#0875ad',
                         fillOpacity: 0.16
-                    },
-                    onEachFeature: (feature, layer) => {
-                        if (feature.properties?.name) {
-                            layer.bindTooltip(feature.properties.name, {
-                                permanent: true,
-                                direction: 'center'
-                            });
-                        }
                     }
                 }).addTo(map);
+
+                const officeMarkerIcon = L.icon({
+                    iconUrl: @json(asset('img/kantor-marker.png')),
+                    iconSize: [44, 44],
+                    iconAnchor: [22, 44],
+                    popupAnchor: [0, -42]
+                });
+
+                geofenceData.features.forEach((feature) => {
+                    const { name, center_lat: latitude, center_lng: longitude } =
+                        feature.properties || {};
+
+                    if (
+                        !name ||
+                        !Number.isFinite(Number(latitude)) ||
+                        !Number.isFinite(Number(longitude))
+                    ) {
+                        return;
+                    }
+
+                    L.marker([Number(latitude), Number(longitude)], {
+                        icon: officeMarkerIcon,
+                        title: name,
+                        alt: name
+                    })
+                        .bindPopup(name)
+                        .addTo(map);
+                });
 
                 map.fitBounds(geofenceLayer.getBounds(), {
                     padding: [20, 20]

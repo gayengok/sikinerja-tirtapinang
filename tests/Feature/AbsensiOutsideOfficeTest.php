@@ -140,6 +140,8 @@ class AbsensiOutsideOfficeTest extends TestCase
             $this->assertDatabaseHas('absensis', [
                 'pegawai_id' => $pegawai->id,
                 'jam_masuk' => '07:45:00',
+                'lokasi_kantor' => 'kolom_utama',
+                'jarak_lokasi' => 0,
             ]);
         } finally {
             Carbon::setTestNow();
@@ -167,7 +169,69 @@ class AbsensiOutsideOfficeTest extends TestCase
             'pegawai_id' => $pegawai->id,
             'status' => 'dinas_luar',
             'di_luar_kantor' => true,
+            'lokasi_kantor' => null,
+            'jarak_lokasi' => null,
         ]);
+    }
+
+    public function test_attendance_at_kolong_bacang_uses_its_detected_office_and_distance(): void
+    {
+        Storage::fake('public');
+        [$user, $pegawai] = $this->createPegawai();
+        Carbon::setTestNow('2026-09-28 08:00:00');
+
+        try {
+            $payload = array_merge($this->attendancePayload('masuk'), [
+                'latitude' => -2.124654,
+                'longitude' => 106.144073,
+            ]);
+
+            $this->actingAs($user)
+                ->post(route('pegawai.absensi.store'), $payload)
+                ->assertRedirect(route('pegawai.absensi.index'))
+                ->assertSessionHas('success', 'Presensi berhasil disimpan.');
+
+            $absensi = Absensi::where('pegawai_id', $pegawai->id)->firstOrFail();
+
+            $this->assertSame('kolong_bacang', $absensi->lokasi_kantor);
+            $this->assertFalse($absensi->di_luar_kantor);
+            $this->assertLessThan(1, (float) $absensi->jarak_lokasi);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_pulang_uses_the_office_detected_for_that_presensi(): void
+    {
+        Storage::fake('public');
+        [$user, $pegawai] = $this->createPegawai();
+        Carbon::setTestNow('2026-09-28 08:00:00');
+
+        try {
+            $this->actingAs($user)
+                ->post(route('pegawai.absensi.store'), $this->attendancePayload('masuk'))
+                ->assertRedirect(route('pegawai.absensi.index'))
+                ->assertSessionHas('success', 'Presensi berhasil disimpan.');
+
+            $payloadPulang = array_merge($this->attendancePayload('pulang'), [
+                'latitude' => -2.124654,
+                'longitude' => 106.144073,
+            ]);
+
+            $this->actingAs($user)
+                ->post(route('pegawai.absensi.store'), $payloadPulang)
+                ->assertRedirect(route('pegawai.absensi.index'))
+                ->assertSessionHas('success', 'Presensi berhasil disimpan.');
+
+            $absensi = Absensi::where('pegawai_id', $pegawai->id)->firstOrFail();
+
+            $this->assertSame('kolong_bacang', $absensi->lokasi_kantor);
+            $this->assertSame('08:00:00', $absensi->jam_masuk);
+            $this->assertSame('08:00:00', $absensi->jam_pulang);
+            $this->assertLessThan(1, (float) $absensi->jarak_lokasi);
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     public function test_regular_attendance_is_rejected_outside_office(): void
@@ -229,6 +293,8 @@ class AbsensiOutsideOfficeTest extends TestCase
                 ->assertSee('value="shift_1"', false)
                 ->assertSee('value="shift_2"', false)
                 ->assertSee('value="shift_3"', false)
+                ->assertSee('Kantor Kolom Utama')
+                ->assertSee('Kantor Kolong Bacang')
                 ->assertDontSee('id="holidayDialog"', false)
                 ->assertDontSee('<fieldset class="manual-disabled"', false)
                 ->assertDontSee('class="manual-page manual-atasan-page"', false)

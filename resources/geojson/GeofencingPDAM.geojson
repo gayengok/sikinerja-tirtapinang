@@ -4,10 +4,13 @@
         {
             "type": "Feature",
             "properties": {
-                "name": "Geofencing Custom 6 Titik",
+                "id": "kolom_utama",
+                "name": "Kantor Kolom Utama",
                 "description": "Area geofencing berdasarkan 6 titik batas",
                 "center_lat": -2.1466270903126414,
                 "center_lng": 106.10118835389181,
+                "distance_lat": -2.146435,
+                "distance_lng": 106.101327,
                 "total_points": 6
             },
             "geometry": {
@@ -21,6 +24,31 @@
                         [106.101184, -2.146444],
                         [106.101035, -2.146376],
                         [106.100845, -2.146743]
+                    ]
+                ]
+            }
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "id": "kolong_bacang",
+                "name": "Kantor Kolong Bacang",
+                "description": "Area geofencing Kantor Kolong Bacang",
+                "center_lat": -2.124654,
+                "center_lng": 106.144073,
+                "distance_lat": -2.124654,
+                "distance_lng": 106.144073
+            },
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [106.14408478002962, -2.124041027838397],
+                        [106.14365077014021, -2.1244170942727276],
+                        [106.14380896285142, -2.1253491322222238],
+                        [106.14446643309485, -2.1250618778236596],
+                        [106.14435634505408, -2.124401803684063],
+                        [106.14408478002962, -2.124041027838397]
                     ]
                 ]
             }

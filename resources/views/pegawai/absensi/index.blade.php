@@ -698,9 +698,7 @@
             let submitting = false;
             let gpsStartedAt = 0;
 
-            const map = window.L
-                ? L.map(mapElement).setView([-2.146627, 106.101188], 18)
-                : null;
+            const map = window.L ? L.map(mapElement) : null;
 
             if (map) {
                 L.tileLayer(
@@ -717,6 +715,14 @@
                         weight: 3,
                         fillColor: '#0875ad',
                         fillOpacity: 0.16
+                    },
+                    onEachFeature: (feature, layer) => {
+                        if (feature.properties?.name) {
+                            layer.bindTooltip(feature.properties.name, {
+                                permanent: true,
+                                direction: 'center'
+                            });
+                        }
                     }
                 }).addTo(map);
 
@@ -764,21 +770,26 @@
                 return inside;
             };
 
-            const insideGeofence = (latitude, longitude) => {
-                const rings =
-                    geofenceData.features[0].geometry.coordinates;
+            const detectOffice = (latitude, longitude) => {
+                for (const feature of geofenceData.features) {
+                    const rings = feature.geometry.coordinates;
 
-                if (!pointInRing(longitude, latitude, rings[0])) {
-                    return false;
-                }
-
-                for (let i = 1; i < rings.length; i++) {
-                    if (pointInRing(longitude, latitude, rings[i])) {
-                        return false;
+                    if (!pointInRing(longitude, latitude, rings[0])) {
+                        continue;
                     }
+
+                    let insideHole = false;
+                    for (let i = 1; i < rings.length; i++) {
+                        if (pointInRing(longitude, latitude, rings[i])) {
+                            insideHole = true;
+                            break;
+                        }
+                    }
+
+                    if (!insideHole) return feature.properties;
                 }
 
-                return true;
+                return null;
             };
 
             const setGpsStatus = (message, valid = false) => {
@@ -806,10 +817,10 @@
                 if (!isFresh(position)) return false;
 
                 const { latitude, longitude, accuracy } = position.coords;
-                const inside = insideGeofence(latitude, longitude);
+                const office = detectOffice(latitude, longitude);
                 const outsideAllowed = statusInput.value === 'dinas_luar';
                 const accuracyValid = outsideAllowed
-                    ? !inside || accuracy <= MAX_ACCURACY
+                    ? !office || accuracy <= MAX_ACCURACY
                     : accuracy <= MAX_ACCURACY;
 
                 return (
@@ -818,7 +829,7 @@
                     Number.isFinite(accuracy) &&
                     accuracy >= 0 &&
                     accuracyValid &&
-                    (inside || outsideAllowed)
+                    (office || outsideAllowed)
                 );
             };
 
@@ -836,6 +847,7 @@
                         fillColor: '#2563eb',
                         fillOpacity: 1
                     }).addTo(map);
+                    map.setView(point, 18);
                 } else {
                     userMarker.setLatLng(point);
                 }
@@ -861,7 +873,8 @@
             const displayPosition = (position) => {
                 const { latitude, longitude, accuracy } = position.coords;
 
-                const inside = insideGeofence(latitude, longitude);
+                const office = detectOffice(latitude, longitude);
+                const inside = office !== null;
                 const accurate = accuracy <= MAX_ACCURACY;
                 const fresh = isFresh(position);
                 const outsideAllowed = statusInput.value === 'dinas_luar';
@@ -884,7 +897,8 @@
                 } else if (!accurate) {
                     locationTitle.textContent = 'AKURASI GPS BELUM CUKUP';
                 } else {
-                    locationTitle.textContent = 'LOKASI VALID DI DALAM AREA KANTOR';
+                    locationTitle.textContent =
+                        `LOKASI VALID: ${office.name.toUpperCase()}`;
                 }
 
                 const accuracyText = `Akurasi lokasi ±${Math.round(accuracy)} meter.`;
@@ -897,7 +911,7 @@
 
                     setGpsStatus(
                         `${accuracyText} ${inside
-                            ? 'Lokasi valid dan diperbarui otomatis.'
+                            ? `${office.name} terdeteksi dan lokasi diperbarui otomatis.`
                             : 'Lokasi luar diizinkan untuk status Bekerja Di Luar dan dicatat untuk verifikasi, meskipun akurasi laptop terbatas.'}`,
                         true
                     );

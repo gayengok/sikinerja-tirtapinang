@@ -212,7 +212,8 @@ class AbsensiController extends Controller
         $longitude = (float) $validated['longitude'];
         $accuracy = (float) $validated['accuracy'];
 
-        $diLuarKantor = ! $this->isInsideGeofence($latitude, $longitude);
+        $office = $this->detectOffice($latitude, $longitude);
+        $diLuarKantor = $office === null;
 
         if ($diLuarKantor && $status !== 'dinas_luar') {
             return back()->with(
@@ -228,12 +229,15 @@ class AbsensiController extends Controller
             );
         }
 
-        $distance = $this->distanceInMeters(
-            $latitude,
-            $longitude,
-            -2.146435,
-            106.101327
-        );
+        $distance = $office
+            ? $this->distanceInMeters(
+                $latitude,
+                $longitude,
+                (float) $office['distance_lat'],
+                (float) $office['distance_lng']
+            )
+            : null;
+        $officeId = $office['id'] ?? null;
 
         $kolomWaktu = $jenisPresensi === 'masuk' ? 'jam_masuk' : 'jam_pulang';
 
@@ -246,7 +250,8 @@ class AbsensiController extends Controller
             $distance,
             $request,
             $tanggalAbsensi,
-            $diLuarKantor
+            $diLuarKantor,
+            $officeId
         ): array {
             $pegawai->newQuery()
                 ->whereKey($pegawai->getKey())
@@ -303,8 +308,9 @@ class AbsensiController extends Controller
                 'foto_path' => $fotoPath,
                 'latitude' => $validated['latitude'],
                 'longitude' => $validated['longitude'],
-                'jarak_lokasi' => round($distance, 2),
+                'jarak_lokasi' => $distance !== null ? round($distance, 2) : null,
                 'di_luar_kantor' => $diLuarKantor,
+                'lokasi_kantor' => $officeId,
                 'akurasi_gps' => round((float) $validated['accuracy'], 2),
                 'status_verifikasi' => null,
                 'catatan_verifikasi' => null,
@@ -357,9 +363,15 @@ class AbsensiController extends Controller
         $data = $pegawai->absensis()->find($absensi->id);
 
         abort_if(!$data, 404, 'Data absensi tidak ditemukan.');
+        $officeNames = [];
+
+        foreach ($this->loadGeofence()['features'] as $feature) {
+            $officeNames[$feature['properties']['id']] = $feature['properties']['name'];
+        }
 
         return view('pegawai.absensi.show', [
             'absensi' => $data,
+            'officeNames' => $officeNames,
             'attendanceRoute' => $this->attendanceRoute($request),
             'attendanceLabel' => $this->attendanceLabel($request),
             'dashboardRoute' => $this->dashboardRoute($request),
@@ -532,40 +544,63 @@ class AbsensiController extends Controller
 
         $features = $geojson['features'] ?? [];
 
-        if (count($features) !== 1) {
-            throw new RuntimeException('GeoJSON harus memiliki tepat satu feature.');
+        if (!is_array($features) || $features === []) {
+            throw new RuntimeException('GeoJSON harus memiliki minimal satu feature.');
         }
 
-        $geometry = $features[0]['geometry'] ?? [];
+        foreach ($features as $feature) {
+            $properties = $feature['properties'] ?? [];
+            $geometry = $feature['geometry'] ?? [];
 
-        if (($geometry['type'] ?? null) !== 'Polygon') {
-            throw new RuntimeException('Geometry GeoJSON harus bertipe Polygon.');
-        }
+            if (
+                ($feature['type'] ?? null) !== 'Feature'
+                || !is_string($properties['id'] ?? null)
+                || !is_string($properties['name'] ?? null)
+                || !is_numeric($properties['distance_lat'] ?? null)
+                || !is_numeric($properties['distance_lng'] ?? null)
+            ) {
+                throw new RuntimeException('Properties GeoJSON kantor tidak valid.');
+            }
 
-        $rings = $geometry['coordinates'] ?? [];
+            if (($geometry['type'] ?? null) !== 'Polygon') {
+                throw new RuntimeException('Geometry GeoJSON harus bertipe Polygon.');
+            }
 
-        if (empty($rings) || count($rings[0]) < 4) {
-            throw new RuntimeException('Koordinat polygon GeoJSON tidak valid.');
+            $rings = $geometry['coordinates'] ?? [];
+
+            if (!is_array($rings) || $rings === []) {
+                throw new RuntimeException('Koordinat polygon GeoJSON tidak valid.');
+            }
+
+            foreach ($rings as $ring) {
+                if (!is_array($ring) || count($ring) < 4) {
+                    throw new RuntimeException('Koordinat polygon GeoJSON tidak valid.');
+                }
+            }
         }
 
         return $geojson;
     }
 
-    private function isInsideGeofence(float $latitude, float $longitude): bool
+    private function detectOffice(float $latitude, float $longitude): ?array
     {
-        $rings = $this->loadGeofence()['features'][0]['geometry']['coordinates'];
+        foreach ($this->loadGeofence()['features'] as $feature) {
+            $rings = $feature['geometry']['coordinates'];
 
-        if (!$this->pointInRing($longitude, $latitude, $rings[0])) {
-            return false;
-        }
-
-        foreach (array_slice($rings, 1) as $hole) {
-            if ($this->pointInRing($longitude, $latitude, $hole)) {
-                return false;
+            if (!$this->pointInRing($longitude, $latitude, $rings[0])) {
+                continue;
             }
+
+            foreach (array_slice($rings, 1) as $hole) {
+                if ($this->pointInRing($longitude, $latitude, $hole)) {
+                    continue 2;
+                }
+            }
+
+            return $feature['properties'];
         }
 
-        return true;
+        return null;
     }
 
     private function pointInRing(float $x, float $y, array $ring): bool

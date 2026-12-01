@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
@@ -37,7 +38,9 @@ class ProfileAkunController extends Controller
         $foto = null;
 
         if (Schema::hasColumn($user->getTable(), 'foto') && $user->foto) {
-            $foto = Storage::disk('public')->url($user->foto);
+            /** @var FilesystemAdapter $publicDisk */
+            $publicDisk = Storage::disk('public');
+            $foto = $publicDisk->url($user->foto);
         }
 
         return view('components.profile', compact('user', 'pegawai', 'foto'));

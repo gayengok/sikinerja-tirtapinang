@@ -144,6 +144,12 @@
                     </div>
                     <dl class="attendance-detail-data">
                         <div>
+                            <dt><i class="fa-solid fa-building"></i> Kantor terdeteksi</dt>
+                            <dd>
+                                {{ $officeNames[$absensi->lokasi_kantor] ?? ($absensi->di_luar_kantor ? 'Di luar area kantor' : 'Lokasi kantor belum tercatat') }}
+                            </dd>
+                        </div>
+                        <div>
                             <dt><i class="fa-solid fa-location-crosshairs"></i> Lokasi GPS</dt>
                             <dd class="attendance-detail-coordinates">
                                 {{ number_format($absensi->latitude, 7, ',', '.') }},

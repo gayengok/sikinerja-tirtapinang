@@ -23,6 +23,7 @@ class Absensi extends Model
         'longitude',
         'jarak_lokasi',
         'di_luar_kantor',
+        'lokasi_kantor',
         'akurasi_gps',
         'status_verifikasi',
         'catatan_verifikasi',

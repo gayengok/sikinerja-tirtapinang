@@ -9,6 +9,15 @@ class Pegawai extends Model
 {
     use HasFactory;
 
+    public const LOKASI_KANTOR_KOLOM_UTAMA = 'kolom_utama';
+
+    public const LOKASI_KANTOR_KOLONG_BACANG = 'kolong_bacang';
+
+    public const LOKASI_KANTOR = [
+        self::LOKASI_KANTOR_KOLOM_UTAMA => 'Kantor PDAM Kota Pangkal Pinang',
+        self::LOKASI_KANTOR_KOLONG_BACANG => 'Kantor Bacang',
+    ];
+
     protected $fillable = [
         'status_kepegawaian',
         'user_id',
@@ -16,6 +25,7 @@ class Pegawai extends Model
         'nip',
         'foto_profil',
         'jabatan_id',
+        'lokasi_kantor',
         'atasan_id',
         'tanggal_masuk',
         'status',

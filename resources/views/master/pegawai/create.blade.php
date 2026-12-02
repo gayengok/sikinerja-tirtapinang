@@ -155,6 +155,20 @@
                             <small class="field-error">{{ $message }}</small>
                         @enderror
                     </div>
+                    <div class="master-field"><label for="lokasi_kantor">Lokasi Kantor <em>*</em></label><select
+                            name="lokasi_kantor" id="lokasi_kantor" class="@error('lokasi_kantor') invalid @enderror">
+                            <option value="">-- Pilih Lokasi Kantor --</option>
+                            @foreach (\App\Models\Pegawai::LOKASI_KANTOR as $id => $namaKantor)
+                                <option value="{{ $id }}"
+                                    {{ old('lokasi_kantor', \App\Models\Pegawai::LOKASI_KANTOR_KOLOM_UTAMA) === $id ? 'selected' : '' }}>
+                                    {{ $namaKantor }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('lokasi_kantor')
+                            <small class="field-error">{{ $message }}</small>
+                        @enderror
+                    </div>
                     <div class="master-field"><label for="atasan_id">Atasan Langsung <span>Wajib untuk Pegawai dan Atasan;
                                 opsional untuk Kepala Bagian</span></label><select name="atasan_id" id="atasan_id"
                             class="@error('atasan_id') invalid @enderror">

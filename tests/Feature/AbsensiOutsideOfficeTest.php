@@ -177,7 +177,7 @@ class AbsensiOutsideOfficeTest extends TestCase
     public function test_attendance_at_kolong_bacang_uses_its_detected_office_and_distance(): void
     {
         Storage::fake('public');
-        [$user, $pegawai] = $this->createPegawai();
+        [$user, $pegawai] = $this->createPegawai(Pegawai::LOKASI_KANTOR_KOLONG_BACANG);
         Carbon::setTestNow('2026-09-28 08:00:00');
 
         try {
@@ -204,12 +204,17 @@ class AbsensiOutsideOfficeTest extends TestCase
     public function test_pulang_uses_the_office_detected_for_that_presensi(): void
     {
         Storage::fake('public');
-        [$user, $pegawai] = $this->createPegawai();
+        [$user, $pegawai] = $this->createPegawai(Pegawai::LOKASI_KANTOR_KOLONG_BACANG);
         Carbon::setTestNow('2026-09-28 08:00:00');
 
         try {
+            $payloadMasuk = array_merge($this->attendancePayload('masuk'), [
+                'latitude' => -2.124654,
+                'longitude' => 106.144073,
+            ]);
+
             $this->actingAs($user)
-                ->post(route('pegawai.absensi.store'), $this->attendancePayload('masuk'))
+                ->post(route('pegawai.absensi.store'), $payloadMasuk)
                 ->assertRedirect(route('pegawai.absensi.index'))
                 ->assertSessionHas('success', 'Presensi berhasil disimpan.');
 
@@ -232,6 +237,37 @@ class AbsensiOutsideOfficeTest extends TestCase
         } finally {
             Carbon::setTestNow();
         }
+    }
+
+    public function test_regular_attendance_is_rejected_at_another_office_than_pegawai_placement(): void
+    {
+        Storage::fake('public');
+        [$user, $pegawai] = $this->createPegawai();
+
+        $this->actingAs($user)
+            ->from(route('pegawai.absensi.index'))
+            ->post(route('pegawai.absensi.store'), array_merge($this->attendancePayload('masuk'), [
+                'latitude' => -2.124654,
+                'longitude' => 106.144073,
+            ]))
+            ->assertRedirect(route('pegawai.absensi.index'))
+            ->assertSessionHas('error', 'Presensi ditolak. Penempatan kantor Anda adalah Kantor PDAM Kota Pangkal Pinang; absensi hanya dapat dilakukan di kantor tersebut.');
+
+        $this->assertDatabaseMissing('absensis', ['pegawai_id' => $pegawai->id]);
+    }
+
+    public function test_kolong_bacang_pegawai_cannot_attend_at_kantor_pdam_kota(): void
+    {
+        Storage::fake('public');
+        [$user, $pegawai] = $this->createPegawai(Pegawai::LOKASI_KANTOR_KOLONG_BACANG);
+
+        $this->actingAs($user)
+            ->from(route('pegawai.absensi.index'))
+            ->post(route('pegawai.absensi.store'), $this->attendancePayload('masuk'))
+            ->assertRedirect(route('pegawai.absensi.index'))
+            ->assertSessionHas('error', 'Presensi ditolak. Penempatan kantor Anda adalah Kantor Bacang; absensi hanya dapat dilakukan di kantor tersebut.');
+
+        $this->assertDatabaseMissing('absensis', ['pegawai_id' => $pegawai->id]);
     }
 
     public function test_regular_attendance_is_rejected_outside_office(): void
@@ -729,7 +765,7 @@ class AbsensiOutsideOfficeTest extends TestCase
         ];
     }
 
-    private function createPegawai(): array
+    private function createPegawai(string $lokasiKantor = Pegawai::LOKASI_KANTOR_KOLOM_UTAMA): array
     {
         $divisi = Divisi::create(['nama_divisi' => 'Divisi Uji']);
         $jabatan = Jabatan::create([
@@ -748,6 +784,7 @@ class AbsensiOutsideOfficeTest extends TestCase
             'user_id' => $user->id,
             'nama' => 'Pegawai Uji',
             'jabatan_id' => $jabatan->id,
+            'lokasi_kantor' => $lokasiKantor,
             'tanggal_masuk' => '2021-01-01',
             'status' => 'aktif',
         ]);

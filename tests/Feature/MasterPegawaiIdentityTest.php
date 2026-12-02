@@ -22,6 +22,7 @@ class MasterPegawaiIdentityTest extends TestCase
             ->get(route('master.pegawai.create'))
             ->assertOk()
             ->assertSee('name="nip"', false)
+            ->assertSee('name="lokasi_kantor"', false)
             ->assertSee('name="password"', false);
 
         $this->actingAs($master)
@@ -32,6 +33,7 @@ class MasterPegawaiIdentityTest extends TestCase
                 'password' => 'rahasia123',
                 'role' => 'direktur',
                 'jabatan_id' => $jabatan->id,
+                'lokasi_kantor' => Pegawai::LOKASI_KANTOR_KOLONG_BACANG,
                 'atasan_id' => '',
                 'status' => 'aktif',
             ])
@@ -39,6 +41,7 @@ class MasterPegawaiIdentityTest extends TestCase
 
         $pegawai = Pegawai::where('nip', '1987654321')->firstOrFail();
         $this->assertSame('Budi Santoso', $pegawai->nama);
+        $this->assertSame(Pegawai::LOKASI_KANTOR_KOLONG_BACANG, $pegawai->lokasi_kantor);
         $this->assertTrue(Hash::check('rahasia123', $pegawai->user->password));
     }
 
@@ -63,6 +66,7 @@ class MasterPegawaiIdentityTest extends TestCase
             ->get(route('master.pegawai.edit', $pegawai))
             ->assertOk()
             ->assertSee('name="nip"', false)
+            ->assertSee('name="lokasi_kantor"', false)
             ->assertSee('Reset Password');
 
         $this->actingAs($master)
@@ -73,6 +77,7 @@ class MasterPegawaiIdentityTest extends TestCase
                 'password' => 'password-baru',
                 'role' => 'direktur',
                 'jabatan_id' => $jabatan->id,
+                'lokasi_kantor' => Pegawai::LOKASI_KANTOR_KOLOM_UTAMA,
                 'atasan_id' => '',
                 'status' => 'aktif',
             ])
@@ -81,6 +86,7 @@ class MasterPegawaiIdentityTest extends TestCase
         $pegawai->refresh();
         $user->refresh();
         $this->assertSame('0987654321', $pegawai->nip);
+        $this->assertSame(Pegawai::LOKASI_KANTOR_KOLOM_UTAMA, $pegawai->lokasi_kantor);
         $this->assertTrue(Hash::check('password-baru', $user->password));
     }
 
@@ -110,11 +116,36 @@ class MasterPegawaiIdentityTest extends TestCase
                 'password' => 'rahasia123',
                 'role' => 'direktur',
                 'jabatan_id' => $jabatan->id,
+                'lokasi_kantor' => Pegawai::LOKASI_KANTOR_KOLOM_UTAMA,
                 'atasan_id' => '',
                 'status' => 'aktif',
             ])
             ->assertRedirect(route('master.pegawai.create'))
             ->assertSessionHasErrors('nip');
+    }
+
+    public function test_master_cannot_assign_an_unknown_office_location(): void
+    {
+        [$master, $jabatan] = $this->buatMasterDanJabatan();
+
+        $this->actingAs($master)
+            ->from(route('master.pegawai.create'))
+            ->post(route('master.pegawai.store'), [
+                'nama' => 'Pegawai Lokasi Tidak Valid',
+                'email' => 'lokasi.tidak.valid@example.test',
+                'password' => 'rahasia123',
+                'role' => 'direktur',
+                'jabatan_id' => $jabatan->id,
+                'lokasi_kantor' => 'kantor_tidak_dikenal',
+                'atasan_id' => '',
+                'status' => 'aktif',
+            ])
+            ->assertRedirect(route('master.pegawai.create'))
+            ->assertSessionHasErrors('lokasi_kantor');
+
+        $this->assertDatabaseMissing('pegawais', [
+            'nama' => 'Pegawai Lokasi Tidak Valid',
+        ]);
     }
 
     public function test_admin_pegawai_list_displays_nip(): void

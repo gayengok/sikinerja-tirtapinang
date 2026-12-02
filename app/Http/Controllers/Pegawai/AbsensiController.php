@@ -218,6 +218,15 @@ class AbsensiController extends Controller
         $office = $this->detectOffice($latitude, $longitude);
         $diLuarKantor = $office === null;
 
+        if ($office && $office['id'] !== $pegawai->lokasi_kantor) {
+            $lokasiPegawai = Pegawai::LOKASI_KANTOR[$pegawai->lokasi_kantor] ?? 'lokasi kantor yang ditetapkan';
+
+            return back()->with(
+                'error',
+                "Presensi ditolak. Penempatan kantor Anda adalah {$lokasiPegawai}; absensi hanya dapat dilakukan di kantor tersebut."
+            );
+        }
+
         if ($diLuarKantor && $status !== 'dinas_luar') {
             return back()->with(
                 'error',

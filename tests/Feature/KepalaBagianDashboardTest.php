@@ -158,6 +158,7 @@ class KepalaBagianDashboardTest extends TestCase
                 'password' => 'password123',
                 'role' => 'kepala_bagian',
                 'jabatan_id' => $jabatan->id,
+                'lokasi_kantor' => Pegawai::LOKASI_KANTOR_KOLOM_UTAMA,
                 'atasan_id' => '',
                 'status' => 'aktif',
             ])
@@ -172,6 +173,7 @@ class KepalaBagianDashboardTest extends TestCase
                 'password' => 'password123',
                 'role' => 'atasan',
                 'jabatan_id' => $jabatan->id,
+                'lokasi_kantor' => Pegawai::LOKASI_KANTOR_KOLOM_UTAMA,
                 'atasan_id' => $kepalaBagian->id,
                 'status' => 'aktif',
             ])

@@ -84,7 +84,6 @@ class AbsensiController extends Controller
             && $this->waktuDalamRentang($waktuSekarang, $rentangAbsenPulang);
         $bisaAbsenMasuk = $rentangAbsenMasukAktif && ! $absensiMasukHariIni;
         $bisaAbsenPulang = $rentangAbsenPulangAktif
-            && $absensiMasukHariIni
             && ! $absensiPulangHariIni;
         $attendanceScheduleOptions = $this->attendanceScheduleOptions(
             $pegawai,
@@ -278,12 +277,6 @@ class AbsensiController extends Controller
             if (filled($absensiHariIni?->{$kolomWaktu})) {
                 return [
                     'warning' => "Presensi {$jenisPresensi} hari ini sudah tercatat.",
-                ];
-            }
-
-            if ($jenisPresensi === 'pulang' && !filled($absensiHariIni?->jam_masuk)) {
-                return [
-                    'error' => 'Anda harus melakukan presensi masuk sebelum presensi pulang.',
                 ];
             }
 
@@ -482,7 +475,6 @@ class AbsensiController extends Controller
                     && ! $absensiMasukHariIni,
                 'bisa_pulang' => $rentangPulang !== null
                     && $this->waktuDalamRentang($waktuSekarang, $rentangPulang)
-                    && $absensiMasukHariIni
                     && ! $absensiPulangHariIni,
             ];
         }

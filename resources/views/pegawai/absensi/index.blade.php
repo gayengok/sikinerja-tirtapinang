@@ -10,7 +10,7 @@
 @section('content')
     <div class="manual-page attendance-dashboard-page">
         @php($attendanceLocked = $cutiHariIni || $hariLiburHariIni !== null)
-        @php($jenisPresensiAwal = old('jenis_presensi', $absensiMasukHariIni && !$absensiPulangHariIni ? 'pulang' : 'masuk'))
+        @php($jenisPresensiAwal = old('jenis_presensi', ($absensiMasukHariIni && !$absensiPulangHariIni) || (!$absensiMasukHariIni && $bisaAbsenPulang && !$bisaAbsenMasuk) ? 'pulang' : 'masuk'))
 
         <header class="manual-header">
             <button class="manual-back" type="button" onclick="history.back()" aria-label="Kembali">
@@ -276,8 +276,7 @@
                                         class="{{ $jenisPresensiAwal === 'masuk' ? 'selected' : '' }}"
                                         data-presensi="masuk"
                                         data-completed="{{ $absensiMasukHariIni ? 'true' : 'false' }}"
-                                        data-available="{{ $rentangAbsenMasukAktif ? 'true' : 'false' }}"
-                                        @disabled(!$rentangAbsenMasukAktif && !$absensiMasukHariIni)>
+                                        data-available="{{ $rentangAbsenMasukAktif ? 'true' : 'false' }}">
                                         <i class="fa-solid fa-arrow-right-to-bracket"></i>
                                         Masuk
                                         @if ($absensiMasukHariIni)
@@ -291,16 +290,15 @@
                                         class="{{ $jenisPresensiAwal === 'pulang' ? 'selected' : '' }}"
                                         data-presensi="pulang"
                                         data-completed="{{ $absensiPulangHariIni ? 'true' : 'false' }}"
-                                        data-available="{{ $rentangAbsenPulangAktif && $absensiMasukHariIni ? 'true' : 'false' }}"
-                                        @disabled((!$rentangAbsenPulangAktif || !$absensiMasukHariIni) && !$absensiPulangHariIni)>
+                                        data-available="{{ $rentangAbsenPulangAktif ? 'true' : 'false' }}">
                                         <i class="fa-solid fa-arrow-right-from-bracket"></i>
                                         Pulang
                                         @if ($absensiPulangHariIni)
                                             <small>Sudah tercatat</small>
-                                        @elseif (!$absensiMasukHariIni)
-                                            <small>Absen masuk dahulu</small>
-                                        @elseif (!$bisaAbsenPulang)
+                                        @elseif (!$rentangAbsenPulangAktif)
                                             <small>Di luar rentang</small>
+                                        @elseif (!$absensiMasukHariIni)
+                                            <small>Absen masuk tidak tercatat</small>
                                         @endif
                                     </button>
                                 </div>
@@ -327,12 +325,6 @@
                                             Shift 3 (Operator)
                                         </option>
                                     @endif
-                                    <option value="izin" @selected($statusAbsensiAwal === 'izin')>
-                                        Izin
-                                    </option>
-                                    <option value="alpa" @selected($statusAbsensiAwal === 'alpa')>
-                                        Alpa
-                                    </option>
                                 </select>
                                 @if ($absensiMasukHariIni)
                                     <input type="hidden" name="status" value="{{ $statusAbsensiAwal }}">
@@ -520,10 +512,6 @@
 
             typeButtons.forEach((button) => {
                 button.addEventListener('click', () => {
-                    if (button.dataset.available !== 'true') {
-                        return;
-                    }
-
                     if (button.dataset.completed === 'true') {
                         const dialog = document.getElementById('attendanceWarningDialog');
                         const message = document.querySelector('#attendanceWarningDialog p');

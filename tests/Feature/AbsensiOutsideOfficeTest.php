@@ -287,6 +287,8 @@ class AbsensiOutsideOfficeTest extends TestCase
                 ->assertOk()
                 ->assertSee('Hadir (Bekerja Di Luar)')
                 ->assertSee('value="dinas_luar"', false)
+                ->assertDontSee('value="alpa"', false)
+                ->assertDontSee('value="izin"', false)
                 ->assertSee('Shift 1 (Operator)')
                 ->assertSee('Shift 2 (Operator)')
                 ->assertSee('Shift 3 (Operator)')
@@ -300,6 +302,75 @@ class AbsensiOutsideOfficeTest extends TestCase
                 ->assertDontSee('class="manual-page manual-atasan-page"', false)
                 ->assertDontSee('manual-calendar-card', false)
                 ->assertSee('data-show-on-load="false"', false);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_pegawai_can_record_pulang_without_recording_masuk(): void
+    {
+        Storage::fake('public');
+        [$user, $pegawai] = $this->createPegawai();
+        $this->setAttendanceWindows([
+            'jam_buka_absen_masuk' => '06:30:00',
+            'batas_absen_masuk' => '07:45:00',
+            'jam_buka_absen_pulang' => '16:00:00',
+            'jam_tutup_absen_pulang' => '18:00:00',
+        ]);
+        Carbon::setTestNow('2026-09-28 17:00:00');
+
+        try {
+            $this->actingAs($user)
+                ->get(route('pegawai.absensi.index'))
+                ->assertOk()
+                ->assertSee('data-presensi="pulang"', false)
+                ->assertSee('data-available="true"', false)
+                ->assertSee('Absen masuk tidak tercatat')
+                ->assertSee('class="selected"', false);
+
+            $this->actingAs($user)
+                ->post(route('pegawai.absensi.store'), $this->attendancePayload('pulang'))
+                ->assertRedirect(route('pegawai.absensi.index'))
+                ->assertSessionHas('success', 'Presensi berhasil disimpan.');
+
+            $this->assertDatabaseHas('absensis', [
+                'pegawai_id' => $pegawai->id,
+                'jam_masuk' => null,
+                'jam_pulang' => '17:00:00',
+            ]);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_attendance_type_buttons_are_selectable_outside_their_time_windows(): void
+    {
+        [$user] = $this->createPegawai();
+        $this->setAttendanceWindows([
+            'jam_buka_absen_masuk' => '06:30:00',
+            'batas_absen_masuk' => '07:45:00',
+            'jam_buka_absen_pulang' => '16:00:00',
+            'jam_tutup_absen_pulang' => '18:00:00',
+        ]);
+        Carbon::setTestNow('2026-09-28 08:00:00');
+
+        try {
+            $response = $this->actingAs($user)->get(route('pegawai.absensi.index'));
+
+            $response->assertOk()
+                ->assertSee('data-presensi="masuk"', false)
+                ->assertSee('data-presensi="pulang"', false)
+                ->assertSee('Di luar rentang');
+
+            $content = $response->getContent();
+            $this->assertSame(
+                0,
+                preg_match('/<button(?=[^>]*data-presensi="masuk")(?=[^>]*\sdisabled(?:\s|>))[^>]*>/s', $content)
+            );
+            $this->assertSame(
+                0,
+                preg_match('/<button(?=[^>]*data-presensi="pulang")(?=[^>]*\sdisabled(?:\s|>))[^>]*>/s', $content)
+            );
         } finally {
             Carbon::setTestNow();
         }

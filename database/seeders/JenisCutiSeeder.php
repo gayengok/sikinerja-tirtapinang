@@ -103,15 +103,15 @@ class JenisCutiSeeder extends Seeder
                 'Pasal 41 dan Pasal 45 ayat (12)',
                 [
                     'kuota_hari' => 45,
-                    'periode_kuota' => 'seumur_kerja',
+                    'periode_kuota' => 'tahunan',
                     'minimal_hari_pengajuan' => 7,
                     'maksimal_hari_pengajuan' => 45,
                     'metode_hitung_hari' => 'hari_kalender',
                 ],
                 [
-                    'maksimal_frekuensi' => 1,
-                    'periode_frekuensi' => 'seumur_kerja',
-                    'kelompok_frekuensi' => 'haji',
+                    'maksimal_frekuensi' => null,
+                    'periode_frekuensi' => null,
+                    'kelompok_frekuensi' => null,
                     'boleh_bertahap' => false,
                 ]
             );
@@ -123,15 +123,15 @@ class JenisCutiSeeder extends Seeder
                 'Pasal 41 dan Pasal 45 ayat (12)',
                 [
                     'kuota_hari' => 15,
-                    'periode_kuota' => 'seumur_kerja',
+                    'periode_kuota' => 'tahunan',
                     'minimal_hari_pengajuan' => 7,
                     'maksimal_hari_pengajuan' => 15,
                     'metode_hitung_hari' => 'hari_kalender',
                 ],
                 [
-                    'maksimal_frekuensi' => 1,
-                    'periode_frekuensi' => 'seumur_kerja',
-                    'kelompok_frekuensi' => 'umroh',
+                    'maksimal_frekuensi' => null,
+                    'periode_frekuensi' => null,
+                    'kelompok_frekuensi' => null,
                     'boleh_bertahap' => false,
                 ]
             );

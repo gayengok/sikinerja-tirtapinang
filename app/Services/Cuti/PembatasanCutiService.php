@@ -12,9 +12,8 @@ use Illuminate\Validation\ValidationException;
 
 class PembatasanCutiService
 {
-    public function ambilAturanTarget(
-        JenisCuti $jenisCuti
-    ) {
+    public function ambilAturanTarget(JenisCuti $jenisCuti)
+    {
         return AturanPembatasanCuti::query()
             ->where('jenis_cuti_target_id', $jenisCuti->id)
             ->where('is_active', true)
@@ -23,9 +22,8 @@ class PembatasanCutiService
             ->get();
     }
 
-    public function ambilAturanPemicu(
-        JenisCuti $jenisCuti
-    ) {
+    public function ambilAturanPemicu(JenisCuti $jenisCuti)
+    {
         return AturanPembatasanCuti::query()
             ->where('jenis_cuti_pemicu_id', $jenisCuti->id)
             ->where('is_active', true)
@@ -34,67 +32,99 @@ class PembatasanCutiService
             ->get();
     }
 
-    public function memilikiRiwayat(
+    private function batasTahun(int $tahun): array
+    {
+        return [
+            CarbonImmutable::create(
+                $tahun,
+                1,
+                1,
+                0,
+                0,
+                0,
+                'Asia/Jakarta'
+            )->toDateString(),
+
+            CarbonImmutable::create(
+                $tahun,
+                12,
+                31,
+                0,
+                0,
+                0,
+                'Asia/Jakarta'
+            )->toDateString(),
+        ];
+    }
+
+    public function memilikiPengajuanPending(
         Pegawai $pegawai,
         int $jenisCutiId,
-        int $tahun,
-        bool $termasukPending = true
+        int $tahun
     ): bool {
-        $mulai = CarbonImmutable::create(
-            $tahun,
-            1,
-            1,
-            0,
-            0,
-            0,
-            'Asia/Jakarta'
-        )->toDateString();
+        [$mulai, $selesai] = $this->batasTahun($tahun);
 
-        $selesai = CarbonImmutable::create(
-            $tahun,
-            12,
-            31,
-            0,
-            0,
-            0,
-            'Asia/Jakarta'
-        )->toDateString();
-
-        $statusDetail = ['approved'];
-
-        $statusPengajuan = [
-            'approved',
-            'partially_approved',
-        ];
-
-        if ($termasukPending) {
-            $statusDetail[] = 'pending';
-
-            $statusPengajuan = array_merge(
-                $statusPengajuan,
-                [
-                    'pending_atasan',
-                    'pending_kepala_bagian',
-                    'pending_direktur',
-                ]
-            );
-        }
-
-        $pengajuan = PengajuanCuti::query()
+        return PengajuanCuti::query()
             ->where('pegawai_id', $pegawai->id)
             ->where('jenis_cuti_id', $jenisCutiId)
-            ->whereIn('status', $statusPengajuan)
+            ->whereIn('status', [
+                'pending_atasan',
+                'pending_kepala_bagian',
+                'pending_direktur',
+            ])
             ->whereHas('details', function ($query) use (
                 $mulai,
-                $selesai,
-                $statusDetail
+                $selesai
             ) {
                 $query->whereBetween('tanggal', [
                     $mulai,
                     $selesai,
                 ])
                     ->where('dihitung_kuota', true)
-                    ->whereIn('status', $statusDetail);
+                    ->whereIn('status', [
+                        'pending',
+                        'approved',
+                    ]);
+            })
+            ->exists();
+    }
+
+    public function memilikiRiwayat(
+        Pegawai $pegawai,
+        int $jenisCutiId,
+        int $tahun,
+        bool $termasukPending = true
+    ): bool {
+        [$mulai, $selesai] = $this->batasTahun($tahun);
+
+        if (
+            $termasukPending
+            && $this->memilikiPengajuanPending(
+                $pegawai,
+                $jenisCutiId,
+                $tahun
+            )
+        ) {
+            return true;
+        }
+
+        $pengajuan = PengajuanCuti::query()
+            ->where('pegawai_id', $pegawai->id)
+            ->where('jenis_cuti_id', $jenisCutiId)
+            ->whereIn('status', [
+                'approved',
+                'partially_approved',
+            ])
+            ->whereHas('details', function ($query) use (
+                $mulai,
+                $selesai
+            ) {
+                $query->whereBetween('tanggal', [
+                    $mulai,
+                    $selesai,
+                ])
+                    ->where('dihitung_kuota', true)
+                    ->where('status', 'approved');
             })
             ->exists();
 
@@ -136,6 +166,8 @@ class PembatasanCutiService
         CarbonImmutable $mulai,
         CarbonImmutable $selesai
     ): void {
+        $aturanPemicu = $this->ambilAturanPemicu($jenisCuti);
+
         for ($tahun = $mulai->year; $tahun <= $selesai->year; $tahun++) {
             if ($this->hakDibatasi(
                 $pegawai,
@@ -148,15 +180,15 @@ class PembatasanCutiService
                 ]);
             }
 
-            foreach ($this->ambilAturanPemicu($jenisCuti) as $aturan) {
-                if ($this->memilikiRiwayat(
+            foreach ($aturanPemicu as $aturan) {
+                if ($this->memilikiPengajuanPending(
                     $pegawai,
                     (int) $aturan->jenis_cuti_target_id,
                     $tahun
                 )) {
                     throw ValidationException::withMessages([
                         'jenis_cuti_id' =>
-                        "Terdapat penggunaan atau pengajuan cuti yang bertentangan pada tahun {$tahun}. Hubungi bagian kepegawaian.",
+                        "Masih terdapat pengajuan cuti yang bertentangan pada tahun {$tahun}. Selesaikan atau batalkan pengajuan tersebut terlebih dahulu.",
                     ]);
                 }
             }

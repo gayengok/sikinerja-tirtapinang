@@ -22,3 +22,8 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+/.env.testing
+/sikinerja-testing.sql
+/sikinerja-testing*.sql
+
+/sikinerja-sebelum-reset-cuti.sql

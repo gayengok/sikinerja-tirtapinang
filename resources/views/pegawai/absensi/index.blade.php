@@ -314,6 +314,9 @@
                                     <option value="dinas_luar" @selected($statusAbsensiAwal === 'dinas_luar')>
                                         Hadir (Bekerja Di Luar)
                                     </option>
+                                    <option value="izin" @selected($statusAbsensiAwal === 'izin')>
+                                        Izin
+                                    </option>
                                     @if (request()->user()->role === 'pegawai')
                                         <option value="shift_1" @selected($statusAbsensiAwal === 'shift_1')>
                                             Shift 1 (Operator)

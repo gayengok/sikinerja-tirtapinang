@@ -35,276 +35,275 @@ class PersetujuanCutiService
         try {
             DB::beginTransaction();
             $hasil = (function () use (
-            $userId,
-            $pengajuanId,
-            $tanggalDisetujui,
-            $catatan,
-            &$metadata,
-            $penerbit
-        ) {
-            $pengajuan = PengajuanCuti::query()
-                ->lockForUpdate()
-                ->findOrFail($pengajuanId);
-
-            $pegawai = Pegawai::query()
-                ->where('user_id', $userId)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            $user = User::query()
-                ->lockForUpdate()
-                ->findOrFail($userId);
-
-            $tahapan = $pengajuan->persetujuans()
-                ->lockForUpdate()
-                ->get();
-
-            $aktif = $tahapan->filter(
-                fn($item) => $item->isPending()
-            )->values();
-
-            if ($aktif->count() !== 1) {
-                throw new LogicException(
-                    'Tahapan persetujuan aktif tidak valid.'
-                );
-            }
-
-            $persetujuan = $aktif->first();
-
-            $this->validasiApprover(
-                $pengajuan,
-                $persetujuan,
-                $pegawai,
-                $user
-            );
-
-            $details = $pengajuan->details()
-                ->lockForUpdate()
-                ->get();
-
-            $detailPending = $details->filter(
-                fn($detail) => $detail->bisaDiproses()
-            )->values();
-
-            $tanggalDiterima = $detailPending
-                ->map(fn($detail) => $detail->tanggal->toDateString())
-                ->sort()
-                ->values()
-                ->all();
-
-            $tanggalTahapan = $this->normalisasiTanggal(
-                $persetujuan->tanggal_diterima ?? []
-            );
-
-            if (
-                !$tanggalDiterima
-                || $tanggalDiterima !== $tanggalTahapan
-                || count($tanggalDiterima) !== $persetujuan->jumlah_hari_diterima
-            ) {
-                throw new LogicException(
-                    'Detail tanggal dan tahapan persetujuan tidak konsisten.'
-                );
-            }
-
-            $tanggalDisetujui = $this->normalisasiTanggal(
-                $tanggalDisetujui
-            );
-
-            if (array_diff($tanggalDisetujui, $tanggalDiterima)) {
-                throw ValidationException::withMessages([
-                    'tanggal_disetujui' => 'Terdapat tanggal yang tidak tersedia untuk disetujui.',
-                ]);
-            }
-
-            $tanggalDitolak = array_values(
-                array_diff($tanggalDiterima, $tanggalDisetujui)
-            );
-
-            $catatan = $this->validasiCatatan(
+                $userId,
+                $pengajuanId,
+                $tanggalDisetujui,
                 $catatan,
-                count($tanggalDitolak) > 0
-            );
-
-            if (
-                $persetujuan->role_approver === 'direktur'
-                && $tanggalDisetujui
+                &$metadata,
+                $penerbit
             ) {
-                throw ValidationException::withMessages([
-                    'sk_cuti' => 'Persetujuan Direktur wajib disertai penerbitan SK cuti.',
-                ]);
-            }
+                $pengajuan = PengajuanCuti::query()
+                    ->lockForUpdate()
+                    ->findOrFail($pengajuanId);
 
-            $tahapanBerikutnya = $tahapan
-                ->filter(
-                    fn($item) => $item->urutan > $persetujuan->urutan
-                )
-                ->values();
+                $pegawai = Pegawai::query()
+                    ->where('user_id', $userId)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-            foreach ($tahapan as $tahap) {
-                if (
-                    $tahap->urutan < $persetujuan->urutan
-                    && !$tahap->isDisetujui()
-                ) {
+                $user = User::query()
+                    ->lockForUpdate()
+                    ->findOrFail($userId);
+
+                $tahapan = $pengajuan->persetujuans()
+                    ->lockForUpdate()
+                    ->get();
+
+                $aktif = $tahapan->filter(
+                    fn($item) => $item->isPending()
+                )->values();
+
+                if ($aktif->count() !== 1) {
                     throw new LogicException(
-                        'Tahapan sebelumnya belum disetujui.'
+                        'Tahapan persetujuan aktif tidak valid.'
                     );
                 }
 
-                if (
-                    $tahap->urutan > $persetujuan->urutan
-                    && !$tahap->isWaiting()
-                ) {
-                    throw new LogicException(
-                        'Tahapan berikutnya tidak berstatus waiting.'
-                    );
-                }
-            }
+                $persetujuan = $aktif->first();
 
-            $berikutnya = $tahapanBerikutnya->first();
-
-            if ($tanggalDisetujui && !$berikutnya) {
-                throw new LogicException(
-                    'Tahapan persetujuan berikutnya tidak tersedia.'
+                $this->validasiApprover(
+                    $pengajuan,
+                    $persetujuan,
+                    $pegawai,
+                    $user
                 );
-            }
 
-            if ($tanggalDisetujui) {
-                $roleBerikutnya = match ($persetujuan->role_approver) {
-                    'atasan' => 'kepala_bagian',
-                    'kepala_bagian' => 'direktur',
-                    default => null,
-                };
+                $details = $pengajuan->details()
+                    ->lockForUpdate()
+                    ->get();
 
-                if (
-                    $berikutnya->role_approver !== $roleBerikutnya
-                    || $berikutnya->urutan !== $persetujuan->urutan + 1
-                ) {
-                    throw new LogicException(
-                        'Urutan hierarki persetujuan tidak valid.'
-                    );
-                }
-            }
+                $detailPending = $details->filter(
+                    fn($detail) => $detail->bisaDiproses()
+                )->values();
 
-            $snapshotApprover = $persetujuan->approver_snapshot;
-
-            if (!is_array($snapshotApprover)) {
-                throw new LogicException(
-                    'Snapshot approver tidak valid.'
-                );
-            }
-
-            $snapshotTandaTangan = null;
-
-            if ($tanggalDisetujui) {
-                $tandaTangan = $this->tandaTanganService
-                    ->wajibAktif($userId);
-
-                $snapshotTandaTangan = $this->tandaTanganService
-                    ->buatSnapshot($userId, $tandaTangan->id);
-
-                $this->snapshotTandaTanganService
-                    ->bacaFileSnapshot(
-                        $snapshotTandaTangan,
-                        $userId,
-                        $tandaTangan->id
-                    );
-            }
-
-            if ($tanggalDitolak) {
-                $detailIds = $detailPending
-                    ->filter(
-                        fn($detail) => in_array(
-                            $detail->tanggal->toDateString(),
-                            $tanggalDitolak,
-                            true
-                        )
-                    )
-                    ->pluck('id')
-                    ->map(fn($id) => (int) $id)
+                $tanggalDiterima = $detailPending
+                    ->map(fn($detail) => $detail->tanggal->toDateString())
+                    ->sort()
                     ->values()
                     ->all();
 
-                $this->kuotaService->pelepasanReservasiPengajuan(
-                    $pengajuanId,
-                    $detailIds,
-                    $persetujuan->id,
-                    $userId
+                $tanggalTahapan = $this->normalisasiTanggal(
+                    $persetujuan->tanggal_diterima ?? []
                 );
-            }
 
-            $status = match (true) {
-                !$tanggalDisetujui => PersetujuanCuti::STATUS_REJECTED,
-                !$tanggalDitolak => PersetujuanCuti::STATUS_APPROVED,
-                default => PersetujuanCuti::STATUS_PARTIALLY_APPROVED,
-            };
-
-            $waktu = now('Asia/Jakarta');
-
-            $snapshotApprover['tanda_tangan_snapshot'] =
-                $snapshotTandaTangan;
-
-            $snapshotApprover['keputusan_user_id'] = $userId;
-
-            $snapshotApprover['keputusan_pada'] =
-                $waktu->toIso8601String();
-
-            $persetujuan->fill([
-                'status' => $status,
-                'jumlah_hari_disetujui' => count($tanggalDisetujui),
-                'jumlah_hari_ditolak' => count($tanggalDitolak),
-                'tanggal_disetujui' => $tanggalDisetujui,
-                'tanggal_ditolak' => $tanggalDitolak,
-                'catatan' => $catatan,
-                'approver_snapshot' => $snapshotApprover,
-                'tanda_tangan_path' => $snapshotTandaTangan['file_path'] ?? null,
-                'token_verifikasi' => bin2hex(random_bytes(32)),
-                'diproses_pada' => $waktu,
-            ]);
-
-            $persetujuan->hash_verifikasi =
-                $this->buatHashVerifikasi($persetujuan);
-
-            $this->simpan($persetujuan);
-
-            if (!$tanggalDisetujui) {
-                foreach ($tahapanBerikutnya as $tahap) {
-                    $tahap->status = PersetujuanCuti::STATUS_SKIPPED;
-
-                    $this->simpan($tahap);
+                if (
+                    !$tanggalDiterima
+                    || $tanggalDiterima !== $tanggalTahapan
+                    || count($tanggalDiterima) !== $persetujuan->jumlah_hari_diterima
+                ) {
+                    throw new LogicException(
+                        'Detail tanggal dan tahapan persetujuan tidak konsisten.'
+                    );
                 }
 
-                $pengajuan->fill([
-                    'status' => PengajuanCuti::STATUS_REJECTED,
-                    'jumlah_hari_disetujui' => 0,
-                    'current_approver_id' => null,
-                    'diselesaikan_pada' => $waktu,
+                $tanggalDisetujui = $this->normalisasiTanggal(
+                    $tanggalDisetujui
+                );
+
+                if (array_diff($tanggalDisetujui, $tanggalDiterima)) {
+                    throw ValidationException::withMessages([
+                        'tanggal_disetujui' => 'Terdapat tanggal yang tidak tersedia untuk disetujui.',
+                    ]);
+                }
+
+                $tanggalDitolak = array_values(
+                    array_diff($tanggalDiterima, $tanggalDisetujui)
+                );
+
+                $catatan = $this->validasiCatatan(
+                    $catatan,
+                    count($tanggalDitolak) > 0
+                );
+
+                $tahapanBerikutnya = $tahapan
+                    ->filter(
+                        fn($item) => $item->urutan > $persetujuan->urutan
+                    )
+                    ->values();
+
+                foreach ($tahapan as $tahap) {
+                    if (
+                        $tahap->urutan < $persetujuan->urutan
+                        && (!$tahap->isDisetujui() || !$this->verifikasiKeputusan($tahap))
+                    ) {
+                        throw new LogicException(
+                            'Tahapan sebelumnya belum disetujui.'
+                        );
+                    }
+
+                    if (
+                        $tahap->urutan > $persetujuan->urutan
+                        && !$tahap->isWaiting()
+                    ) {
+                        throw new LogicException(
+                            'Tahapan berikutnya tidak berstatus waiting.'
+                        );
+                    }
+                }
+
+                $berikutnya = $tahapanBerikutnya->first();
+
+                if ($tanggalDisetujui && !$berikutnya && $persetujuan->role_approver !== 'direktur') {
+                    throw new LogicException(
+                        'Tahapan persetujuan berikutnya tidak tersedia.'
+                    );
+                }
+
+                if ($tanggalDisetujui && $persetujuan->role_approver !== 'direktur') {
+                    $roleBerikutnya = match ($persetujuan->role_approver) {
+                        'atasan' => 'kepala_bagian',
+                        'kepala_bagian' => 'direktur',
+                        default => null,
+                    };
+
+                    if (
+                        $berikutnya->role_approver !== $roleBerikutnya
+                        || $berikutnya->urutan !== $persetujuan->urutan + 1
+                    ) {
+                        throw new LogicException(
+                            'Urutan hierarki persetujuan tidak valid.'
+                        );
+                    }
+                }
+
+                $snapshotApprover = $persetujuan->approver_snapshot;
+
+                if (!is_array($snapshotApprover)) {
+                    throw new LogicException(
+                        'Snapshot approver tidak valid.'
+                    );
+                }
+
+                $snapshotTandaTangan = null;
+
+                if ($tanggalDisetujui) {
+                    $tandaTangan = $this->tandaTanganService
+                        ->wajibAktif($userId);
+
+                    $snapshotTandaTangan = $this->tandaTanganService
+                        ->buatSnapshot($userId, $tandaTangan->id);
+
+                    $this->snapshotTandaTanganService
+                        ->bacaFileSnapshot(
+                            $snapshotTandaTangan,
+                            $userId,
+                            $tandaTangan->id
+                        );
+                }
+
+                if ($tanggalDitolak) {
+                    $detailIds = $detailPending
+                        ->filter(
+                            fn($detail) => in_array(
+                                $detail->tanggal->toDateString(),
+                                $tanggalDitolak,
+                                true
+                            )
+                        )
+                        ->pluck('id')
+                        ->map(fn($id) => (int) $id)
+                        ->values()
+                        ->all();
+
+                    $this->kuotaService->pelepasanReservasiPengajuan(
+                        $pengajuanId,
+                        $detailIds,
+                        $persetujuan->id,
+                        $userId
+                    );
+                }
+
+                $status = match (true) {
+                    !$tanggalDisetujui => PersetujuanCuti::STATUS_REJECTED,
+                    !$tanggalDitolak => PersetujuanCuti::STATUS_APPROVED,
+                    default => PersetujuanCuti::STATUS_PARTIALLY_APPROVED,
+                };
+
+                $waktu = now('Asia/Jakarta');
+
+                $snapshotApprover['tanda_tangan_snapshot'] =
+                    $snapshotTandaTangan;
+
+                $snapshotApprover['keputusan_user_id'] = $userId;
+
+                $snapshotApprover['keputusan_pada'] =
+                    $waktu->toIso8601String();
+
+                $persetujuan->fill([
+                    'status' => $status,
+                    'jumlah_hari_disetujui' => count($tanggalDisetujui),
+                    'jumlah_hari_ditolak' => count($tanggalDitolak),
+                    'tanggal_disetujui' => $tanggalDisetujui,
+                    'tanggal_ditolak' => $tanggalDitolak,
+                    'catatan' => $catatan,
+                    'approver_snapshot' => $snapshotApprover,
+                    'tanda_tangan_path' => $snapshotTandaTangan['file_path'] ?? null,
+                    'token_verifikasi' => bin2hex(random_bytes(32)),
+                    'diproses_pada' => $waktu,
                 ]);
-            } else {
-                $berikutnya->fill([
-                    'status' => PersetujuanCuti::STATUS_PENDING,
-                    'jumlah_hari_diterima' => count($tanggalDisetujui),
-                    'tanggal_diterima' => $tanggalDisetujui,
-                    'diterima_pada' => $waktu,
+
+                $persetujuan->hash_verifikasi =
+                    $this->buatHashVerifikasi($persetujuan);
+
+                $this->simpan($persetujuan);
+
+                if (!$tanggalDisetujui) {
+                    foreach ($tahapanBerikutnya as $tahap) {
+                        $tahap->status = PersetujuanCuti::STATUS_SKIPPED;
+
+                        $this->simpan($tahap);
+                    }
+
+                    $pengajuan->fill([
+                        'status' => PengajuanCuti::STATUS_REJECTED,
+                        'jumlah_hari_disetujui' => 0,
+                        'current_approver_id' => null,
+                        'diselesaikan_pada' => $waktu,
+                    ]);
+                } elseif ($persetujuan->role_approver === 'direktur') {
+                    $pengajuan->fill([
+                        'status' => 'pending_konfirmasi_pemohon',
+                        'jumlah_hari_disetujui' => count($tanggalDisetujui),
+                        'current_approver_id' => null,
+                        'dikonfirmasi_pada' => null,
+                        'diselesaikan_pada' => null,
+                    ]);
+                } else {
+                    $berikutnya->fill([
+                        'status' => PersetujuanCuti::STATUS_PENDING,
+                        'jumlah_hari_diterima' => count($tanggalDisetujui),
+                        'tanggal_diterima' => $tanggalDisetujui,
+                        'diterima_pada' => $waktu,
+                    ]);
+
+                    $this->simpan($berikutnya);
+
+                    $pengajuan->fill([
+                        'status' => 'pending_' . $berikutnya->role_approver,
+                        'current_approver_id' => $berikutnya->approver_id,
+                    ]);
+                }
+
+                $this->simpan($pengajuan);
+
+                if ($tanggalDisetujui && $persetujuan->role_approver !== 'direktur') {
+                    $penerbit->perbaruiPersetujuanDalamTransaksi($pengajuanId, $metadata);
+                }
+
+                return $pengajuan->refresh()->load([
+                    'details',
+                    'persetujuans',
                 ]);
-
-                $this->simpan($berikutnya);
-
-                $pengajuan->fill([
-                    'status' => 'pending_' . $berikutnya->role_approver,
-                    'current_approver_id' => $berikutnya->approver_id,
-                ]);
-            }
-
-            $this->simpan($pengajuan);
-
-            if ($tanggalDisetujui) {
-                $penerbit->perbaruiPersetujuanDalamTransaksi($pengajuanId, $metadata);
-            }
-
-            return $pengajuan->refresh()->load([
-                'details',
-                'persetujuans',
-            ]);
             })();
             $commitDimulai = true;
             DB::commit();

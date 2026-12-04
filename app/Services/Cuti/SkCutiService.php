@@ -87,7 +87,7 @@ class SkCutiService
                 ->get();
 
             $aktif = $tahapan
-                ->filter(fn($item) => $item->isPending())
+                ->filter(fn($item) => $item->role_approver === 'direktur' && $item->isDisetujui())
                 ->values();
 
             if ($aktif->count() !== 1) {
@@ -155,28 +155,18 @@ class SkCutiService
             if (
                 !$tanggalDiterima
                 || $tanggalDiterima !== $this->normalisasiTanggal(
-                    $persetujuan->tanggal_diterima ?? []
+                    $persetujuan->tanggal_disetujui ?? []
                 )
-                || count($tanggalDiterima) !== $persetujuan->jumlah_hari_diterima
+                || count($tanggalDiterima) !== $persetujuan->jumlah_hari_disetujui
             ) {
                 throw new LogicException(
                     'Tanggal persetujuan Direktur tidak konsisten.'
                 );
             }
 
-            if (array_diff($tanggalDisetujui, $tanggalDiterima)) {
+            if ($tanggalDisetujui !== $tanggalDiterima || !$this->persetujuanService->verifikasiKeputusan($persetujuan)) {
                 throw ValidationException::withMessages([
-                    'tanggal_disetujui' => 'Terdapat tanggal yang tidak tersedia untuk disetujui.',
-                ]);
-            }
-
-            $tanggalDitolak = array_values(
-                array_diff($tanggalDiterima, $tanggalDisetujui)
-            );
-
-            if ($tanggalDitolak && $catatan === '') {
-                throw ValidationException::withMessages([
-                    'catatan' => 'Catatan wajib diisi apabila terdapat tanggal yang ditolak.',
+                    'tanggal_disetujui' => 'Tanggal SK wajib sama dengan keputusan yang diterima pemohon.',
                 ]);
             }
 
@@ -191,77 +181,7 @@ class SkCutiService
                 ]);
             }
 
-            $tandaTangan = $this->tandaTanganService
-                ->wajibAktif($userId);
-
-            $snapshotTandaTangan = $this->tandaTanganService
-                ->buatSnapshot($userId, $tandaTangan->id);
-
-            $this->snapshotTandaTanganService
-                ->bacaFileSnapshot(
-                    $snapshotTandaTangan,
-                    $userId,
-                    $tandaTangan->id
-                );
-
-            if ($tanggalDitolak) {
-                $detailIds = $detailPending
-                    ->filter(
-                        fn($detail) => in_array(
-                            $detail->tanggal->toDateString(),
-                            $tanggalDitolak,
-                            true
-                        )
-                    )
-                    ->pluck('id')
-                    ->map(fn($id) => (int) $id)
-                    ->values()
-                    ->all();
-
-                $this->kuotaService->pelepasanReservasiPengajuan(
-                    $pengajuanId,
-                    $detailIds,
-                    $persetujuan->id,
-                    $userId
-                );
-            }
-
             $snapshotDirektur = $persetujuan->approver_snapshot;
-
-            if (!is_array($snapshotDirektur)) {
-                throw new LogicException(
-                    'Snapshot Direktur tidak valid.'
-                );
-            }
-
-            $snapshotDirektur['tanda_tangan_snapshot'] =
-                $snapshotTandaTangan;
-
-            $snapshotDirektur['keputusan_user_id'] = $userId;
-
-            $snapshotDirektur['keputusan_pada'] =
-                $waktu->toIso8601String();
-
-            $persetujuan->fill([
-                'status' => $tanggalDitolak
-                    ? PersetujuanCuti::STATUS_PARTIALLY_APPROVED
-                    : PersetujuanCuti::STATUS_APPROVED,
-                'jumlah_hari_disetujui' => count($tanggalDisetujui),
-                'jumlah_hari_ditolak' => count($tanggalDitolak),
-                'tanggal_disetujui' => $tanggalDisetujui,
-                'tanggal_ditolak' => $tanggalDitolak,
-                'catatan' => $catatan === '' ? null : $catatan,
-                'approver_snapshot' => $snapshotDirektur,
-                'tanda_tangan_path' => $snapshotTandaTangan['file_path'],
-                'token_verifikasi' => bin2hex(random_bytes(32)),
-                'diproses_pada' => $waktu,
-            ]);
-
-            $persetujuan->hash_verifikasi =
-                $this->persetujuanService
-                ->buatHashVerifikasi($persetujuan);
-
-            $this->simpan($persetujuan);
 
             $path = sprintf(
                 '%s/%d/%s.pdf',
@@ -411,10 +331,11 @@ class SkCutiService
         if (
             $user->role !== 'direktur'
             || $pegawai->status !== 'aktif'
-            || $pengajuan->status !== PengajuanCuti::STATUS_PENDING_DIREKTUR
+            || $pengajuan->status !== 'pending_penerbitan_sk'
             || $pengajuan->memilikiSkCuti()
             || !$pengajuan->memilikiSuratPermohonanFinal()
-            || !$persetujuan->bisaDiproses()
+            || !$persetujuan->isDisetujui()
+            || $pengajuan->dikonfirmasi_pada === null
             || $persetujuan->role_approver !== 'direktur'
             || (int) $persetujuan->approver_id !== (int) $pegawai->id
             || (int) $pengajuan->current_approver_id !== (int) $pegawai->id

@@ -65,6 +65,8 @@
             'description' => 'Tentukan batas frekuensi, riwayat, dan siklus pengambilan cuti.',
             'icon' => 'fa-clock-rotate-left',
             'fields' => [
+                ['kebijakan.boleh_cuti_sejenis_dalam_bulan', 'Cuti sejenis dalam bulan yang sama', 'boolean', 1, 'Izinkan pengajuan jenis cuti yang sama apabila sudah ada pengajuan atau riwayat cuti sejenis pada bulan tersebut.'],
+                ['kebijakan.boleh_cuti_berbeda_dalam_bulan', 'Cuti berbeda dalam bulan yang sama', 'boolean', 1, 'Izinkan pengajuan jenis cuti ini apabila sudah ada pengajuan atau riwayat jenis cuti lain pada bulan tersebut.'],
                 ['kebijakan.maksimal_frekuensi', 'Maksimal frekuensi', 'number', '', 'Batas jumlah pengambilan cuti.'],
                 ['kebijakan.periode_frekuensi', 'Periode frekuensi', 'select', '', 'Periode penerapan batas frekuensi.', [
                     '' => 'Tidak dibatasi',

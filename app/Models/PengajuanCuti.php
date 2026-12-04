@@ -19,6 +19,10 @@ class PengajuanCuti extends Model
 
     public const STATUS_PENDING_DIREKTUR = 'pending_direktur';
 
+    public const STATUS_PENDING_KONFIRMASI_PEMOHON = 'pending_konfirmasi_pemohon';
+
+    public const STATUS_PENDING_PENERBITAN_SK = 'pending_penerbitan_sk';
+
     public const STATUS_APPROVED = 'approved';
 
     public const STATUS_PARTIALLY_APPROVED = 'partially_approved';
@@ -44,6 +48,7 @@ class PengajuanCuti extends Model
         'kebijakan_snapshot',
         'pemohon_snapshot',
         'diajukan_pada',
+        'dikonfirmasi_pada',
         'diselesaikan_pada',
         'dibatalkan_pada',
         'alasan_pembatalan',
@@ -65,6 +70,7 @@ class PengajuanCuti extends Model
             'kebijakan_snapshot' => 'array',
             'pemohon_snapshot' => 'array',
             'diajukan_pada' => 'datetime',
+            'dikonfirmasi_pada' => 'datetime',
             'diselesaikan_pada' => 'datetime',
             'dibatalkan_pada' => 'datetime',
         ];
@@ -252,6 +258,8 @@ class PengajuanCuti extends Model
             self::STATUS_PENDING_ATASAN => 'Menunggu Atasan',
             self::STATUS_PENDING_KEPALA_BAGIAN => 'Menunggu Kepala Bagian',
             self::STATUS_PENDING_DIREKTUR => 'Menunggu Direktur',
+            self::STATUS_PENDING_KONFIRMASI_PEMOHON => 'Menunggu Konfirmasi Pemohon',
+            self::STATUS_PENDING_PENERBITAN_SK => 'Menunggu Penerbitan SK',
             self::STATUS_APPROVED => 'Disetujui',
             self::STATUS_PARTIALLY_APPROVED => 'Disetujui Sebagian',
             self::STATUS_REJECTED => 'Ditolak',
@@ -266,7 +274,9 @@ class PengajuanCuti extends Model
             self::STATUS_DRAFT => 'secondary',
             self::STATUS_PENDING_ATASAN,
             self::STATUS_PENDING_KEPALA_BAGIAN,
-            self::STATUS_PENDING_DIREKTUR => 'warning',
+            self::STATUS_PENDING_DIREKTUR,
+            self::STATUS_PENDING_KONFIRMASI_PEMOHON,
+            self::STATUS_PENDING_PENERBITAN_SK => 'warning',
             self::STATUS_APPROVED => 'success',
             self::STATUS_PARTIALLY_APPROVED => 'info',
             self::STATUS_REJECTED => 'danger',

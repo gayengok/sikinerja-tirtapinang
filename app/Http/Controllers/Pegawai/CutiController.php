@@ -183,6 +183,8 @@ class CutiController extends Controller
             PengajuanCuti::STATUS_PENDING_ATASAN,
             PengajuanCuti::STATUS_PENDING_KEPALA_BAGIAN,
             PengajuanCuti::STATUS_PENDING_DIREKTUR,
+            PengajuanCuti::STATUS_PENDING_KONFIRMASI_PEMOHON,
+            PengajuanCuti::STATUS_PENDING_PENERBITAN_SK,
         ];
 
         $statusSelesai = [
@@ -292,11 +294,27 @@ class CutiController extends Controller
         );
     }
 
+    public function lampiran(int $id)
+    {
+        $item = $this->milik($id);
+        $path = $item->lampiran;
+        abort_unless(is_string($path) && str_starts_with($path, 'cuti/lampiran/') && !str_contains($path, '..') && !str_contains($path, '\\'), 404);
+        $disk = \Illuminate\Support\Facades\Storage::disk('local');
+        abort_unless($disk->exists($path), 404);
+        $mime = $disk->mimeType($path);
+        abort_unless(in_array($mime, ['application/pdf', 'image/jpeg', 'image/png'], true), 415);
+        return $disk->response($path, basename($path), [
+            'Content-Type' => $mime,
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ], request()->query('mode') === 'lihat' ? 'inline' : 'attachment');
+    }
+
     private function pdf(string $binary, string $name)
     {
         return response($binary, 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="' . $name . '"',
+            'Content-Disposition' => (request()->query('mode') === 'lihat' ? 'inline' : 'attachment') . '; filename="' . $name . '"',
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);
@@ -309,6 +327,7 @@ class CutiController extends Controller
         return view('pegawai.cuti.form', [
             'draft' => null,
             'jenis' => JenisCuti::where('is_active', true)->get(),
+            'pegawaiKalender' => $this->pegawai(),
         ]);
     }
 
@@ -321,6 +340,7 @@ class CutiController extends Controller
         return view('pegawai.cuti.form', [
             'draft' => $draft,
             'jenis' => JenisCuti::where('is_active', true)->get(),
+            'pegawaiKalender' => $this->pegawai(),
         ]);
     }
 
@@ -414,6 +434,18 @@ class CutiController extends Controller
         );
 
         return $this->kembali();
+    }
+
+    public function konfirmasi(Request $request, int $id, \App\Services\Cuti\KonfirmasiCutiService $service)
+    {
+        $this->milik($id);
+        $data = $request->validate(['keputusan' => 'required|in:terima,batal', 'alasan' => 'required_if:keputusan,batal|nullable|string|max:10000']);
+        if ($data['keputusan'] === 'terima') {
+            $service->terima(auth()->id(), $id);
+        } else {
+            $service->batalkan(auth()->id(), $id, $data['alasan']);
+        }
+        return redirect()->route(auth()->user()->role . '.cuti.show', $id)->with('success', 'Konfirmasi cuti berhasil disimpan.');
     }
 
     public function batal(Request $request, int $id)

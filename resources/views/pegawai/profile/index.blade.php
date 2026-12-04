@@ -135,6 +135,51 @@
             width: 100%;
             font-size: 12px;
         }
+        .signature-pad-box {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin: 12px auto;
+        }
+
+        .signature-pad-box canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            aspect-ratio: 5 / 2;
+            box-sizing: border-box;
+            touch-action: none;
+            background: #fff;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+        }
+
+        .signature-pad-box button[data-signature-clear] {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            min-height: 0;
+            margin: 0;
+            padding: 0;
+            border: 1px solid #fecaca;
+            border-radius: 8px;
+            background: #fef2f2;
+            color: #dc2626;
+            font-size: 15px;
+            box-shadow: none;
+            cursor: pointer;
+        }
+
+        .signature-pad-box button[data-signature-clear]:hover {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+
     </style>
 @endpush
 
@@ -454,29 +499,33 @@
             <form
                 action="{{ route('tanda-tangan.store') }}"
                 method="POST"
-                enctype="multipart/form-data"
                 class="profile-form profile-signature-form"
             >
                 @csrf
 
-                <label for="gambar">
-                    {{ $tandaTanganAktif ? 'Ganti Tanda Tangan' : 'Unggah Tanda Tangan' }}
+                <label for="signatureCanvas">
+                    {{ $tandaTanganAktif ? 'Ganti Tanda Tangan' : 'Buat Tanda Tangan' }}
                 </label>
 
-                <input
-                    type="file"
-                    name="gambar"
-                    id="gambar"
-                    class="form-control"
-                    accept="image/png,image/jpeg"
-                    required
-                >
+                <div class="signature-pad-box">
+
+                    <canvas id="signatureCanvas" data-signature-pad width="900" height="360" aria-label="Area menggambar tanda tangan"></canvas>
+
+                    <button type="button" data-signature-clear title="Reset tanda tangan" aria-label="Reset tanda tangan">
+
+                        <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+
+                    </button>
+
+                </div>
+
+                <input type="hidden" name="tanda_tangan">
 
                 <small class="profile-signature-help">
-                    PNG atau JPEG, maksimal 5 MB.
+                    Gambar tanda tangan menggunakan mouse, touchpad, atau layar sentuh.
                 </small>
 
-                @error('gambar')
+                @error('tanda_tangan')
                     <div class="text-danger small">{{ $message }}</div>
                 @enderror
 
@@ -581,6 +630,7 @@
 @endsection
 
 @push('scripts')
+<script src="{{ asset('js/signature-pad.js') }}" defer></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
 
@@ -719,47 +769,6 @@ document.addEventListener('DOMContentLoaded', function () {
         );
     });
 
-    const signatureInput = document.getElementById('gambar');
-    const signatureImage = document.getElementById('profile-signature-image');
-    const signatureEmpty = document.getElementById('profile-signature-empty');
-    const originalSignature = signatureImage.getAttribute('src');
-
-    let signaturePreviewUrl = null;
-
-    signatureInput.addEventListener('change', function () {
-
-        if (signaturePreviewUrl) {
-            URL.revokeObjectURL(signaturePreviewUrl);
-            signaturePreviewUrl = null;
-        }
-
-        signatureImage.src = originalSignature || '';
-        signatureImage.hidden = !originalSignature;
-        signatureEmpty.hidden = !!originalSignature;
-
-        const file = signatureInput.files[0];
-
-        if (!file) return;
-
-        if (!['image/png', 'image/jpeg'].includes(file.type)) {
-            alert('Gunakan gambar PNG atau JPEG.');
-            signatureInput.value = '';
-            return;
-        }
-
-        if (file.size > 5 * 1024 * 1024) {
-            alert('Ukuran gambar maksimal 5 MB.');
-            signatureInput.value = '';
-            return;
-        }
-
-        signaturePreviewUrl = URL.createObjectURL(file);
-
-        signatureImage.src = signaturePreviewUrl;
-        signatureImage.hidden = false;
-        signatureEmpty.hidden = true;
-
-    });
 
     document.querySelectorAll('[data-signature-confirm]').forEach(function (form) {
         form.addEventListener('submit', function (event) {

@@ -1705,6 +1705,45 @@
             scroll-behavior: auto !important;
         }
     }
+
+    .cad-document-actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        flex-shrink: 0;
+        margin-left: auto;
+    }
+
+    .cad-document-actions .cad-document-download {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        width: auto;
+        height: auto;
+        min-height: 36px;
+        padding: 8px 12px;
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+        text-decoration: none;
+    }
+
+    @media (max-width: 767.98px) {
+        .cad-document {
+            flex-wrap: wrap;
+        }
+
+        .cad-document-actions {
+            flex-basis: 100%;
+        }
+    }
+    .cad-issue-sk { background: #fff; }
+    .cad-issue-file { padding: 8px; cursor: pointer; }
+    .cad-issue-file::file-selector-button { border: 0; border-radius: 7px; padding: 10px 14px; margin-right: 12px; background: #e8f4fb; color: var(--cad-primary); font: inherit; font-weight: 700; cursor: pointer; }
+    .cad-issue-file + .cad-sk-description { margin: 7px 0 0; }
+    @media (max-width: 640px) { .cad-issue-sk .cad-sk-grid { grid-template-columns: 1fr; gap: 0; } .cad-issue-sk .cad-button { width: 100%; } }
 </style>
 @endpush
 
@@ -1712,7 +1751,7 @@
 @php
     $role = auth()->user()->role;
 
-    $isDirektur = $role === 'direktur';
+    $isDirektur = false;
 
     $bisaMemutuskan = $aktif &&
         $item->status === 'pending_' . $role;
@@ -1760,7 +1799,7 @@
     $periode = $mulai->isSameDay($selesai)
         ? $mulai->translatedFormat('j F Y')
         : $mulai->translatedFormat('j F Y')
-            . ' – '
+            . ' - '
             . $selesai->translatedFormat('j F Y');
 
     $tanggalPengajuan = $item->tanggal_pengajuan
@@ -1774,6 +1813,8 @@
         'pending_atasan' => ['Menunggu Atasan', 'warning'],
         'pending_kepala_bagian' => ['Menunggu Kepala Bagian', 'warning'],
         'pending_direktur' => ['Menunggu Direktur', 'warning'],
+        'pending_konfirmasi_pemohon' => ['Menunggu Konfirmasi Pemohon', 'warning'],
+        'pending_penerbitan_sk' => ['Menunggu Penerbitan SK', 'warning'],
         'approved' => ['Disetujui', 'success'],
         'partially_approved' => ['Disetujui Sebagian', 'success'],
         'rejected' => ['Ditolak', 'danger'],
@@ -1821,11 +1862,11 @@
 
     $jumlahDisetujui = $isFinal
         ? (int) $item->jumlah_hari_disetujui
-        : '—';
+        : '-';
 
     $jumlahDitolak = $isFinal
         ? $details->where('status', 'rejected')->count()
-        : '—';
+        : '-';
 
     $tanggalDiterima = collect(
         $aktif?->tanggal_diterima ?? []
@@ -1904,6 +1945,33 @@
         </span>
     </header>
 
+    @if($role === 'direktur' && $item->status === 'pending_penerbitan_sk')
+        <form class="cad-sk-panel cad-issue-sk" method="POST" enctype="multipart/form-data" action="{{ route($prefix . 'terbitkan-sk', $item->id) }}">
+            @csrf
+            <div class="cad-section-label"><i class="fa-solid fa-file-contract"></i> PENERBITAN SURAT KEPUTUSAN</div>
+            <h3>Terbitkan SK Cuti</h3>
+            <p class="cad-sk-description">Pemohon telah menerima keputusan Direktur. Lengkapi informasi SK untuk meresmikan cuti.</p>
+            <div class="cad-sk-grid">
+                <div class="cad-field">
+                    <label for="issueSkNumber">Nomor SK <span class="cad-required">*</span></label>
+                    <input id="issueSkNumber" class="cad-input @error('nomor_sk') is-invalid @enderror" name="nomor_sk" value="{{ old('nomor_sk') }}" maxlength="150" placeholder="Masukkan nomor surat keputusan" required>
+                    @error('nomor_sk')<div class="cad-field-error">{{ $message }}</div>@enderror
+                </div>
+                <div class="cad-field">
+                    <label for="issueSkDate">Tanggal SK <span class="cad-required">*</span></label>
+                    <input id="issueSkDate" class="cad-input @error('tanggal_sk') is-invalid @enderror" type="date" name="tanggal_sk" value="{{ old('tanggal_sk', now('Asia/Jakarta')->toDateString()) }}" max="{{ now('Asia/Jakarta')->toDateString() }}" required>
+                    @error('tanggal_sk')<div class="cad-field-error">{{ $message }}</div>@enderror
+                </div>
+            </div>
+            <div class="cad-field">
+                <label for="issueSkFile">Dokumen SK (PDF) <span class="cad-required">*</span></label>
+                <input id="issueSkFile" class="cad-input cad-issue-file @error('file_sk') is-invalid @enderror" type="file" name="file_sk" accept=".pdf,application/pdf" required>
+                <p class="cad-sk-description">Format PDF, maksimal 10 MB.</p>
+                @error('file_sk')<div class="cad-field-error">{{ $message }}</div>@enderror
+            </div>
+            <button class="cad-button cad-button-primary" type="submit"><i class="fa-solid fa-file-circle-check"></i> Terbitkan SK</button>
+        </form>
+    @endif
     @if(session('success'))
         <div class="cad-alert is-success" role="status">
             <i class="fa-solid fa-circle-check"></i>
@@ -2057,18 +2125,16 @@
                 </div>
 
                 @if($item->suratPermohonanFinal)
-                    <a
-                        href="{{ route($prefix . 'surat', $item->id) }}"
-                        class="cad-document-download"
-                        aria-label="Unduh surat permohonan cuti"
-                        title="Unduh Surat Permohonan"
-                    >
-                        <i class="fa-solid fa-download"></i>
-
-                        <span class="cad-download-label">
+                    <div class="cad-document-actions">
+                        <a href="{{ route($prefix . 'surat', ['id' => $item->id, 'mode' => 'lihat']) }}" target="_blank" rel="noopener noreferrer" class="cad-document-download">
+                            <i class="fa-solid fa-eye"></i>
+                            Lihat
+                        </a>
+                        <a href="{{ route($prefix . 'surat', $item->id) }}" class="cad-document-download">
+                            <i class="fa-solid fa-download"></i>
                             Unduh
-                        </span>
-                    </a>
+                        </a>
+                    </div>
                 @else
                     <span class="cad-document-unavailable">
                         <i class="fa-solid fa-minus"></i>
@@ -2088,16 +2154,27 @@
 
                     <span class="cad-document-description">
                         @if($item->lampiran)
-                            Lampiran tersimpan. Akses unduh belum tersedia.
+                            Lampiran tersedia.
                         @else
                             Tidak ada lampiran pengajuan
                         @endif
                     </span>
                 </div>
 
-                <span class="cad-document-unavailable">
-                    <i class="fa-solid {{ $item->lampiran ? 'fa-lock' : 'fa-minus' }}"></i>
-                </span>
+                @if($item->lampiran)
+                    <div class="cad-document-actions">
+                        <a href="{{ route($prefix . 'lampiran', ['id' => $item->id, 'mode' => 'lihat']) }}" target="_blank" rel="noopener noreferrer" class="cad-document-download">
+                            <i class="fa-solid fa-eye"></i>
+                            Lihat
+                        </a>
+                        <a href="{{ route($prefix . 'lampiran', $item->id) }}" class="cad-document-download">
+                            <i class="fa-solid fa-download"></i>
+                            Unduh
+                        </a>
+                    </div>
+@else
+<span class="cad-document-unavailable"><i class="fa-solid fa-minus"></i></span>
+@endif
             </div>
 
             <div class="cad-document">
@@ -2121,18 +2198,16 @@
                 </div>
 
                 @if($item->skCutiTerbit)
-                    <a
-                        href="{{ route($prefix . 'sk', $item->id) }}"
-                        class="cad-document-download"
-                        aria-label="Unduh surat keputusan cuti"
-                        title="Unduh Surat Keputusan"
-                    >
-                        <i class="fa-solid fa-download"></i>
-
-                        <span class="cad-download-label">
+                    <div class="cad-document-actions">
+                        <a href="{{ route($prefix . 'sk', ['id' => $item->id, 'mode' => 'lihat']) }}" target="_blank" rel="noopener noreferrer" class="cad-document-download">
+                            <i class="fa-solid fa-eye"></i>
+                            Lihat
+                        </a>
+                        <a href="{{ route($prefix . 'sk', $item->id) }}" class="cad-document-download">
+                            <i class="fa-solid fa-download"></i>
                             Unduh
-                        </span>
-                    </a>
+                        </a>
+                    </div>
                 @else
                     <span class="cad-document-unavailable">
                         <i class="fa-solid fa-minus"></i>
@@ -2174,7 +2249,7 @@
                         </div>
 
                         <div class="cad-timeline-person">
-                            {{ $nama }} · {{ $tanggalPengajuan }}
+                            {{ $nama }} | {{ $tanggalPengajuan }}
                         </div>
                     </div>
                 </div>
@@ -2219,7 +2294,7 @@
                             {{ $p->approver?->nama ?? 'Approver belum tersedia' }}
 
                             @if($tahapSaya)
-                                · Tahapan Anda
+                                | Tahapan Anda
                             @endif
                         </div>
 

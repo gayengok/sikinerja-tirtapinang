@@ -184,6 +184,17 @@
                             <p>Pencatatan tanggal awal dinas dan keaktifan</p>
                         </div>
                     </div>
+                    <div class="master-edit-field" style="grid-column: 1 / -1;">
+                        <label for="status_kepegawaian">Status Kepegawaian <em>*</em></label>
+                        <select name="status_kepegawaian" id="status_kepegawaian" class="@error('status_kepegawaian') invalid @enderror" required>
+                            <option value="">-- Pilih Status Kepegawaian --</option>
+                            <option value="tetap" {{ old('status_kepegawaian', $pegawai->status_kepegawaian) === 'tetap' ? 'selected' : '' }}>Pegawai Tetap</option>
+                            <option value="kontrak" {{ old('status_kepegawaian', $pegawai->status_kepegawaian) === 'kontrak' ? 'selected' : '' }}>Pegawai Kontrak</option>
+                        </select>
+                        @error('status_kepegawaian')
+                            <small class="edit-error">{{ $message }}</small>
+                        @enderror
+                    </div>
                     <div class="master-edit-two">
                         <div class="master-edit-field"><label for="tanggal_masuk">Tanggal Masuk <em>*</em></label><input
                                 type="date" name="tanggal_masuk" id="tanggal_masuk"
@@ -193,7 +204,7 @@
                                 <small class="edit-error">{{ $message }}</small>
                             @enderror
                         </div>
-                        <div class="master-edit-field"><label for="status">Status Kepegawaian <em>*</em></label><select
+                        <div class="master-edit-field"><label for="status">Status Akun <em>*</em></label><select
                                 name="status" id="status" class="@error('status') invalid @enderror">
                                 <option value="aktif" {{ $currentStatus === 'aktif' ? 'selected' : '' }}>● Aktif Berdinas
                                 </option>

@@ -52,13 +52,30 @@ class PersetujuanCutiController extends Controller
     private function menungguQuery($query, Pegawai $pegawai, string $role)
     {
         return $query
-            ->where('status', 'pending_' . $role)
             ->where('current_approver_id', $pegawai->id)
-            ->whereHas('persetujuans', function ($query) use ($pegawai, $role) {
-                $query->where('approver_id', $pegawai->id)
-                    ->where('role_approver', $role)
-                    ->where('status', 'pending')
-                    ->whereNotNull('diterima_pada');
+            ->where(function ($query) use ($pegawai, $role) {
+                $query->where(function ($query) use ($pegawai, $role) {
+                    $query->where('status', 'pending_' . $role)
+                        ->whereHas('persetujuans', function ($query) use ($pegawai, $role) {
+                            $query->where('approver_id', $pegawai->id)
+                                ->where('role_approver', $role)
+                                ->where('status', 'pending')
+                                ->whereNotNull('diterima_pada');
+                        });
+                });
+
+                if ($role === 'direktur') {
+                    $query->orWhere(function ($query) use ($pegawai, $role) {
+                        $query->where('status', PengajuanCuti::STATUS_PENDING_PENERBITAN_SK)
+                            ->whereNotNull('dikonfirmasi_pada')
+                            ->whereHas('persetujuans', function ($query) use ($pegawai, $role) {
+                                $query->where('approver_id', $pegawai->id)
+                                    ->where('role_approver', $role)
+                                    ->whereIn('status', ['approved', 'partially_approved'])
+                                    ->whereNotNull('diterima_pada');
+                            });
+                    });
+                }
             });
     }
 
@@ -168,11 +185,8 @@ class PersetujuanCutiController extends Controller
 
         $items = $query
             ->orderByRaw(
-                'CASE WHEN status = ? AND current_approver_id = ? THEN 0 ELSE 1 END',
-                [
-                    'pending_' . $role,
-                    $pegawai->id,
-                ]
+                'CASE WHEN pengajuan_cuti.id IN (' . $queryMenunggu->toSql() . ') THEN 0 ELSE 1 END',
+                $queryMenunggu->getBindings()
             )
             ->latest('id')
             ->paginate(10)
@@ -181,13 +195,16 @@ class PersetujuanCutiController extends Controller
                 'search' => $search,
             ]);
 
-        $items->getCollection()->each(function ($item) use ($pegawai, $role) {
+        $idMenunggu = (clone $queryMenunggu)
+            ->whereIn('id', $items->getCollection()->modelKeys())
+            ->pluck('id')
+            ->map(fn($id) => (int) $id)
+            ->all();
+
+        $items->getCollection()->each(function ($item) use ($idMenunggu) {
             $persetujuan = $item->persetujuans->first();
 
-            $menunggu = $persetujuan &&
-                $persetujuan->isPending() &&
-                $item->status === 'pending_' . $role &&
-                (int) $item->current_approver_id === (int) $pegawai->id;
+            $menunggu = in_array((int) $item->id, $idMenunggu, true);
 
             $item->setAttribute(
                 'menunggu_keputusan_saya',
@@ -274,30 +291,7 @@ class PersetujuanCutiController extends Controller
         }
 
         try {
-            if (auth()->user()->role === 'direktur' && $tanggal) {
-                $sk = $request->validate([
-                    'nomor_sk' => 'required|string|max:150',
-                    'tanggal_sk' => 'required|date_format:Y-m-d',
-                    'file_sk' => 'required|file|mimes:pdf|max:10240',
-                ]);
-
-                $skService->finalisasi(
-                    auth()->id(),
-                    $id,
-                    $tanggal,
-                    $sk['nomor_sk'],
-                    $sk['tanggal_sk'],
-                    $request->file('file_sk'),
-                    $data['catatan'] ?? null
-                );
-            } else {
-                $service->proses(
-                    auth()->id(),
-                    $id,
-                    $tanggal,
-                    $data['catatan'] ?? null
-                );
-            }
+            $service->proses(auth()->id(), $id, $tanggal, $data['catatan'] ?? null);
         } catch (ValidationException $e) {
             throw $e;
         } catch (\Throwable $e) {
@@ -313,6 +307,20 @@ class PersetujuanCutiController extends Controller
         return redirect()
             ->route($this->prefix() . 'show', $id)
             ->with('success', 'Keputusan cuti berhasil disimpan.');
+    }
+
+    public function terbitkanSk(Request $request, int $id, SkCutiService $service)
+    {
+        $item = $this->query()->findOrFail($id);
+        abort_unless(auth()->user()->role === 'direktur' && $item->status === 'pending_penerbitan_sk', 403);
+        $data = $request->validate([
+            'nomor_sk' => 'required|string|max:150',
+            'tanggal_sk' => 'required|date_format:Y-m-d',
+            'file_sk' => 'required|file|mimes:pdf|max:10240',
+        ]);
+        $keputusan = $item->persetujuans()->where('role_approver', 'direktur')->firstOrFail();
+        $service->finalisasi(auth()->id(), $id, $keputusan->tanggal_disetujui, $data['nomor_sk'], $data['tanggal_sk'], $request->file('file_sk'));
+        return redirect()->route($this->prefix() . 'show', $id)->with('success', 'SK cuti berhasil diterbitkan.');
     }
 
     public function surat(
@@ -344,11 +352,27 @@ class PersetujuanCutiController extends Controller
         );
     }
 
+    public function lampiran(int $id)
+    {
+        $item = $this->query()->findOrFail($id);
+        $path = $item->lampiran;
+        abort_unless(is_string($path) && str_starts_with($path, 'cuti/lampiran/') && !str_contains($path, '..') && !str_contains($path, '\\'), 404);
+        $disk = \Illuminate\Support\Facades\Storage::disk('local');
+        abort_unless($disk->exists($path), 404);
+        $mime = $disk->mimeType($path);
+        abort_unless(in_array($mime, ['application/pdf', 'image/jpeg', 'image/png'], true), 415);
+        return $disk->response($path, basename($path), [
+            'Content-Type' => $mime,
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ], request()->query('mode') === 'lihat' ? 'inline' : 'attachment');
+    }
+
     private function pdf(string $binary, string $name)
     {
         return response($binary, 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="' . $name . '"',
+            'Content-Disposition' => (request()->query('mode') === 'lihat' ? 'inline' : 'attachment') . '; filename="' . $name . '"',
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);

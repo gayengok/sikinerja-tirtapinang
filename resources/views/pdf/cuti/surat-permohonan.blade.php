@@ -31,75 +31,17 @@
             width: 100%;
         }
 
-        .kop-surat {
+        .tanggal-surat {
+            text-align: right;
+            margin-bottom: 8pt;
+        }
+
+        .tujuan-surat {
             margin-bottom: 10pt;
-            page-break-inside: avoid;
         }
 
-        .kop-table td {
-            vertical-align: middle;
-        }
-
-        .kop-logo {
-            width: {{ $pengaturan['lebar_logo'] + 4 }}mm;
-            padding-right: 4mm;
-            text-align: center;
-        }
-
-        .logo {
-            display: inline-block;
-            max-width: {{ $pengaturan['lebar_logo'] }}mm;
-            max-height: {{ $pengaturan['tinggi_logo'] }}mm;
-            width: auto;
-            height: auto;
-        }
-
-        .kop-identitas {
-            text-align: center;
-            overflow-wrap: break-word;
-        }
-
-        .nama-perusahaan {
-            font-size: 14pt;
-            font-weight: bold;
-            line-height: 1.25;
-            margin-bottom: 4pt;
-        }
-
-        .alamat-perusahaan {
-            font-size: 9pt;
-            line-height: 1.15;
-        }
-
-        .kontak-perusahaan {
-            font-size: 8pt;
-            line-height: 1.15;
-        }
-
-        .garis-kop {
-            margin-top: 8pt;
-            border-top: 2pt solid #111111;
-            border-bottom: 0.7pt solid #111111;
-            height: 3pt;
-        }
-
-        .judul-surat {
-            text-align: center;
-            margin-bottom: 10pt;
-            page-break-inside: avoid;
-        }
-
-        .judul-surat h1 {
-            font-size: 1.2em;
-            font-weight: bold;
-            text-decoration: underline;
-            line-height: 1.3;
-            margin: 0 0 3pt;
-        }
-
-        .nomor-surat {
-            font-size: 0.95em;
-            overflow-wrap: break-word;
+        .perihal-surat {
+            margin-bottom: 8pt;
         }
 
         .narasi {
@@ -109,7 +51,7 @@
         }
 
         .pembuka {
-            margin-bottom: 12pt;
+            margin-bottom: 8pt;
         }
 
         .identitas-table {
@@ -119,7 +61,7 @@
 
         .identitas-table td {
             vertical-align: top;
-            padding: 2pt 0;
+            padding: 1.5pt 0;
             overflow-wrap: break-word;
         }
 
@@ -147,12 +89,12 @@
         }
 
         .penutup {
-            margin-top: 14pt;
+            margin-top: 8pt;
             margin-bottom: 10pt;
         }
 
         .pengesahan {
-            margin-top: 8pt;
+            margin-top: 4pt;
             page-break-inside: avoid;
             table-layout: fixed;
         }
@@ -234,50 +176,15 @@
     </style>
 </head>
 <body>
-    <div class="kop-surat">
-        <table class="kop-table">
-            <tr>
-                @if ($perusahaan['logo_data_uri'] !== null)
-                    <td class="kop-logo">
-                        <img
-                            class="logo"
-                            src="{{ $perusahaan['logo_data_uri'] }}"
-                            alt="Logo perusahaan"
-                        >
-                    </td>
-                @endif
+    <div class="tanggal-surat">{{ $surat['tempat_tanggal_terbit'] }}</div>
 
-                <td class="kop-identitas">
-                    <div class="nama-perusahaan">
-                        {{ $perusahaan['nama'] }}
-                    </div>
-
-                    @if ($perusahaan['alamat'] !== null)
-                        <div class="alamat-perusahaan">
-                            {{ $perusahaan['alamat'] }}
-                        </div>
-                    @endif
-
-                    <div class="kontak-perusahaan">
-                        {{ implode(' | ', array_filter([$perusahaan['telepon'] ? 'Telp. '.$perusahaan['telepon'] : null, $perusahaan['email']])) }}
-                    </div>
-                    @if ($perusahaan['website'])
-                        <div class="kontak-perusahaan">{{ $perusahaan['website'] }}</div>
-                    @endif
-                </td>
-            </tr>
-        </table>
-
-        <div class="garis-kop"></div>
+    <div class="tujuan-surat">
+        Kepada Yth.<br>
+        Direktur {{ $perusahaan['nama'] }}<br>
+        di Tempat
     </div>
 
-    <div class="judul-surat">
-        <h1>{{ $surat['judul_surat'] }}</h1>
-
-        <div class="nomor-surat">
-            Nomor: {{ $surat['nomor_surat'] }}
-        </div>
-    </div>
+    <div class="perihal-surat"><strong>Perihal: Permohonan Cuti</strong></div>
 
     <div class="narasi pembuka">{{ $surat['isi_pembuka'] }}</div>
 
@@ -347,53 +254,70 @@
 
     <div class="narasi penutup">{{ $surat['isi_penutup'] }}</div>
 
-    <div style="text-align:right; margin-bottom:5pt;">{{ $surat['tempat_tanggal_terbit'] }}</div>
     @php
-        $roles = match($pemohon['role'] ?? $pengajuan['role_pemohon'] ?? 'pegawai') {
+        $roles = match ($pemohon['role'] ?? $pengajuan['role_pemohon'] ?? 'pegawai') {
             'kepala_bagian' => [],
             'atasan' => ['kepala_bagian'],
             default => ['atasan', 'kepala_bagian'],
         };
         $ttdList = collect($persetujuan_ttd ?? [])->keyBy('role');
+        $penandaTangan = [];
+        foreach ($roles as $role) {
+            $ttd = $ttdList->get($role);
+            $penandaTangan[] = [
+                'label' => 'Mengetahui,',
+                'jabatan' => $ttd['jabatan'] ?? ($role === 'atasan' ? 'Atasan Langsung' : 'Kepala Bagian'),
+                'data' => $ttd,
+            ];
+        }
+        $penandaTangan[] = ['label' => 'Hormat Saya,', 'jabatan' => '', 'data' => $tanda_tangan];
+        $baris = count($roles) === 2
+            ? [[$penandaTangan[0], $penandaTangan[2]], [$penandaTangan[1]]]
+            : [$penandaTangan];
     @endphp
-    <table class="pengesahan">
-        <tr>
-            <td style="text-align:center; width:{{ 100 / (count($roles)+1) }}%;">
-                <div>Pemohon</div>
-                <div style="height:23mm; padding-top:2mm;"><img src="{{ $tanda_tangan['data_uri'] }}" style="max-width:38mm; max-height:20mm; width:auto; height:auto;"></div>
-                <div class="nama-pemohon">{{ $tanda_tangan['nama'] }}</div>
-                @if ($pengaturan['tampilkan_nip'] && $tanda_tangan['nip'])
-                    <div class="nip-pemohon">NIP. {{ $tanda_tangan['nip'] }}</div>
+
+    @foreach ($baris as $index => $items)
+        <table class="pengesahan">
+            <tr>
+                @if (count($items) === 1 && count($roles) === 0)
+                    <td style="width:50%;"></td>
+                @elseif (count($items) === 1)
+                    <td style="width:25%;"></td>
                 @endif
-            </td>
-            @foreach ($roles as $role)
-                @php($ttd = $ttdList->get($role))
-                <td style="text-align:center; width:{{ 100 / (count($roles)+1) }}%;">
-                    <div>{{ $role === 'atasan' ? 'Atasan Langsung' : 'Kepala Bagian' }}</div>
-                    <div style="height:23mm; padding-top:2mm;">
+                @foreach ($items as $item)
+                    @php
+                        $ttd = $item['data'];
+                        $nama = $ttd['nama'] ?? '';
+                        $ukuranNama = max(6, min(9, 9 * 34 / max(34, mb_strlen($nama))));
+                        $ukuranJabatan = max(6, min(9, 9 * 36 / max(36, mb_strlen($item['jabatan']))));
+                    @endphp
+                    <td style="width:50%; text-align:center; padding:0 3pt;">
+                        <div>{{ $item['label'] }}</div>
+                        @if (count($items) === 2 || $item['jabatan'] !== '')
+                            <div style="font-size:{{ $ukuranJabatan }}pt; height:12pt; white-space:nowrap;">{{ $item['jabatan'] ?: ' ' }}</div>
+                        @endif
+                        <div style="height:14mm; text-align:center;">
+                            @if (!empty($ttd['data_uri']))
+                                <img src="{{ $ttd['data_uri'] }}" style="max-width:45mm; max-height:13mm; width:auto; height:auto;">
+                            @endif
+                        </div>
                         @if ($ttd)
-                            <img src="{{ $ttd['data_uri'] }}" style="max-width:38mm; max-height:20mm; width:auto; height:auto;">
+                            <div class="nama-pemohon" style="font-size:{{ $ukuranNama }}pt; white-space:nowrap;">{{ $nama }}</div>
+                            @if ($pengaturan['tampilkan_nip'] && !empty($ttd['nip']))
+                                <div class="nip-pemohon">NIP. {{ $ttd['nip'] }}</div>
+                            @endif
                         @endif
-                    </div>
-                    @if ($ttd)
-                        <div class="nama-pemohon">{{ $ttd['nama'] }}</div>
-                        @if ($pengaturan['tampilkan_nip'] && $ttd['nip'])
-                            <div class="nip-pemohon">NIP. {{ $ttd['nip'] }}</div>
-                        @endif
-                        <div style="font-size:8pt;">{{ $ttd['status'] === 'partially_approved' ? 'Disetujui sebagian' : 'Disetujui' }} ({{ count($ttd['tanggal_disetujui']) }} hari)</div>
-                        @if ($ttd['status'] === 'partially_approved')
-                            <div style="font-size:7pt;">{{ implode(', ', $ttd['tanggal_disetujui']) }}</div>
-                        @endif
-                    @else
-                        <div style="font-size:8pt;">Belum disetujui</div>
-                    @endif
-                </td>
-            @endforeach
-        </tr>
-    </table>
+                    </td>
+                @endforeach
+                @if (count($items) === 1 && count($roles) === 2)
+                    <td style="width:25%;"></td>
+                @endif
+            </tr>
+        </table>
+    @endforeach
     @if ($pengaturan['tampilkan_qr_code'] && $verifikasi['qr_code_data_uri'])
         <div style="margin-top:8pt; text-align:left;">
-            <img src="{{ $verifikasi['qr_code_data_uri'] }}" style="width:18mm; height:18mm;">
+            <img src="{{ $verifikasi['qr_code_data_uri'] }}" style="width:13mm; height:13mm;">
             <div class="label-verifikasi">Pindai untuk verifikasi dokumen.</div>
         </div>
     @endif

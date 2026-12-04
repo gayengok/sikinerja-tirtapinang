@@ -44,6 +44,8 @@ class RiwayatCutiService
                 'pending_atasan',
                 'pending_kepala_bagian',
                 'pending_direktur',
+                'pending_konfirmasi_pemohon',
+                'pending_penerbitan_sk',
             ]);
         }
 
@@ -201,6 +203,96 @@ class RiwayatCutiService
             throw ValidationException::withMessages([
                 'jenis_cuti_id' => 'Batas frekuensi pengambilan cuti telah tercapai.',
             ]);
+        }
+    }
+
+    public function validasiBulanan(
+        Pegawai $pegawai,
+        JenisCuti $jenisCuti,
+        array $details
+    ): void {
+        $kebijakan = app(KebijakanCutiService::class)
+            ->ambilKebijakan($jenisCuti);
+
+        $bolehSejenis = $kebijakan['boleh_cuti_sejenis_dalam_bulan'];
+        $bolehBerbeda = $kebijakan['boleh_cuti_berbeda_dalam_bulan'];
+
+        if ($bolehSejenis && $bolehBerbeda) {
+            return;
+        }
+
+        $bulan = collect($details)
+            ->filter(fn($detail) => $detail['dihitung_kuota'])
+            ->map(fn($detail) => CarbonImmutable::parse(
+                $detail['tanggal'],
+                'Asia/Jakarta'
+            )->format('Y-m'))
+            ->unique();
+
+        foreach ($bulan as $periode) {
+            $mulai = CarbonImmutable::parse(
+                $periode . '-01',
+                'Asia/Jakarta'
+            )->startOfMonth();
+
+            $selesai = $mulai->endOfMonth();
+
+            $pengajuan = PengajuanCuti::query()
+                ->where('pegawai_id', $pegawai->id)
+                ->whereIn('status', [
+                    'pending_atasan',
+                    'pending_kepala_bagian',
+                    'pending_direktur',
+                    'pending_konfirmasi_pemohon',
+                    'pending_penerbitan_sk',
+                    'approved',
+                    'partially_approved',
+                ])
+                ->whereHas('details', function ($query) use ($mulai, $selesai) {
+                    $query->whereBetween('tanggal', [
+                        $mulai->toDateString(),
+                        $selesai->toDateString(),
+                    ])
+                        ->where('dihitung_kuota', true)
+                        ->whereIn('status', ['pending', 'approved']);
+                });
+
+            $riwayat = RiwayatCutiPegawai::query()
+                ->where('pegawai_id', $pegawai->id)
+                ->whereDate('tanggal_mulai', '<=', $selesai->toDateString())
+                ->whereDate('tanggal_selesai', '>=', $mulai->toDateString());
+
+            if (!$bolehSejenis) {
+                $adaSejenis = (clone $pengajuan)
+                    ->where('jenis_cuti_id', $jenisCuti->id)
+                    ->exists()
+                    || (clone $riwayat)
+                    ->where('jenis_cuti_id', $jenisCuti->id)
+                    ->exists();
+
+                if ($adaSejenis) {
+                    throw ValidationException::withMessages([
+                        'tanggal_mulai' => 'Cuti sejenis sudah diajukan atau diambil pada bulan '
+                            . $mulai->translatedFormat('F Y') . '.',
+                    ]);
+                }
+            }
+
+            if (!$bolehBerbeda) {
+                $adaBerbeda = (clone $pengajuan)
+                    ->where('jenis_cuti_id', '!=', $jenisCuti->id)
+                    ->exists()
+                    || (clone $riwayat)
+                    ->where('jenis_cuti_id', '!=', $jenisCuti->id)
+                    ->exists();
+
+                if ($adaBerbeda) {
+                    throw ValidationException::withMessages([
+                        'tanggal_mulai' => 'Sudah terdapat jenis cuti lain pada bulan '
+                            . $mulai->translatedFormat('F Y') . '.',
+                    ]);
+                }
+            }
         }
     }
 }

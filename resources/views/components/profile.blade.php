@@ -163,6 +163,51 @@
                 width: 100%;
             }
         }
+        .signature-pad-box {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin: 12px auto;
+        }
+
+        .signature-pad-box canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            aspect-ratio: 5 / 2;
+            box-sizing: border-box;
+            touch-action: none;
+            background: #fff;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+        }
+
+        .signature-pad-box button[data-signature-clear] {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            min-height: 0;
+            margin: 0;
+            padding: 0;
+            border: 1px solid #fecaca;
+            border-radius: 8px;
+            background: #fef2f2;
+            color: #dc2626;
+            font-size: 15px;
+            box-shadow: none;
+            cursor: pointer;
+        }
+
+        .signature-pad-box button[data-signature-clear]:hover {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+
     </style>
 @endpush
 
@@ -596,31 +641,35 @@
                     <form
                         method="POST"
                         action="{{ route('tanda-tangan.store') }}"
-                        enctype="multipart/form-data"
                         class="account-profile-form account-signature-form"
                     >
                         @csrf
 
                         <div class="account-profile-form-group">
 
-                            <label for="accountSignatureInput">
-                                {{ $tandaTanganAktif ? 'Ganti Tanda Tangan' : 'Unggah Tanda Tangan' }}
+                            <label for="signatureCanvas">
+                                {{ $tandaTanganAktif ? 'Ganti Tanda Tangan' : 'Buat Tanda Tangan' }}
                             </label>
 
-                            <input
-                                type="file"
-                                name="gambar"
-                                id="accountSignatureInput"
-                                class="form-control"
-                                accept="image/png,image/jpeg"
-                                required
-                            >
+                            <div class="signature-pad-box">
+
+                                <canvas id="signatureCanvas" data-signature-pad width="900" height="360" aria-label="Area menggambar tanda tangan"></canvas>
+
+                                <button type="button" data-signature-clear title="Reset tanda tangan" aria-label="Reset tanda tangan">
+
+                                    <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+
+                                </button>
+
+                            </div>
+
+                            <input type="hidden" name="tanda_tangan">
 
                             <small class="account-signature-help">
-                                PNG atau JPEG, maksimal 5 MB.
+                                Gambar tanda tangan menggunakan mouse, touchpad, atau layar sentuh.
                             </small>
 
-                            @error('gambar')
+                            @error('tanda_tangan')
                                 <small class="account-profile-error">
                                     {{ $message }}
                                 </small>
@@ -747,6 +796,7 @@
 @endsection
 
 @push('scripts')
+<script src="{{ asset('js/signature-pad.js') }}" defer></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
 
@@ -810,66 +860,6 @@
 
             });
 
-            const signatureInput = document.getElementById('accountSignatureInput');
-            const signatureImage = document.getElementById('accountSignatureImage');
-            const signatureEmpty = document.getElementById('accountSignatureEmpty');
-
-            if (signatureInput && signatureImage && signatureEmpty) {
-
-                const originalSignature = signatureImage.getAttribute('src');
-
-                let signaturePreviewUrl = null;
-
-                function resetSignaturePreview() {
-
-                    if (signaturePreviewUrl) {
-                        URL.revokeObjectURL(signaturePreviewUrl);
-                        signaturePreviewUrl = null;
-                    }
-
-                    if (originalSignature) {
-                        signatureImage.src = originalSignature;
-                        signatureImage.hidden = false;
-                        signatureEmpty.hidden = true;
-                    } else {
-                        signatureImage.removeAttribute('src');
-                        signatureImage.hidden = true;
-                        signatureEmpty.hidden = false;
-                    }
-
-                }
-
-                signatureInput.addEventListener('change', function () {
-
-                    resetSignaturePreview();
-
-                    const file = this.files[0];
-
-                    if (!file) {
-                        return;
-                    }
-
-                    if (!['image/png', 'image/jpeg'].includes(file.type)) {
-                        alert('Gunakan gambar PNG atau JPEG.');
-                        this.value = '';
-                        return;
-                    }
-
-                    if (file.size > 5 * 1024 * 1024) {
-                        alert('Ukuran gambar maksimal 5 MB.');
-                        this.value = '';
-                        return;
-                    }
-
-                    signaturePreviewUrl = URL.createObjectURL(file);
-
-                    signatureImage.src = signaturePreviewUrl;
-                    signatureImage.hidden = false;
-                    signatureEmpty.hidden = true;
-
-                });
-
-            }
 
             document.querySelectorAll('[data-signature-confirm]').forEach(function (form) {
 

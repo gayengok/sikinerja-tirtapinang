@@ -76,7 +76,6 @@
                         @enderror
                     </div>
 
-                    {{-- NIP PEGAWAI --}}
                     <div class="master-field"><label for="nip">NIP</label>
                         <div class="input-icon nip-input"><i class="fa-solid fa-id-card"></i><input type="text" name="nip"
                                 id="nip" value="{{ old('nip') }}" placeholder="Masukkan NIP pegawai"
@@ -197,6 +196,17 @@
                             <h2>Status &amp; Periode Kerja</h2>
                             <p>TMT masuk dan keaktifan akun</p>
                         </div>
+                    </div>
+                    <div class="master-field" style="grid-column: 1 / -1;">
+                        <label for="status_kepegawaian">Status Kepegawaian <em>*</em></label>
+                        <select name="status_kepegawaian" id="status_kepegawaian" class="@error('status_kepegawaian') invalid @enderror" required>
+                            <option value="">-- Pilih Status Kepegawaian --</option>
+                            <option value="tetap" {{ old('status_kepegawaian') === 'tetap' ? 'selected' : '' }}>Pegawai Tetap</option>
+                            <option value="kontrak" {{ old('status_kepegawaian') === 'kontrak' ? 'selected' : '' }}>Pegawai Kontrak</option>
+                        </select>
+                        @error('status_kepegawaian')
+                            <small class="field-error">{{ $message }}</small>
+                        @enderror
                     </div>
                     <div class="master-form-two">
                         <div class="master-field"><label for="tanggal_masuk">Tanggal Masuk <em>*</em></label><input

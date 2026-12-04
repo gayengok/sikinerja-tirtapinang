@@ -598,7 +598,8 @@ class PengajuanCutiService
             $tanggalBatas = $mulai->addMonthsNoOverflow((int) $bulan);
 
             if (($batas === 'minimal' && $akhirEksklusif->lt($tanggalBatas))
-                || ($batas === 'maksimal' && $akhirEksklusif->gt($tanggalBatas))) {
+                || ($batas === 'maksimal' && $akhirEksklusif->gt($tanggalBatas))
+            ) {
                 throw ValidationException::withMessages([
                     'tanggal_selesai' => "Durasi {$batas} cuti adalah {$bulan} bulan.",
                 ]);
@@ -607,6 +608,12 @@ class PengajuanCutiService
 
         app(RiwayatCutiService::class)->validasiFrekuensi($pegawai, $jenisCuti, $mulai);
         app(PembatasanCutiService::class)->validasiPengajuan($pegawai, $jenisCuti, $mulai, $selesai);
+
+        app(RiwayatCutiService::class)->validasiBulanan(
+            $pegawai,
+            $jenisCuti,
+            $hasil['details']
+        );
 
         return $hasil;
     }
@@ -848,6 +855,19 @@ class PengajuanCutiService
         if ($tanggalMulai->eq($hariIni) && !$jenisCuti->boleh_hari_h) {
             throw ValidationException::withMessages(['tanggal_mulai' => 'Jenis cuti ini tidak dapat diajukan pada hari H.']);
         }
+        $batas = $this->batasAwalPengajuan($pegawai, $jenisCuti, $hariIni);
+        $minimal = (int) $jenisCuti->minimal_hari_pengajuan;
+        if ($tanggalMulai->lt($batas) && !$kebijakan['boleh_pengajuan_terlambat']) {
+            throw ValidationException::withMessages(['tanggal_mulai' => "Cuti harus diajukan minimal {$minimal} hari sebelumnya."]);
+        }
+    }
+
+    public function batasAwalPengajuan(
+        Pegawai $pegawai,
+        JenisCuti $jenisCuti,
+        CarbonImmutable $hariIni
+    ): CarbonImmutable {
+        $kebijakan = app(KebijakanCutiService::class)->ambilKebijakan($jenisCuti);
         $minimal = (int) $jenisCuti->minimal_hari_pengajuan;
         if ($minimal < 0 || $minimal > 366) {
             throw ValidationException::withMessages(['jenis_cuti_id' => 'Batas pengajuan tidak valid.']);
@@ -859,9 +879,12 @@ class PengajuanCutiService
                 $i++;
             }
         }
-        if ($tanggalMulai->lt($batas) && !$kebijakan['boleh_pengajuan_terlambat']) {
-            throw ValidationException::withMessages(['tanggal_mulai' => "Cuti harus diajukan minimal {$minimal} hari sebelumnya."]);
+        if ($kebijakan['boleh_pengajuan_terlambat']) {
+            $batas = $hariIni;
         }
+        return !$jenisCuti->boleh_hari_h && $batas->eq($hariIni)
+            ? $hariIni->addDay()
+            : $batas;
     }
 
     private function validasiDurasiCuti(
@@ -950,12 +973,12 @@ class PengajuanCutiService
             self::TIMEZONE
         );
 
-        if ($mulai->lt($hariIni) && !app(KebijakanCutiService::class)->ambilKebijakan($jenisCuti)['boleh_pengajuan_mundur']) {
-            throw ValidationException::withMessages([
-                'tanggal_mulai' =>
-                'Tanggal mulai cuti tidak boleh sebelum hari ini.',
-            ]);
-        }
+        $this->validasiWaktuPengajuan(
+            $pegawai,
+            $jenisCuti,
+            $hariIni,
+            $mulai
+        );
 
         $this->validasiBatasRentang(
             $mulai,
@@ -975,6 +998,12 @@ class PengajuanCutiService
                 'Tidak terdapat tanggal cuti yang dapat dihitung.',
             ]);
         }
+
+        app(RiwayatCutiService::class)->validasiBulanan(
+            $pegawai,
+            $jenisCuti,
+            $hasil['details']
+        );
 
         return $hasil;
     }

@@ -114,7 +114,7 @@
 
                 <div class="pegawai-navigation-brand-text">
                     <strong>SIKINERJA</strong>
-                    <small>PDAM Tirta Pinang</small>
+                    <small>Tirta Pinang</small>
                 </div>
             </div>
 

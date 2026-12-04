@@ -303,7 +303,7 @@ class PelepasanReservasiPembatalanCutiService
     protected function validasiPengajuan(
         PengajuanCuti $pengajuan
     ): void {
-        if (!$pengajuan->isPending()) {
+        if (!$pengajuan->isPending() && $pengajuan->status !== 'pending_konfirmasi_pemohon') {
             throw new LogicException(
                 'Hanya pengajuan cuti yang masih dalam proses persetujuan yang dapat dibatalkan.'
             );
@@ -313,7 +313,7 @@ class PelepasanReservasiPembatalanCutiService
             $pengajuan->diajukan_pada === null
             || $pengajuan->tanggal_pengajuan === null
             || blank($pengajuan->nomor_pengajuan)
-            || $pengajuan->current_approver_id === null
+            || ($pengajuan->current_approver_id === null && $pengajuan->status !== 'pending_konfirmasi_pemohon')
         ) {
             throw new LogicException(
                 'Data pengajuan yang telah disubmit tidak lengkap.'
@@ -323,7 +323,7 @@ class PelepasanReservasiPembatalanCutiService
         if (
             $pengajuan->dibatalkan_pada !== null
             || $pengajuan->diselesaikan_pada !== null
-            || (int) $pengajuan->jumlah_hari_disetujui !== 0
+            || ((int) $pengajuan->jumlah_hari_disetujui !== 0 && $pengajuan->status !== 'pending_konfirmasi_pemohon')
         ) {
             throw new LogicException(
                 'Status penyelesaian pengajuan tidak konsisten.'

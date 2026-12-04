@@ -1403,6 +1403,55 @@
             transition: none !important;
         }
     }
+
+    .leave-detail-document-actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        flex-shrink: 0;
+        margin-left: auto;
+    }
+
+    .leave-detail-document-actions .leave-detail-document-download {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        width: auto;
+        height: auto;
+        min-height: 36px;
+        padding: 8px 12px;
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+        text-decoration: none;
+    }
+
+    @media (max-width: 767.98px) {
+        .leave-detail-document, .leave-detail-attachment {
+            flex-wrap: wrap;
+        }
+
+        .leave-detail-document-actions {
+            flex-basis: 100%;
+        }
+    }
+
+    .leave-detail-documents {
+        grid-template-columns: 1fr;
+    }
+    .leave-confirm-body { display: grid; gap: 14px; }
+    .leave-confirm-subtitle { margin: 0 0 5px; font-size: 13px; font-weight: 700; color: var(--leave-text); }
+    .leave-confirm-note { margin: 0; font-size: 13px; line-height: 1.7; color: var(--leave-muted); }
+    .leave-confirm-approved { color: #15803d; }
+    .leave-confirm-rejected { color: #b91c1c; }
+    .leave-confirm-dates { list-style: none; padding: 0; margin: 0; }
+    .leave-confirm-dates li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--leave-border); font-size: 13px; }
+    .leave-confirm-dates li span:last-child { font-weight: 600; flex-shrink: 0; }
+    .leave-confirm-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+    .leave-confirm-actions .leave-detail-button { white-space: nowrap; }
+    @media (max-width: 600px) { .leave-confirm-body { gap: 12px; } .leave-confirm-actions { display: grid; grid-template-columns: 1fr; } .leave-confirm-actions .leave-detail-button { width: 100%; justify-content: center; } }
 </style>
 @endpush
 
@@ -1432,6 +1481,18 @@
             'icon' => 'fa-clock',
             'title' => 'Menunggu persetujuan direktur',
             'description' => 'Pengajuan sedang menunggu keputusan akhir dari direktur.',
+        ],
+        'pending_konfirmasi_pemohon' => [
+            'tone' => 'warning',
+            'icon' => 'fa-user-check',
+            'title' => 'Menunggu konfirmasi pemohon',
+            'description' => 'Direktur telah memberikan keputusan. Terima atau batalkan hasil persetujuan.',
+        ],
+        'pending_penerbitan_sk' => [
+            'tone' => 'warning',
+            'icon' => 'fa-file-pdf',
+            'title' => 'Menunggu penerbitan SK',
+            'description' => 'Pemohon telah menerima keputusan. Cuti belum resmi sampai SK diterbitkan.',
         ],
         'approved' => [
             'tone' => 'success',
@@ -1536,6 +1597,8 @@
         'pending_atasan',
         'pending_kepala_bagian',
         'pending_direktur',
+        'pending_konfirmasi_pemohon',
+        'pending_penerbitan_sk',
     ], true);
 
     $isFinal = in_array($item->status, [
@@ -1576,11 +1639,11 @@
         $mulai->month === $selesai->month
     ) {
         $periode = $mulai->format('j')
-            . ' – '
+            . ' - '
             . $selesai->translatedFormat('j F Y');
     } else {
         $periode = $mulai->translatedFormat('j F Y')
-            . ' – '
+            . ' - '
             . $selesai->translatedFormat('j F Y');
     }
 
@@ -1603,12 +1666,93 @@
         \Illuminate\Support\Facades\Route::has($prefix . 'ajukan');
 
     $bolehBatal = $isPending &&
+        !in_array($item->status, ['pending_konfirmasi_pemohon', 'pending_penerbitan_sk'], true) &&
         !$item->skCutiTerbit &&
         \Illuminate\Support\Facades\Route::has($prefix . 'batal');
 @endphp
 
 <div class="leave-detail-page">
 
+    @if($item->status === 'pending_konfirmasi_pemohon')
+        <section class="leave-detail-panel">
+            <div class="leave-detail-panel-header">
+                <div class="leave-detail-panel-heading">
+                    <span class="leave-detail-panel-icon">
+                        <i class="fa-solid fa-clipboard-check"></i>
+                    </span>
+                    <div>
+                        <h2>Konfirmasi Hasil Persetujuan</h2>
+                        <p>Periksa keputusan Direktur</p>
+                    </div>
+                </div>
+            </div>
+            <div class="leave-detail-panel-body leave-confirm-body">
+                <p class="leave-confirm-note">Direktur menyetujui <strong>{{ $item->jumlah_hari_disetujui }} dari {{ $item->jumlah_hari_diajukan }} hari cuti.</strong></p>
+                <div>
+                    <h3 class="leave-confirm-subtitle">Rincian keputusan cuti</h3>
+                    <ul class="leave-confirm-dates">
+                        @foreach($details->whereIn('status', ['pending', 'rejected']) as $detail)
+                            <li>
+                                <span>{{ $detail->tanggal->copy()->locale('id')->translatedFormat('l, j F Y') }}</span>
+                                @if($detail->status === 'pending')
+                                    <span class="leave-confirm-approved"><i class="fa-solid fa-circle-check"></i> Disetujui</span>
+                                @else
+                                    <span class="leave-confirm-rejected"><i class="fa-solid fa-circle-xmark"></i> Ditolak</span>
+                                @endif
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+                <p class="leave-confirm-note"><i class="fa-solid fa-circle-info"></i> SK hanya akan diterbitkan untuk tanggal yang disetujui. Tanggal yang tidak dihitung sebagai cuti tidak ditampilkan di sini.</p>
+                <div class="leave-confirm-actions">
+                    <button type="button" class="leave-detail-button leave-detail-button-primary" data-leave-dialog="leaveAcceptDecisionDialog"><i class="fa-solid fa-check"></i> Terima Keputusan</button>
+                    <button type="button" class="leave-detail-button leave-detail-button-danger-outline" data-leave-dialog="leaveRejectDecisionDialog"><i class="fa-solid fa-xmark"></i> Batalkan Pengajuan</button>
+                </div>
+            </div>
+        </section>
+        <dialog class="leave-detail-dialog" id="leaveAcceptDecisionDialog" aria-labelledby="leaveAcceptDecisionTitle">
+            <div class="leave-detail-dialog-content">
+                <div class="leave-detail-dialog-header">
+                    <span class="leave-detail-dialog-icon leave-tone-info"><i class="fa-solid fa-check"></i></span>
+                    <button type="button" class="leave-detail-dialog-close" data-leave-close aria-label="Tutup dialog"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <h3 id="leaveAcceptDecisionTitle">Terima hasil persetujuan?</h3>
+                <p class="leave-detail-dialog-description">Pengajuan akan dilanjutkan ke penerbitan SK oleh Direktur.</p>
+                <div class="leave-detail-dialog-summary"><strong>{{ $namaCuti }}</strong><p>{{ $item->jumlah_hari_disetujui }} dari {{ $item->jumlah_hari_diajukan }} hari disetujui</p><ul class="leave-confirm-dates">@foreach($details->where('status', 'pending') as $detail)<li><span>{{ $detail->tanggal->copy()->locale('id')->translatedFormat('l, j F Y') }}</span><span class="leave-confirm-approved"><i class="fa-solid fa-check"></i></span></li>@endforeach</ul></div>
+                <form method="POST" action="{{ route($prefix . 'konfirmasi', $item->id) }}" data-leave-action-form>
+                    @csrf
+                    <input type="hidden" name="keputusan" value="terima">
+                    <div class="leave-detail-dialog-actions">
+                        <button type="button" class="leave-detail-button leave-detail-button-secondary" data-leave-close>Kembali</button>
+                        <button type="submit" class="leave-detail-button leave-detail-button-primary" data-loading-text="Memproses...">Ya, Terima</button>
+                    </div>
+                </form>
+            </div>
+        </dialog>
+        <dialog class="leave-detail-dialog" id="leaveRejectDecisionDialog" aria-labelledby="leaveRejectDecisionTitle">
+            <div class="leave-detail-dialog-content">
+                <div class="leave-detail-dialog-header">
+                    <span class="leave-detail-dialog-icon leave-tone-danger"><i class="fa-solid fa-xmark"></i></span>
+                    <button type="button" class="leave-detail-dialog-close" data-leave-close aria-label="Tutup dialog"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <h3 id="leaveRejectDecisionTitle">Batalkan pengajuan cuti?</h3>
+                <p class="leave-detail-dialog-description">Pengajuan akan dibatalkan dan SK tidak akan diterbitkan. Tindakan ini tidak dapat dibatalkan.</p>
+                <form method="POST" action="{{ route($prefix . 'konfirmasi', $item->id) }}" data-leave-action-form>
+                    @csrf
+                    <input type="hidden" name="keputusan" value="batal">
+                    <label for="leaveConfirmationReason">Alasan pembatalan</label>
+                    <textarea class="leave-detail-dialog-textarea" id="leaveConfirmationReason" name="alasan" required maxlength="10000" placeholder="Tuliskan alasan pembatalan">{{ old('alasan') }}</textarea>
+                    @error('alasan')
+                        <p class="leave-detail-dialog-error">{{ $message }}</p>
+                    @enderror
+                    <div class="leave-detail-dialog-actions">
+                        <button type="button" class="leave-detail-button leave-detail-button-secondary" data-leave-close>Kembali</button>
+                        <button type="submit" class="leave-detail-button leave-detail-button-danger-outline" data-loading-text="Memproses...">Ya, Batalkan</button>
+                    </div>
+                </form>
+            </div>
+        </dialog>
+    @endif
     @if(session('success'))
         <div
             class="leave-detail-alert leave-detail-alert-success"
@@ -1712,7 +1856,7 @@
                     </span>
 
                     <strong class="leave-detail-stat-value">
-                        {{ $isFinal ? $jumlahDisetujui : '–' }}
+                        {{ $isFinal ? $jumlahDisetujui : '-' }}
                     </strong>
 
                     <span class="leave-detail-stat-unit">
@@ -1726,7 +1870,7 @@
                     </span>
 
                     <strong class="leave-detail-stat-value">
-                        {{ $isFinal ? $jumlahDitolak : '–' }}
+                        {{ $isFinal ? $jumlahDitolak : '-' }}
                     </strong>
 
                     <span class="leave-detail-stat-unit">
@@ -1790,7 +1934,7 @@
                     <i class="fa-solid {{ $item->lampiran ? 'fa-file-circle-check' : 'fa-paperclip' }}"></i>
                 </span>
 
-                <div>
+                <div class="leave-detail-document-content">
                     @if($item->lampiran)
                         <strong>Lampiran tersedia</strong>
 
@@ -1798,6 +1942,7 @@
                             Dokumen pendukung telah tersimpan
                             pada pengajuan ini.
                         </p>
+
                     @else
                         <strong>Tidak ada lampiran</strong>
 
@@ -1807,6 +1952,18 @@
                         </p>
                     @endif
                 </div>
+                @if($item->lampiran)
+                    <div class="leave-detail-document-actions">
+                        <a href="{{ route($prefix . 'lampiran', ['id' => $item->id, 'mode' => 'lihat']) }}" target="_blank" rel="noopener noreferrer" class="leave-detail-document-download">
+                            <i class="fa-solid fa-eye"></i>
+                            Lihat
+                        </a>
+                        <a href="{{ route($prefix . 'lampiran', $item->id) }}" class="leave-detail-document-download">
+                            <i class="fa-solid fa-download"></i>
+                            Unduh
+                        </a>
+                    </div>
+                @endif
             </div>
         </div>
     </section>
@@ -2246,18 +2403,20 @@
                             </strong>
 
                             <p>
-                                Dokumen PDF · Tersedia
+                                Dokumen PDF | Tersedia
                             </p>
                         </div>
 
-                        <a
-                            href="{{ route($prefix . 'surat', $item->id) }}"
-                            class="leave-detail-document-download"
-                            aria-label="Unduh surat permohonan cuti"
-                            title="Unduh Surat Permohonan"
-                        >
-                            <i class="fa-solid fa-download"></i>
-                        </a>
+                        <div class="leave-detail-document-actions">
+                            <a href="{{ route($prefix . 'surat', ['id' => $item->id, 'mode' => 'lihat']) }}" target="_blank" rel="noopener noreferrer" class="leave-detail-document-download">
+                                <i class="fa-solid fa-eye"></i>
+                                Lihat
+                            </a>
+                            <a href="{{ route($prefix . 'surat', $item->id) }}" class="leave-detail-document-download">
+                                <i class="fa-solid fa-download"></i>
+                                Unduh
+                            </a>
+                        </div>
                     </div>
                 @else
                     <div class="leave-detail-document is-unavailable">
@@ -2292,18 +2451,20 @@
 
                             <p>
                                 {{ $item->skCutiTerbit->nomor_sk }}
-                                · PDF
+                                | PDF
                             </p>
                         </div>
 
-                        <a
-                            href="{{ route($prefix . 'sk', $item->id) }}"
-                            class="leave-detail-document-download"
-                            aria-label="Unduh surat keputusan cuti"
-                            title="Unduh Surat Keputusan"
-                        >
-                            <i class="fa-solid fa-download"></i>
-                        </a>
+                        <div class="leave-detail-document-actions">
+                            <a href="{{ route($prefix . 'sk', ['id' => $item->id, 'mode' => 'lihat']) }}" target="_blank" rel="noopener noreferrer" class="leave-detail-document-download">
+                                <i class="fa-solid fa-eye"></i>
+                                Lihat
+                            </a>
+                            <a href="{{ route($prefix . 'sk', $item->id) }}" class="leave-detail-document-download">
+                                <i class="fa-solid fa-download"></i>
+                                Unduh
+                            </a>
+                        </div>
                     </div>
                 @else
                     <div class="leave-detail-document is-unavailable">
@@ -3120,6 +3281,10 @@
                 updateDateNavigation();
             }
         );
+
+        if (@json($item->status === 'pending_konfirmasi_pemohon' && $errors->has('alasan'))) {
+            openDialog(document.getElementById('leaveRejectDecisionDialog'));
+        }
 
         const reopenCancelDialog = @json(
             $bolehBatal && $errors->has('alasan')

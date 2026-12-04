@@ -1048,7 +1048,8 @@ class KuotaCutiService
                     continue;
                 }
                 if (
-                    $pengajuan->status !== PengajuanCuti::STATUS_PENDING_DIREKTUR
+                    $pengajuan->status !== 'pending_penerbitan_sk'
+                    || $pengajuan->dikonfirmasi_pada === null
                     || (int) $pengajuan->current_approver_id !== (int) $persetujuan->approver_id
                     || $this->jumlahReservasiPengajuan($kuota->id, $pengajuanId) !== $jumlah
                 ) {

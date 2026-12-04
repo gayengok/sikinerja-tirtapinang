@@ -343,11 +343,11 @@ Route::middleware(['auth', 'role:master'])
             'kuota-cuti/{kuotaCuti}/tutup',
             [\App\Http\Controllers\Master\KuotaCutiController::class, 'tutup']
         )->name('kuota-cuti.tutup');
-        Route::resource('riwayat-cuti', \App\Http\Controllers\Master\RiwayatCutiPegawaiController::class)->parameters(['riwayat-cuti' => 'riwayatCuti'])->only(['index','store','update','destroy']);
+        Route::resource('riwayat-cuti', \App\Http\Controllers\Master\RiwayatCutiPegawaiController::class)->parameters(['riwayat-cuti' => 'riwayatCuti'])->only(['index', 'store', 'update', 'destroy']);
         Route::resource('template-surat-cuti', \App\Http\Controllers\Master\TemplateSuratCutiController::class)->parameters(['template-surat-cuti' => 'templateSuratCuti'])->except(['show']);
         Route::post('template-surat-cuti/{templateSuratCuti}/versi', [\App\Http\Controllers\Master\TemplateSuratCutiController::class, 'versi'])->name('template-surat-cuti.versi');
         Route::patch('template-surat-cuti/{templateSuratCuti}/status', [\App\Http\Controllers\Master\TemplateSuratCutiController::class, 'status'])->name('template-surat-cuti.status');
-        Route::resource('pembatasan-cuti', \App\Http\Controllers\Master\AturanPembatasanCutiController::class)->parameters(['pembatasan-cuti' => 'pembatasanCuti'])->only(['index','store','update','destroy']);
+        Route::resource('pembatasan-cuti', \App\Http\Controllers\Master\AturanPembatasanCutiController::class)->parameters(['pembatasan-cuti' => 'pembatasanCuti'])->only(['index', 'store', 'update', 'destroy']);
     });
 
 
@@ -368,18 +368,24 @@ foreach (['pegawai', 'atasan', 'kepala_bagian'] as $role) {
         Route::delete('/{id}', 'destroy')->name('destroy');
         Route::post('/{id}/ajukan', 'ajukan')->name('ajukan');
         Route::post('/{id}/batal', 'batal')->name('batal');
+        Route::post('/{id}/konfirmasi', 'konfirmasi')->whereNumber('id')->name('konfirmasi');
         Route::get('/{id}', 'show')->whereNumber('id')->name('show');
         Route::get('/{id}/surat', 'surat')->whereNumber('id')->name('surat');
         Route::get('/{id}/sk', 'sk')->whereNumber('id')->name('sk');
+        Route::get('/{id}/lampiran', 'lampiran')->whereNumber('id')->name('lampiran');
     });
 }
 
 foreach (['atasan', 'kepala_bagian', 'direktur'] as $role) {
-    Route::middleware(['auth', 'role:' . $role])->prefix(str_replace('_', '-', $role) . '/persetujuan-cuti')->name($role . '.persetujuan-cuti.')->controller(\App\Http\Controllers\PersetujuanCutiController::class)->group(function () {
+    Route::middleware(['auth', 'role:' . $role])->prefix(str_replace('_', '-', $role) . '/persetujuan-cuti')->name($role . '.persetujuan-cuti.')->controller(\App\Http\Controllers\PersetujuanCutiController::class)->group(function () use ($role) {
         Route::get('/', 'index')->name('index');
         Route::get('/{id}', 'show')->whereNumber('id')->name('show');
         Route::post('/{id}', 'proses')->whereNumber('id')->name('proses');
+        if ($role === 'direktur') {
+            Route::post('/{id}/terbitkan-sk', 'terbitkanSk')->whereNumber('id')->name('terbitkan-sk');
+        }
         Route::get('/{id}/surat', 'surat')->whereNumber('id')->name('surat');
         Route::get('/{id}/sk', 'sk')->whereNumber('id')->name('sk');
+        Route::get('/{id}/lampiran', 'lampiran')->whereNumber('id')->name('lampiran');
     });
 }

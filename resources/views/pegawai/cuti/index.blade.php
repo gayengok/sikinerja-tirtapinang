@@ -900,6 +900,8 @@
         'pending_atasan' => 'fa-clock',
         'pending_kepala_bagian' => 'fa-clock',
         'pending_direktur' => 'fa-clock',
+        'pending_konfirmasi_pemohon' => 'fa-user-check',
+        'pending_penerbitan_sk' => 'fa-file-pdf',
         'approved' => 'fa-circle-check',
         'partially_approved' => 'fa-circle-half-stroke',
         'rejected' => 'fa-circle-xmark',
@@ -1035,7 +1037,7 @@
 
                                         <div class="leave-quota-stat-value">
                                             @if($saldo['tanpa_batas'])
-                                                ∞
+                                                &infin;
                                             @else
                                                 {{ $saldo['total'] }}
                                                 <small>hari</small>
@@ -1284,7 +1286,7 @@
                                         {{ $item->jumlah_hari_diajukan }} hari diajukan
 
                                         @if(in_array($item->status, ['approved', 'partially_approved'], true))
-                                            · {{ $item->jumlah_hari_disetujui }} disetujui
+                                            &middot; {{ $item->jumlah_hari_disetujui }} disetujui
                                         @endif
                                     </span>
                                 </div>

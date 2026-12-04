@@ -103,6 +103,7 @@ class PegawaiController extends Controller
                 'lokasi_kantor' => $validated['lokasi_kantor'],
                 'atasan_id' => $validated['atasan_id'] ?? null,
                 'tanggal_masuk' => $validated['tanggal_masuk'] ?? null,
+                'status_kepegawaian' => $validated['status_kepegawaian'],
                 'status' => $validated['status'],
             ]);
         });
@@ -153,6 +154,7 @@ class PegawaiController extends Controller
                 'lokasi_kantor' => $validated['lokasi_kantor'],
                 'atasan_id' => $validated['atasan_id'] ?? null,
                 'tanggal_masuk' => $validated['tanggal_masuk'] ?? null,
+                'status_kepegawaian' => $validated['status_kepegawaian'],
                 'status' => $validated['status'],
             ]);
         });
@@ -183,13 +185,6 @@ class PegawaiController extends Controller
             ->with('success', 'Pegawai berhasil dihapus.');
     }
 
-    /**
-     * Validasi bersama untuk store() dan update().
-     * Termasuk aturan baru: atasan_id wajib berasal dari divisi yang sama
-     * dengan jabatan_id yang dipilih, dan atasan wajib berstatus aktif.
-     * Divisi diturunkan dari jabatan_id (bukan disimpan di tabel pegawais),
-     * sesuai instruksi bahwa pegawais tidak menyimpan divisi_id secara terpisah.
-     */
     private function validasi(Request $request, ?Pegawai $pegawai = null): array
     {
         $emailRule = $pegawai
@@ -263,6 +258,7 @@ class PegawaiController extends Controller
                 },
             ],
             'tanggal_masuk' => ['nullable', 'date'],
+            'status_kepegawaian' => ['required', Rule::in(['tetap', 'kontrak'])],
             'status' => ['required', Rule::in(['aktif', 'nonaktif'])],
         ];
 
@@ -282,17 +278,14 @@ class PegawaiController extends Controller
             'atasan_id.exists' => 'Atasan yang dipilih tidak valid.',
             'atasan_id.required' => 'Pegawai dan atasan wajib memiliki atasan langsung sesuai divisinya.',
             'atasan_id.not_in' => 'Pegawai tidak boleh menjadi atasan bagi dirinya sendiri.',
+            'status_kepegawaian.required' => 'Status kepegawaian wajib dipilih.',
+            'status_kepegawaian.in' => 'Status kepegawaian tidak valid.',
             'status.required' => 'Status wajib dipilih.',
         ];
 
         return $request->validate($rules, $messages);
     }
 
-    /**
-     * Daftar atasan aktif yang dapat dipilih sebagai atasan langsung.
-     * Eager-load jabatan agar Blade dapat menampilkan
-     * atribut data-divisi untuk cascading dropdown Divisi -> Jabatan -> Atasan.
-     */
     private function daftarAtasan(?int $exceptPegawaiId = null)
     {
         $query = Pegawai::whereHas('user', function ($q) {

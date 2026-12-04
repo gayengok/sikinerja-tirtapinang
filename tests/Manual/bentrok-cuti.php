@@ -1,7 +1,8 @@
-<?php
+﻿<?php
 
 use App\Models\DetailPengajuanCuti;
 use App\Models\JenisCuti;
+use App\Models\KategoriCuti;
 use App\Models\KuotaCuti;
 use App\Models\MutasiKuotaCuti;
 use App\Models\Pegawai;
@@ -88,6 +89,7 @@ function assertValidationException(
 function jumlahData(): array
 {
     return [
+        'kategori_cuti' => KategoriCuti::count(),
         'jenis_cuti' => JenisCuti::count(),
         'pengajuan' => PengajuanCuti::count(),
         'detail' => DetailPengajuanCuti::count(),
@@ -100,8 +102,15 @@ function jumlahData(): array
 function buatJenisCuti(
     array $attributes = []
 ): JenisCuti {
+    $kategori = KategoriCuti::query()->create([
+        'kode' => 'T-' . Str::upper(Str::random(6)),
+        'nama' => 'Kategori Pengujian ' . Str::random(6),
+        'is_active' => true,
+    ]);
+
     return JenisCuti::query()->create(
         array_merge([
+            'kategori_cuti_id' => $kategori->id,
             'kode' => 'T-' . Str::upper(
                 Str::random(6)
             ),
@@ -109,7 +118,7 @@ function buatJenisCuti(
             'deskripsi' => 'Pengujian bentrok cuti',
             'kuota_hari' => 12,
             'periode_kuota' => 'tahunan',
-            'minimal_hari_pengajuan' => 7,
+            'minimal_hari_pengajuan' => 0,
             'maksimal_hari_pengajuan' => null,
             'boleh_hari_h' => false,
             'metode_hitung_hari' => 'hari_kerja',
@@ -212,6 +221,8 @@ try {
         PengajuanCuti::STATUS_PENDING_ATASAN,
         PengajuanCuti::STATUS_PENDING_KEPALA_BAGIAN,
         PengajuanCuti::STATUS_PENDING_DIREKTUR,
+        PengajuanCuti::STATUS_PENDING_KONFIRMASI_PEMOHON,
+        PengajuanCuti::STATUS_PENDING_PENERBITAN_SK,
         PengajuanCuti::STATUS_APPROVED,
         PengajuanCuti::STATUS_PARTIALLY_APPROVED,
     ];
@@ -300,6 +311,32 @@ try {
                     assertSameValue(
                         [],
                         $periksa([$tanggal])
+                    );
+                });
+            }
+        );
+    }
+
+    foreach (
+        [
+            PengajuanCuti::STATUS_PENDING_KONFIRMASI_PEMOHON,
+            PengajuanCuti::STATUS_PENDING_PENERBITAN_SK,
+        ] as $status
+    ) {
+        testCase(
+            "Status {$status} hanya memblokir tanggal yang masih aktif",
+            function () use ($draft, $status, $periksa) {
+                denganPerubahan(function () use ($draft, $status, $periksa) {
+                    $draft->fresh()->update(['status' => $status]);
+                    $draft->details()->where('dihitung_kuota', true)->update([
+                        'status' => DetailPengajuanCuti::STATUS_PENDING,
+                    ]);
+                    $draft->details()->whereDate('tanggal', '2026-12-02')->update([
+                        'status' => DetailPengajuanCuti::STATUS_REJECTED,
+                    ]);
+                    assertSameValue(
+                        ['2026-12-01'],
+                        array_column($periksa(['2026-12-01', '2026-12-02']), 'tanggal')
                     );
                 });
             }

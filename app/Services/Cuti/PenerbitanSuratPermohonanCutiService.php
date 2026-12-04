@@ -172,6 +172,7 @@ class PenerbitanSuratPermohonanCutiService
                 'role' => $tahap->role_approver,
                 'nama' => $tahap->approver_snapshot['nama'],
                 'nip' => $tahap->approver_snapshot['nip'] ?? null,
+                'jabatan' => \App\Models\Pegawai::with('jabatan')->find($tahap->approver_id)?->jabatan?->nama_jabatan,
                 'user_id' => $tahap->approver_snapshot['keputusan_user_id'],
                 'tanda_tangan' => $tahap->approver_snapshot['tanda_tangan_snapshot'],
                 'tanggal_disetujui' => $tahap->tanggal_disetujui,

@@ -30,6 +30,8 @@ class KebijakanCutiService
             'maksimal_durasi_bulan' => null,
             'perlu_verifikasi_manual' => false,
             'perlu_verifikasi_hukum' => false,
+            'boleh_cuti_sejenis_dalam_bulan' => true,
+            'boleh_cuti_berbeda_dalam_bulan' => true,
         ], $jenisCuti->kebijakan ?? []);
     }
 

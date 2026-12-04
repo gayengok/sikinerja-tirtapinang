@@ -220,6 +220,7 @@ class DataSuratPermohonanCutiService
                 'role' => $item['role'],
                 'nama' => $item['nama'],
                 'nip' => $item['nip'],
+                'jabatan' => $item['jabatan'] ?? null,
                 'data_uri' => $this->snapshotTandaTanganService->dataUriSnapshot($ttd, $item['user_id'], $ttd['tanda_tangan_id']),
                 'tanggal_disetujui' => $item['tanggal_disetujui'],
                 'status' => $item['status'],
@@ -647,7 +648,8 @@ class DataSuratPermohonanCutiService
         );
 
         if (
-            $tanggalMulai->lt($tanggalPengajuan)
+            ($tanggalMulai->lt($tanggalPengajuan)
+                && !($kebijakan['kebijakan']['boleh_pengajuan_mundur'] ?? false))
             || $tanggalSelesai->lt($tanggalMulai)
         ) {
             throw new RuntimeException(

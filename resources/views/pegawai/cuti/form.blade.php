@@ -1394,7 +1394,9 @@
         $draft?->tanggal_selesai?->format('Y-m-d')
     );
 
-    $kebijakanJenis = $jenis->mapWithKeys(function ($item) {
+    $kebijakanJenis = $jenis->mapWithKeys(function ($item) use ($pegawaiKalender) {
+        $kebijakan = app(\App\Services\Cuti\KebijakanCutiService::class)->ambilKebijakan($item);
+        $batas = app(\App\Services\Cuti\PengajuanCutiService::class)->batasAwalPengajuan($pegawaiKalender, $item, \Carbon\CarbonImmutable::today('Asia/Jakarta'));
         return [
             (string) $item->id => [
                 'nama' => $item->nama,
@@ -1405,6 +1407,10 @@
                 'minimal_hari_pengajuan' => $item->minimal_hari_pengajuan,
                 'maksimal_hari_pengajuan' => $item->maksimal_hari_pengajuan,
                 'boleh_hari_h' => $item->boleh_hari_h,
+                'batas_awal' => $batas->toDateString(),
+                'boleh_mundur' => $kebijakan['boleh_pengajuan_mundur'],
+                'boleh_terlambat' => $kebijakan['boleh_pengajuan_terlambat'],
+                'satuan_batas' => $kebijakan['satuan_batas_pengajuan'],
                 'metode_hitung_hari' => $item->metode_hitung_hari,
                 'minimal_masa_kerja_bulan' => $item->minimal_masa_kerja_bulan,
                 'wajib_lampiran' => $item->wajib_lampiran,
@@ -2020,7 +2026,7 @@
 <script>
     document.addEventListener('DOMContentLoaded', function () {
         const policies = {{ \Illuminate\Support\Js::from($kebijakanJenis) }};
-        const today = @json(now()->toDateString());
+        const today = @json(now('Asia/Jakarta')->toDateString());
 
         const form = document.getElementById('leaveApplicationForm');
         const jenis = document.getElementById('jenis_cuti_id');
@@ -2248,15 +2254,15 @@
                 data.minimal_hari_pengajuan || 0
             );
 
-            if (minimum > 0) {
-                return `Minimal H-${minimum}`;
+            if (minimum > 0 && !data.boleh_terlambat) {
+                return `Minimal H-${minimum} ${data.satuan_batas === 'hari_kerja' ? 'hari kerja' : 'hari kalender'}`;
             }
 
             if (data.boleh_hari_h) {
                 return 'Boleh Hari H';
             }
 
-            return 'Sebelum Hari H';
+            return 'Tidak boleh Hari H';
         }
 
         function formatEmployment(months) {
@@ -2574,6 +2580,18 @@
             });
         }
 
+        function validStart(value) {
+            const data = policies[jenis.value];
+            if (!data) return false;
+            return value < today ? Boolean(data.boleh_mundur) : value >= data.batas_awal;
+        }
+
+        function validDate(value) {
+            return selectionMode === 'end' && selectedStart
+                ? value >= selectedStart
+                : validStart(value);
+        }
+
         function updateMonthNavigation() {
             const minimumMonth =
                 todayDate.getFullYear() * 12 +
@@ -2583,7 +2601,7 @@
                 currentYear * 12 + currentMonth;
 
             previousMonth.disabled =
-                visibleMonth <= minimumMonth;
+                !(policies[jenis.value]?.boleh_mundur) && visibleMonth <= minimumMonth;
         }
 
         function renderCalendar(focusDate = null) {
@@ -2616,7 +2634,6 @@
                 const isWeekend =
                     dayOfWeek === 0 || dayOfWeek === 6;
 
-                const isPast = value < today;
 
                 const isStart =
                     value === selectedStart;
@@ -2640,7 +2657,7 @@
 
                 button.dataset.date = value;
 
-                button.disabled = isPast;
+                button.disabled = !validDate(value);
 
                 button.classList.toggle(
                     'is-weekend',
@@ -2743,6 +2760,7 @@
 
             buttons.forEach(function (button) {
                 const value = button.dataset.date;
+                button.disabled = !validDate(value);
 
                 const isStart =
                     value === selectedStart;
@@ -2798,7 +2816,7 @@
         }
 
         function selectDate(value) {
-            if (!parseDate(value) || value < today) {
+            if (!parseDate(value) || !validDate(value)) {
                 return;
             }
 
@@ -2845,7 +2863,7 @@
                 todayDate.getFullYear() * 12 +
                 todayDate.getMonth();
 
-            if (targetMonth < minimumMonth) {
+            if (targetMonth < minimumMonth && !policies[jenis.value]?.boleh_mundur) {
                 return;
             }
 
@@ -2931,6 +2949,7 @@
                 selectionMode = 'start';
 
                 updateSelection();
+                refreshCalendarSelection();
 
                 if (selectedStart) {
                     navigateToDate(selectedStart);
@@ -2946,6 +2965,7 @@
                     : 'start';
 
                 updateSelection();
+                refreshCalendarSelection();
 
                 if (selectedEnd) {
                     navigateToDate(selectedEnd);
@@ -3177,7 +3197,13 @@
 
         jenis.addEventListener(
             'change',
-            updatePolicy
+            function () {
+                if (selectedStart && !validStart(selectedStart)) {
+                    resetCalendar();
+                }
+                updatePolicy();
+                renderCalendar(selectedStart || today);
+            }
         );
 
         alasan.addEventListener(
@@ -3209,11 +3235,10 @@
                     error =
                         'Silakan pilih tanggal selesai cuti.';
                 } else if (
-                    selectedStart < today ||
-                    selectedEnd < today
+                    !validStart(selectedStart)
                 ) {
                     error =
-                        'Tanggal cuti tidak boleh menggunakan tanggal lampau.';
+                        'Tanggal mulai tidak memenuhi batas pengajuan jenis cuti.';
                 } else if (
                     selectedEnd < selectedStart
                 ) {

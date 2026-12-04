@@ -15,6 +15,8 @@ class BentrokCutiService
         PengajuanCuti::STATUS_PENDING_ATASAN,
         PengajuanCuti::STATUS_PENDING_KEPALA_BAGIAN,
         PengajuanCuti::STATUS_PENDING_DIREKTUR,
+        PengajuanCuti::STATUS_PENDING_KONFIRMASI_PEMOHON,
+        PengajuanCuti::STATUS_PENDING_PENERBITAN_SK,
         PengajuanCuti::STATUS_APPROVED,
         PengajuanCuti::STATUS_PARTIALLY_APPROVED,
     ];

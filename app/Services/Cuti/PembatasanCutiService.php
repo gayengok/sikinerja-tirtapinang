@@ -71,6 +71,8 @@ class PembatasanCutiService
                 'pending_atasan',
                 'pending_kepala_bagian',
                 'pending_direktur',
+                'pending_konfirmasi_pemohon',
+                'pending_penerbitan_sk',
             ])
             ->whereHas('details', function ($query) use (
                 $mulai,

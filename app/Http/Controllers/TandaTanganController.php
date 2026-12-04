@@ -50,24 +50,19 @@ class TandaTanganController extends Controller
         $id = $this->pengguna($request);
 
         $request->validate([
-            'gambar' => [
+            'tanda_tangan' => [
                 'required',
-                'file',
-                'max:5120',
-                'mimes:png,jpg,jpeg',
+                'string',
+                'max:2796230',
             ],
         ]);
 
+        $data = $request->input('tanda_tangan');
+
         if ($this->service->riwayat($id)->isEmpty()) {
-            $this->service->simpanDariUpload(
-                $id,
-                $request->file('gambar')
-            );
+            $this->service->simpanDariCanvas($id, $data);
         } else {
-            $this->service->gantiDariUpload(
-                $id,
-                $request->file('gambar')
-            );
+            $this->service->gantiDariCanvas($id, $data);
         }
 
         return redirect()

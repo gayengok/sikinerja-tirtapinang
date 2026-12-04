@@ -1275,6 +1275,8 @@
         'pending_atasan' => 'Menunggu Atasan',
         'pending_kepala_bagian' => 'Menunggu Kepala Bagian',
         'pending_direktur' => 'Menunggu Direktur',
+        'pending_konfirmasi_pemohon' => 'Menunggu Konfirmasi Pemohon',
+        'pending_penerbitan_sk' => 'Menunggu Penerbitan SK',
         'approved' => 'Disetujui',
         'partially_approved' => 'Disetujui Sebagian',
         'rejected' => 'Ditolak',
@@ -1529,7 +1531,7 @@
 
                 <span class="ca-table-count" id="caTableCount">
                     @if($items->isNotEmpty())
-                        {{ $items->firstItem() }}–{{ $items->lastItem() }}
+                        {{ $items->firstItem() }}&ndash;{{ $items->lastItem() }}
                         dari
                         {{ number_format($items->total(), 0, ',', '.') }}
                         pengajuan
@@ -1622,7 +1624,7 @@
                                 $statusTone = 'is-neutral';
 
                                 if ($menunggu) {
-                                    $statusLabel = 'Menunggu Anda';
+                                    $statusLabel = $item->status === 'pending_penerbitan_sk' ? 'Terbitkan SK' : 'Menunggu Anda';
                                     $statusTone = 'is-warning';
                                 } elseif (
                                     $item->status === 'cancelled'

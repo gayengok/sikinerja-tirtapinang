@@ -96,6 +96,12 @@
                 <span class="sidebar-link-text">Template Laporan</span>
             </a>
 
+            <a href="{{ route('master.report.rk-absensi') }}"
+                class="sidebar-link {{ request()->routeIs('master.report.rk-absensi*') ? 'active' : '' }}">
+                <span class="sidebar-link-icon"><i class="fa-solid fa-calendar-check"></i></span>
+                <span class="sidebar-link-text">Rekap Absensi</span>
+            </a>
+
             <details class="sidebar-schedule-menu"
                 @if (request()->routeIs('master.jam-kerja.*')) open @endif>
                 <summary class="sidebar-link {{ request()->routeIs('master.jam-kerja.*') ? 'active' : '' }}">

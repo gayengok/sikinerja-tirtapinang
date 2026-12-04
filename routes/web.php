@@ -24,6 +24,7 @@ use App\Http\Controllers\Master\MasterKompetensiController;
 use App\Http\Controllers\Master\MasterKpiController;
 use App\Http\Controllers\Master\PegawaiController;
 use App\Http\Controllers\Master\PeriodePenilaianController;
+use App\Http\Controllers\Master\RekapAbsensiController;
 use App\Http\Controllers\Master\TemplateLaporanController;
 use App\Http\Controllers\Pegawai\AbsensiController;
 use App\Http\Controllers\Pegawai\CutiController;
@@ -60,6 +61,9 @@ Route::middleware(['auth', 'role:master'])
     ->name('master.')
     ->group(function () {
         Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+        Route::get('report/rk-absensi', [RekapAbsensiController::class, 'index'])->name('report.rk-absensi');
+        Route::get('report/rk-absensi/pdf', [RekapAbsensiController::class, 'downloadPdf'])->name('report.rk-absensi.pdf');
+        Route::get('report/rk-absensi/excel', [RekapAbsensiController::class, 'downloadExcel'])->name('report.rk-absensi.excel');
 
         Route::resource('divisi', DivisiController::class);
         Route::resource('jabatan', JabatanController::class);

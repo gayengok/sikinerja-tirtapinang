@@ -123,20 +123,7 @@
     </div>
 @endsection
 @push('styles')
-    <style>
-        .master-template-delete {
-            margin: 1.5rem 0;
-            text-align: center
-        }
-
-        .master-template-delete button {
-            color: #f03d5c;
-            background: none;
-            border: 0;
-            font: inherit;
-            font-size: .75rem
-        }
-    </style>
+    <link rel="stylesheet" href="{{ asset('css/master/template-laporan/edit.css') }}?v={{ filemtime(public_path('css/master/template-laporan/edit.css')) }}">
 @endpush
 @push('scripts')
     <script>

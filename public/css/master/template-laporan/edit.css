@@ -1,0 +1,12 @@
+.master-template-delete {
+            margin: 1.5rem 0;
+            text-align: center
+        }
+
+        .master-template-delete button {
+            color: #f03d5c;
+            background: none;
+            border: 0;
+            font: inherit;
+            font-size: .75rem
+        }

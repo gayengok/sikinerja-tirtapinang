@@ -154,17 +154,30 @@
                             <small class="field-error">{{ $message }}</small>
                         @enderror
                     </div>
-                    <div class="master-field"><label for="lokasi_kantor">Lokasi Kantor <em>*</em></label><select
-                            name="lokasi_kantor" id="lokasi_kantor" class="@error('lokasi_kantor') invalid @enderror">
-                            <option value="">-- Pilih Lokasi Kantor --</option>
+                    <div class="master-field">
+                        <label>Lokasi Kantor untuk Absensi <em>*</em></label>
+                        @php
+                            $lokasiAbsensiDipilih = old(
+                                'lokasi_absensi_kantor',
+                                [\App\Models\Pegawai::LOKASI_KANTOR_KOLOM_UTAMA]
+                            );
+                        @endphp
+                        <div class="lokasi-absensi-options">
                             @foreach (\App\Models\Pegawai::LOKASI_KANTOR as $id => $namaKantor)
-                                <option value="{{ $id }}"
-                                    {{ old('lokasi_kantor', \App\Models\Pegawai::LOKASI_KANTOR_KOLOM_UTAMA) === $id ? 'selected' : '' }}>
-                                    {{ $namaKantor }}
-                                </option>
+                                <label class="lokasi-absensi-option">
+                                    <input type="checkbox"
+                                        name="lokasi_absensi_kantor[]"
+                                        value="{{ $id }}"
+                                        {{ in_array($id, $lokasiAbsensiDipilih, true) ? 'checked' : '' }}>
+                                    <span>{{ $namaKantor }}</span>
+                                </label>
                             @endforeach
-                        </select>
-                        @error('lokasi_kantor')
+                        </div>
+                        <small class="field-help">Pilih satu atau kedua lokasi yang diizinkan untuk absensi pegawai.</small>
+                        @error('lokasi_absensi_kantor')
+                            <small class="field-error">{{ $message }}</small>
+                        @enderror
+                        @error('lokasi_absensi_kantor.*')
                             <small class="field-error">{{ $message }}</small>
                         @enderror
                     </div>
@@ -461,6 +474,44 @@
         .master-field input.invalid,
         .master-field select.invalid {
             border-color: #e54862
+        }
+
+        .lokasi-absensi-options {
+            display: grid;
+            gap: .45rem;
+        }
+
+        .master-field .lokasi-absensi-options .lokasi-absensi-option {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            min-height: 42px;
+            margin: 0;
+            padding: .55rem .7rem;
+            box-sizing: border-box;
+            gap: .6rem;
+            color: #526480;
+            background: #f8fafc;
+            border: 1px solid #dfe8f1;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: .68rem;
+        }
+
+        .master-field .lokasi-absensi-option:has(input:checked) {
+            color: #0875ad;
+            background: #edf8ff;
+            border-color: #87cbea;
+        }
+
+        .master-field .lokasi-absensi-option input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            min-width: 16px;
+            margin: 0;
+            padding: 0;
+            accent-color: #0875ad;
+            border-radius: 4px;
         }
 
         .input-icon {

@@ -79,7 +79,8 @@
                     @if (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator')
                         <div><span>Shift Operator</span><strong>{{ \App\Models\Pegawai::SHIFT_OPERATOR[$pegawai->shift_operator] ?? 'Belum ditetapkan' }}</strong></div>
                     @endif
-                    <div><span>Lokasi Kantor</span><strong>{{ \App\Models\Pegawai::LOKASI_KANTOR[$pegawai->lokasi_kantor] ?? '-' }}</strong></div>
+                    <div><span>Lokasi Kantor Utama</span><strong>{{ \App\Models\Pegawai::LOKASI_KANTOR[$pegawai->lokasi_kantor] ?? '-' }}</strong></div>
+                    <div><span>Lokasi Absensi Diizinkan</span><strong>{{ collect($pegawai->lokasiAbsensiDiperbolehkan())->map(fn ($id) => \App\Models\Pegawai::LOKASI_KANTOR[$id] ?? $id)->implode(', ') ?: '-' }}</strong></div>
                     <div><span>Atasan Langsung</span><strong class="muted"><i class="fa-solid fa-circle"></i>
                             {{ $pegawai->atasan->nama ?? '- (Direksi / Pimpinan Utama)' }}</strong></div>
                 </div>

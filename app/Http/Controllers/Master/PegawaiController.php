@@ -103,6 +103,7 @@ class PegawaiController extends Controller
                 'shift_operator' => $this->shiftOperator($validated),
                 'jabatan_id' => $validated['jabatan_id'],
                 'lokasi_kantor' => $validated['lokasi_kantor'],
+                'lokasi_absensi_kantor' => $validated['lokasi_absensi_kantor'] ?? [$validated['lokasi_kantor']],
                 'atasan_id' => $validated['atasan_id'] ?? null,
                 'tanggal_masuk' => $validated['tanggal_masuk'] ?? null,
                 'status_kepegawaian' => $validated['status_kepegawaian'],
@@ -156,6 +157,7 @@ class PegawaiController extends Controller
                 'shift_operator' => $this->shiftOperator($validated),
                 'jabatan_id' => $validated['jabatan_id'],
                 'lokasi_kantor' => $validated['lokasi_kantor'],
+                'lokasi_absensi_kantor' => $validated['lokasi_absensi_kantor'] ?? [$validated['lokasi_kantor']],
                 'atasan_id' => $validated['atasan_id'] ?? null,
                 'tanggal_masuk' => $validated['tanggal_masuk'] ?? null,
                 'status_kepegawaian' => $validated['status_kepegawaian'],
@@ -216,7 +218,9 @@ class PegawaiController extends Controller
                 Rule::in(array_keys(Pegawai::SHIFT_OPERATOR)),
             ],
             'jabatan_id' => ['required', 'exists:jabatans,id'],
-            'lokasi_kantor' => ['required', Rule::in(array_keys(Pegawai::LOKASI_KANTOR))],
+            'lokasi_kantor' => ['nullable', Rule::in(array_keys(Pegawai::LOKASI_KANTOR))],
+            'lokasi_absensi_kantor' => ['required_without:lokasi_kantor', 'array', 'min:1'],
+            'lokasi_absensi_kantor.*' => ['required', Rule::in(array_keys(Pegawai::LOKASI_KANTOR))],
             'atasan_id' => [
                 in_array($request->input('role'), ['pegawai', 'atasan'], true) ? 'required' : 'nullable',
                 'exists:pegawais,id',
@@ -287,8 +291,10 @@ class PegawaiController extends Controller
             'shift_operator.in' => 'Shift Operator yang dipilih tidak valid.',
             'jabatan_id.required' => 'Jabatan wajib dipilih.',
             'jabatan_id.exists' => 'Jabatan yang dipilih tidak valid.',
-            'lokasi_kantor.required' => 'Lokasi kantor wajib dipilih.',
             'lokasi_kantor.in' => 'Lokasi kantor yang dipilih tidak valid.',
+            'lokasi_absensi_kantor.required_without' => 'Pilih minimal satu lokasi untuk absensi.',
+            'lokasi_absensi_kantor.min' => 'Pilih minimal satu lokasi untuk absensi.',
+            'lokasi_absensi_kantor.*.in' => 'Lokasi absensi yang dipilih tidak valid.',
             'atasan_id.exists' => 'Atasan yang dipilih tidak valid.',
             'atasan_id.required' => 'Pegawai dan atasan wajib memiliki atasan langsung sesuai divisinya.',
             'atasan_id.not_in' => 'Pegawai tidak boleh menjadi atasan bagi dirinya sendiri.',
@@ -297,7 +303,13 @@ class PegawaiController extends Controller
             'status.required' => 'Status wajib dipilih.',
         ];
 
-        return $request->validate($rules, $messages);
+        $validated = $request->validate($rules, $messages);
+        $lokasiAbsensi = $validated['lokasi_absensi_kantor']
+            ?? [$validated['lokasi_kantor']];
+        $validated['lokasi_absensi_kantor'] = array_values($lokasiAbsensi);
+        $validated['lokasi_kantor'] = $validated['lokasi_absensi_kantor'][0];
+
+        return $validated;
     }
 
     private function shiftOperator(array $validated): ?int

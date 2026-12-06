@@ -39,6 +39,7 @@ class Pegawai extends Model
         'foto_profil',
         'jabatan_id',
         'lokasi_kantor',
+        'lokasi_absensi_kantor',
         'atasan_id',
         'tanggal_masuk',
         'status',
@@ -49,7 +50,24 @@ class Pegawai extends Model
         return [
             'tanggal_masuk' => 'date',
             'shift_operator' => 'integer',
+            'lokasi_absensi_kantor' => 'array',
         ];
+    }
+
+    public function lokasiAbsensiDiperbolehkan(): array
+    {
+        $lokasi = is_array($this->lokasi_absensi_kantor)
+            ? array_values(array_unique(array_filter($this->lokasi_absensi_kantor)))
+            : [];
+
+        if ($lokasi === []) {
+            $lokasi = filled($this->lokasi_kantor) ? [$this->lokasi_kantor] : [];
+        }
+
+        return array_values(array_intersect(
+            $lokasi,
+            array_keys(self::LOKASI_KANTOR)
+        ));
     }
 
     public function user()

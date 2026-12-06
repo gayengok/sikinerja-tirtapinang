@@ -22,7 +22,8 @@ class MasterPegawaiIdentityTest extends TestCase
             ->get(route('master.pegawai.create'))
             ->assertOk()
             ->assertSee('name="nip"', false)
-            ->assertSee('name="lokasi_kantor"', false)
+            ->assertSee('name="lokasi_absensi_kantor[]"', false)
+            ->assertDontSee('name="lokasi_kantor"', false)
             ->assertSee('name="jenis_pegawai"', false)
             ->assertSee('name="password"', false);
 
@@ -38,6 +39,10 @@ class MasterPegawaiIdentityTest extends TestCase
                 'jabatan_id' => $jabatan->id,
                 'status_kepegawaian' => 'tetap',
                 'lokasi_kantor' => Pegawai::LOKASI_KANTOR_KOLONG_BACANG,
+                'lokasi_absensi_kantor' => [
+                    Pegawai::LOKASI_KANTOR_KOLOM_UTAMA,
+                    Pegawai::LOKASI_KANTOR_KOLONG_BACANG,
+                ],
                 'atasan_id' => '',
                 'status' => 'aktif',
             ])
@@ -47,7 +52,11 @@ class MasterPegawaiIdentityTest extends TestCase
         $this->assertSame('Budi Santoso', $pegawai->nama);
         $this->assertSame('operator', $pegawai->jenis_pegawai);
         $this->assertSame(2, $pegawai->shift_operator);
-        $this->assertSame(Pegawai::LOKASI_KANTOR_KOLONG_BACANG, $pegawai->lokasi_kantor);
+        $this->assertSame(Pegawai::LOKASI_KANTOR_KOLOM_UTAMA, $pegawai->lokasi_kantor);
+        $this->assertSame([
+            Pegawai::LOKASI_KANTOR_KOLOM_UTAMA,
+            Pegawai::LOKASI_KANTOR_KOLONG_BACANG,
+        ], $pegawai->lokasi_absensi_kantor);
         $this->assertTrue(Hash::check('rahasia123', $pegawai->user->password));
     }
 
@@ -72,7 +81,8 @@ class MasterPegawaiIdentityTest extends TestCase
             ->get(route('master.pegawai.edit', $pegawai))
             ->assertOk()
             ->assertSee('name="nip"', false)
-            ->assertSee('name="lokasi_kantor"', false)
+            ->assertSee('name="lokasi_absensi_kantor[]"', false)
+            ->assertDontSee('name="lokasi_kantor"', false)
             ->assertSee('name="jenis_pegawai"', false)
             ->assertSee('name="shift_operator"', false)
             ->assertSee('Reset Password');
@@ -87,7 +97,7 @@ class MasterPegawaiIdentityTest extends TestCase
                 'jenis_pegawai' => 'pegawai',
                 'jabatan_id' => $jabatan->id,
                 'status_kepegawaian' => 'tetap',
-                'lokasi_kantor' => Pegawai::LOKASI_KANTOR_KOLOM_UTAMA,
+                'lokasi_absensi_kantor' => [Pegawai::LOKASI_KANTOR_KOLOM_UTAMA],
                 'atasan_id' => '',
                 'status' => 'aktif',
             ])

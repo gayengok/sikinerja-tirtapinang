@@ -233,12 +233,16 @@ class AbsensiController extends Controller
         $office = $this->detectOffice($latitude, $longitude);
         $diLuarKantor = $office === null;
 
-        if ($office && $office['id'] !== $pegawai->lokasi_kantor) {
-            $lokasiPegawai = Pegawai::LOKASI_KANTOR[$pegawai->lokasi_kantor] ?? 'lokasi kantor yang ditetapkan';
+        $lokasiAbsensi = $pegawai->lokasiAbsensiDiperbolehkan();
+
+        if ($office && ! in_array($office['id'], $lokasiAbsensi, true)) {
+            $namaLokasi = collect($lokasiAbsensi)
+                ->map(fn(string $id) => Pegawai::LOKASI_KANTOR[$id] ?? $id)
+                ->implode(', ');
 
             return back()->with(
                 'error',
-                "Presensi ditolak. Penempatan kantor Anda adalah {$lokasiPegawai}; absensi hanya dapat dilakukan di kantor tersebut."
+                "Presensi ditolak. Lokasi absensi pegawai hanya di: {$namaLokasi}."
             );
         }
 

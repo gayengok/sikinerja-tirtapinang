@@ -62,12 +62,12 @@ class PresensiPotonganService
             }
 
             $absensi = $absensis->get($tanggal->toDateString());
-            $jadwal = $this->jadwalUntukTanggal(
-                $jadwalKerja,
-                $pegawai,
-                $tanggal,
-                $absensi?->status ?? 'hadir'
-            );
+            if (! $absensi && ($pegawai->jenis_pegawai ?? 'pegawai') === 'operator' && ! $pegawai->shift_operator) {
+                continue;
+            }
+            $jadwal = $absensi
+                ? $this->jadwalUntukTanggal($jadwalKerja, $pegawai, $tanggal, $absensi->status)
+                : $this->jadwalTanpaPresensi($jadwalKerja, $pegawai, $tanggal);
 
             if (! $this->hariKerja($jadwal, $tanggal)) {
                 continue;
@@ -150,6 +150,18 @@ class PresensiPotonganService
             $namaHari[$tanggal->dayOfWeek],
             $status
         );
+    }
+
+    private function jadwalTanpaPresensi(
+        Collection $jadwalKerja,
+        Pegawai $pegawai,
+        Carbon $tanggal
+    ): ?MasterJamKerja {
+        if (($pegawai->jenis_pegawai ?? 'pegawai') !== 'operator') {
+            return $this->jadwalUntukTanggal($jadwalKerja, $pegawai, $tanggal, 'hadir');
+        }
+
+        return $this->jadwalUntukTanggal($jadwalKerja, $pegawai, $tanggal, 'hadir');
     }
 
     private function hariKerja(mixed $jadwal, Carbon $tanggal): bool

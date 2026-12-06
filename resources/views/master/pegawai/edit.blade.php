@@ -159,6 +159,38 @@
                             <small class="edit-error">{{ $message }}</small>
                         @enderror
                     </div>
+                    <div class="master-edit-field"><label for="jenis_pegawai">Jenis Pegawai <em>*</em></label><select
+                            name="jenis_pegawai" id="jenis_pegawai" class="@error('jenis_pegawai') invalid @enderror" required>
+                            <option value="">-- Pilih Jenis Pegawai --</option>
+                            @foreach (\App\Models\Pegawai::JENIS_PEGAWAI as $nilai => $label)
+                                <option value="{{ $nilai }}"
+                                    {{ old('jenis_pegawai', $pegawai->jenis_pegawai ?? 'pegawai') === $nilai ? 'selected' : '' }}>
+                                    {{ $label }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('jenis_pegawai')
+                            <small class="edit-error">{{ $message }}</small>
+                        @enderror
+                        <small class="edit-help">Pegawai menggunakan jadwal normal; Operator menggunakan Shift 1–3 yang dikelola Admin.</small>
+                    </div>
+                    <div class="master-edit-field" id="operatorShiftField"
+                        @if (old('jenis_pegawai', $pegawai->jenis_pegawai ?? 'pegawai') !== 'operator') hidden @endif>
+                        <label for="shift_operator">Shift Operator <em>*</em></label>
+                        <select name="shift_operator" id="shift_operator" class="@error('shift_operator') invalid @enderror"
+                            @required(old('jenis_pegawai', $pegawai->jenis_pegawai ?? 'pegawai') === 'operator')>
+                            <option value="">-- Pilih Shift --</option>
+                            @foreach (\App\Models\Pegawai::SHIFT_OPERATOR as $nomorShift => $labelShift)
+                                <option value="{{ $nomorShift }}"
+                                    @selected((string) old('shift_operator', $pegawai->shift_operator) === (string) $nomorShift)>
+                                    {{ $labelShift }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('shift_operator')
+                            <small class="edit-error">{{ $message }}</small>
+                        @enderror
+                    </div>
                     <div class="master-edit-field"><label for="atasan_id">Atasan Langsung <span>Wajib untuk Pegawai dan Atasan; opsional untuk Kepala Bagian</span></label><select name="atasan_id" id="atasan_id"
                             class="@error('atasan_id') invalid @enderror">
                             <option value="">-- Pilih atasan sesuai role dan divisi --</option>
@@ -850,7 +882,17 @@
             const filter = document.getElementById('divisi_filter'),
                 jabatan = document.getElementById('jabatan_id'),
                 atasan = document.getElementById('atasan_id'),
-                role = document.getElementById('role');
+                role = document.getElementById('role'),
+                jenisPegawai = document.getElementById('jenis_pegawai'),
+                shiftOperator = document.getElementById('shift_operator'),
+                operatorShiftField = document.getElementById('operatorShiftField');
+
+            function applyEmployeeType() {
+                const isOperator = jenisPegawai.value === 'operator';
+                operatorShiftField.hidden = !isOperator;
+                shiftOperator.required = isOperator;
+                if (!isOperator) shiftOperator.value = '';
+            }
 
             function applyFilter() {
                 const id = filter.value;
@@ -868,7 +910,9 @@
             }
             filter.addEventListener('change', applyFilter);
             role.addEventListener('change', applyFilter);
+            jenisPegawai.addEventListener('change', applyEmployeeType);
             applyFilter();
+            applyEmployeeType();
             const toggle = document.getElementById('togglePassword'),
                 password = document.getElementById('password');
             toggle.addEventListener('click', function() {

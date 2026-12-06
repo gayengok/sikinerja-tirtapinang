@@ -99,6 +99,8 @@ class PegawaiController extends Controller
                 'user_id' => $user->id,
                 'nama' => $validated['nama'],
                 'nip' => $validated['nip'] ?? null,
+                'jenis_pegawai' => $validated['jenis_pegawai'],
+                'shift_operator' => $this->shiftOperator($validated),
                 'jabatan_id' => $validated['jabatan_id'],
                 'lokasi_kantor' => $validated['lokasi_kantor'],
                 'atasan_id' => $validated['atasan_id'] ?? null,
@@ -150,6 +152,8 @@ class PegawaiController extends Controller
             $pegawai->update([
                 'nama' => $validated['nama'],
                 'nip' => $validated['nip'] ?? null,
+                'jenis_pegawai' => $validated['jenis_pegawai'],
+                'shift_operator' => $this->shiftOperator($validated),
                 'jabatan_id' => $validated['jabatan_id'],
                 'lokasi_kantor' => $validated['lokasi_kantor'],
                 'atasan_id' => $validated['atasan_id'] ?? null,
@@ -205,6 +209,12 @@ class PegawaiController extends Controller
             'email' => ['required', 'email', 'max:255', $emailRule],
             'password' => [$pegawai ? 'nullable' : 'required', 'string', 'min:6'],
             'role' => ['required', Rule::in(['pegawai', 'atasan', 'kepala_bagian', 'direktur'])],
+            'jenis_pegawai' => ['required', Rule::in(array_keys(Pegawai::JENIS_PEGAWAI))],
+            'shift_operator' => [
+                'nullable',
+                'required_if:jenis_pegawai,operator',
+                Rule::in(array_keys(Pegawai::SHIFT_OPERATOR)),
+            ],
             'jabatan_id' => ['required', 'exists:jabatans,id'],
             'lokasi_kantor' => ['required', Rule::in(array_keys(Pegawai::LOKASI_KANTOR))],
             'atasan_id' => [
@@ -271,6 +281,10 @@ class PegawaiController extends Controller
             'password.min' => 'Password minimal 6 karakter.',
             'role.required' => 'Role wajib dipilih.',
             'role.in' => 'Role yang dipilih tidak valid.',
+            'jenis_pegawai.required' => 'Jenis pegawai wajib dipilih.',
+            'jenis_pegawai.in' => 'Jenis pegawai yang dipilih tidak valid.',
+            'shift_operator.required_if' => 'Shift kerja wajib dipilih untuk Operator.',
+            'shift_operator.in' => 'Shift Operator yang dipilih tidak valid.',
             'jabatan_id.required' => 'Jabatan wajib dipilih.',
             'jabatan_id.exists' => 'Jabatan yang dipilih tidak valid.',
             'lokasi_kantor.required' => 'Lokasi kantor wajib dipilih.',
@@ -284,6 +298,13 @@ class PegawaiController extends Controller
         ];
 
         return $request->validate($rules, $messages);
+    }
+
+    private function shiftOperator(array $validated): ?int
+    {
+        return $validated['jenis_pegawai'] === 'operator'
+            ? (int) $validated['shift_operator']
+            : null;
     }
 
     private function daftarAtasan(?int $exceptPegawaiId = null)

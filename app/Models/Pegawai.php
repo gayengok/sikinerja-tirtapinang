@@ -9,6 +9,17 @@ class Pegawai extends Model
 {
     use HasFactory;
 
+    public const JENIS_PEGAWAI = [
+        'pegawai' => 'Pegawai',
+        'operator' => 'Operator',
+    ];
+
+    public const SHIFT_OPERATOR = [
+        1 => 'Shift 1',
+        2 => 'Shift 2',
+        3 => 'Shift 3',
+    ];
+
     public const LOKASI_KANTOR_KOLOM_UTAMA = 'kolom_utama';
 
     public const LOKASI_KANTOR_KOLONG_BACANG = 'kolong_bacang';
@@ -23,6 +34,8 @@ class Pegawai extends Model
         'user_id',
         'nama',
         'nip',
+        'jenis_pegawai',
+        'shift_operator',
         'foto_profil',
         'jabatan_id',
         'lokasi_kantor',
@@ -35,6 +48,7 @@ class Pegawai extends Model
     {
         return [
             'tanggal_masuk' => 'date',
+            'shift_operator' => 'integer',
         ];
     }
 

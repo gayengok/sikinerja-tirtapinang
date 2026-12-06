@@ -67,7 +67,10 @@ class AbsensiController extends Controller
             ->whereDate('tanggal', $tanggalPresensi->toDateString())
             ->where('status', 'cuti')
             ->exists();
-        $statusAbsensiAwal = old('status', $absensiHariIni?->status ?? 'hadir');
+        $statusAwal = ($pegawai->jenis_pegawai ?? 'pegawai') === 'operator'
+            ? ($pegawai->shift_operator ? 'shift_' . $pegawai->shift_operator : 'shift_1')
+            : 'hadir';
+        $statusAbsensiAwal = old('status', $absensiHariIni?->status ?? $statusAwal);
         $hariLiburHariIni = HariLibur::detail($tanggalPresensi->toDateString());
         $jadwalKerjaHariIni = $this->jadwalKerjaUntukTanggal(
             $pegawai,
@@ -143,6 +146,18 @@ class AbsensiController extends Controller
         $status = $request->validate([
             'status' => ['required', 'in:hadir,dinas_luar,shift_1,shift_2,shift_3,izin,alpa'],
         ])['status'];
+        if (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator' && ! $pegawai->shift_operator) {
+            return back()->with('error', 'Shift kerja Anda belum ditetapkan. Silakan hubungi Admin.');
+        }
+        if (
+            ($status === 'hadir' && ($pegawai->jenis_pegawai ?? 'pegawai') === 'operator')
+            || (str_starts_with($status, 'shift_') && (
+                ($pegawai->jenis_pegawai ?? 'pegawai') !== 'operator'
+                || (int) substr($status, 6) !== (int) $pegawai->shift_operator
+            ))
+        ) {
+            return back()->with('error', 'Status presensi tidak sesuai dengan jenis pegawai atau shift yang ditetapkan.');
+        }
         $tanggalAbsensi = $waktuSekarang->toDateString();
 
         if ($jenisPresensi === 'pulang' && $status === 'shift_3') {
@@ -464,7 +479,16 @@ class AbsensiController extends Controller
     ): array {
         $options = [];
 
-        foreach (['hadir', 'dinas_luar', 'izin', 'alpa', 'shift_1', 'shift_2', 'shift_3'] as $status) {
+        $statuses = ($pegawai->jenis_pegawai ?? 'pegawai') === 'operator'
+            ? array_filter([
+                'dinas_luar',
+                'izin',
+                'alpa',
+                $pegawai->shift_operator ? 'shift_' . $pegawai->shift_operator : null,
+            ])
+            : ['hadir', 'dinas_luar', 'izin', 'alpa'];
+
+        foreach ($statuses as $status) {
             $jadwal = $this->jadwalKerjaUntukTanggal($pegawai, $tanggal, $status);
             $rentangMasuk = $jadwal?->rentangAbsenMasuk();
             $rentangPulang = $jadwal?->rentangAbsenPulang();

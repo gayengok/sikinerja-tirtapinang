@@ -1,7 +1,7 @@
 <div class="master-pegawai-list-head"><span><i class="fa-solid fa-list-ul"></i> Menampilkan <b>{{ $pegawais->firstItem() ?? 0 }}–{{ $pegawais->lastItem() ?? 0 }}</b> dari <b>{{ $pegawais->total() }}</b> pegawai</span></div>
 <div class="master-pegawai-table-wrap">
     <table class="master-pegawai-table">
-        <thead><tr><th>Pegawai</th><th>NIP</th><th>Peran</th><th>Divisi</th><th>Jabatan</th><th>Lokasi Kantor</th><th>Atasan Langsung</th><th class="actions-col">Aksi</th></tr></thead>
+        <thead><tr><th>Pegawai</th><th>NIP</th><th>Peran</th><th>Jenis Pegawai</th><th>Divisi</th><th>Jabatan</th><th>Lokasi Kantor</th><th>Atasan Langsung</th><th class="actions-col">Aksi</th></tr></thead>
         <tbody>
             @forelse ($pegawais as $pegawai)
                 @php
@@ -13,6 +13,7 @@
                     <td><div class="master-pegawai-person"><span class="master-pegawai-avatar">{{ $initials ?: 'PG' }}</span><span><strong>{{ $pegawai->nama }}</strong><small>{{ $pegawai->user->email ?? '-' }}</small></span></div></td>
                     <td>{{ $pegawai->nip ?: '-' }}</td>
                     <td><span class="master-pegawai-role {{ $role === 'pegawai' ? 'staff' : 'manager' }}">{{ $roleLabel }}</span></td>
+                    <td>{{ \App\Models\Pegawai::JENIS_PEGAWAI[$pegawai->jenis_pegawai ?? 'pegawai'] ?? 'Pegawai' }}@if (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator' && $pegawai->shift_operator) ({{ \App\Models\Pegawai::SHIFT_OPERATOR[$pegawai->shift_operator] ?? 'Shift ' . $pegawai->shift_operator }})@endif</td>
                     <td>{{ $pegawai->jabatan->divisi->nama_divisi ?? '-' }}</td>
                     <td>{{ $pegawai->jabatan->nama_jabatan ?? '-' }}</td>
                     <td>{{ \App\Models\Pegawai::LOKASI_KANTOR[$pegawai->lokasi_kantor] ?? '-' }}</td>
@@ -24,7 +25,7 @@
                     </div></td>
                 </tr>
             @empty
-                <tr><td colspan="8" class="master-pegawai-empty"><i class="fa-regular fa-folder-open"></i><strong>Tidak ada pegawai yang cocok</strong><span>Coba kata kunci atau filter lainnya.</span></td></tr>
+                <tr><td colspan="9" class="master-pegawai-empty"><i class="fa-regular fa-folder-open"></i><strong>Tidak ada pegawai yang cocok</strong><span>Coba kata kunci atau filter lainnya.</span></td></tr>
             @endforelse
         </tbody>
     </table>
@@ -38,7 +39,7 @@
         @endphp
         <article class="master-pegawai-mobile-card">
             <div class="master-pegawai-mobile-top"><span class="master-pegawai-avatar">{{ $initials ?: 'PG' }}</span><div><strong>{{ $pegawai->nama }}</strong><small>{{ $pegawai->user->email ?? '-' }}</small><span class="master-pegawai-role {{ $role === 'pegawai' ? 'staff' : 'manager' }}">{{ $roleLabel }}</span></div></div>
-            <dl><div><dt>NIP</dt><dd>{{ $pegawai->nip ?: '-' }}</dd></div><div><dt>Divisi</dt><dd>{{ $pegawai->jabatan->divisi->nama_divisi ?? '-' }}</dd></div><div><dt>Jabatan</dt><dd>{{ $pegawai->jabatan->nama_jabatan ?? '-' }}</dd></div><div><dt>Lokasi Kantor</dt><dd>{{ \App\Models\Pegawai::LOKASI_KANTOR[$pegawai->lokasi_kantor] ?? '-' }}</dd></div><div><dt>Atasan Langsung</dt><dd>{{ $pegawai->atasan->nama ?? '-' }}</dd></div></dl>
+            <dl><div><dt>NIP</dt><dd>{{ $pegawai->nip ?: '-' }}</dd></div><div><dt>Jenis Pegawai</dt><dd>{{ \App\Models\Pegawai::JENIS_PEGAWAI[$pegawai->jenis_pegawai ?? 'pegawai'] ?? 'Pegawai' }}@if (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator' && $pegawai->shift_operator) ({{ \App\Models\Pegawai::SHIFT_OPERATOR[$pegawai->shift_operator] ?? 'Shift ' . $pegawai->shift_operator }})@endif</dd></div><div><dt>Divisi</dt><dd>{{ $pegawai->jabatan->divisi->nama_divisi ?? '-' }}</dd></div><div><dt>Jabatan</dt><dd>{{ $pegawai->jabatan->nama_jabatan ?? '-' }}</dd></div><div><dt>Lokasi Kantor</dt><dd>{{ \App\Models\Pegawai::LOKASI_KANTOR[$pegawai->lokasi_kantor] ?? '-' }}</dd></div><div><dt>Atasan Langsung</dt><dd>{{ $pegawai->atasan->nama ?? '-' }}</dd></div></dl>
             <div class="master-pegawai-mobile-actions"><a href="{{ route('master.pegawai.show', $pegawai) }}"><i class="fa-regular fa-eye"></i> Detail</a><a href="{{ route('master.pegawai.edit', $pegawai) }}"><i class="fa-solid fa-pen-to-square"></i> Edit</a><form action="{{ route('master.pegawai.destroy', $pegawai) }}" method="POST" class="form-delete" data-confirm-message="Yakin ingin menghapus pegawai ini?">@csrf @method('DELETE')<button type="submit" aria-label="Hapus {{ $pegawai->nama }}"><i class="fa-regular fa-trash-can"></i></button></form></div>
         </article>
     @empty

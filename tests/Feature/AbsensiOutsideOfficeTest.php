@@ -314,7 +314,8 @@ class AbsensiOutsideOfficeTest extends TestCase
 
     public function test_attendance_is_open_on_a_regular_workday(): void
     {
-        [$user] = $this->createPegawai();
+        [$user, $pegawai] = $this->createPegawai();
+        $pegawai->update(['jenis_pegawai' => 'operator', 'shift_operator' => 1]);
         Carbon::setTestNow('2026-09-28 08:00:00');
 
         try {
@@ -325,13 +326,11 @@ class AbsensiOutsideOfficeTest extends TestCase
                 ->assertSee('value="dinas_luar"', false)
                 ->assertDontSee('value="alpa"', false)
                 ->assertSee('value="izin"', false)
-                ->assertSeeInOrder(['<option value="hadir"', '<option value="dinas_luar"', '<option value="izin"'], false)
+                ->assertSeeInOrder(['<option value="dinas_luar"', '<option value="izin"', '<option value="shift_1"'], false)
                 ->assertSee('Shift 1 (Operator)')
-                ->assertSee('Shift 2 (Operator)')
-                ->assertSee('Shift 3 (Operator)')
+                ->assertDontSee('Shift 2 (Operator)')
+                ->assertDontSee('Shift 3 (Operator)')
                 ->assertSee('value="shift_1"', false)
-                ->assertSee('value="shift_2"', false)
-                ->assertSee('value="shift_3"', false)
                 ->assertSee('Kantor Kolom Utama')
                 ->assertSee('Kantor Kolong Bacang')
                 ->assertDontSee('id="holidayDialog"', false)
@@ -339,6 +338,47 @@ class AbsensiOutsideOfficeTest extends TestCase
                 ->assertDontSee('class="manual-page manual-atasan-page"', false)
                 ->assertDontSee('manual-calendar-card', false)
                 ->assertSee('data-show-on-load="false"', false);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_regular_employee_cannot_submit_operator_shift_status(): void
+    {
+        [$user, $pegawai] = $this->createPegawai();
+        Carbon::setTestNow('2026-09-28 08:00:00');
+
+        try {
+            $this->actingAs($user)
+                ->from(route('pegawai.absensi.index'))
+                ->post(route('pegawai.absensi.store'), array_merge($this->attendancePayload('masuk'), [
+                    'status' => 'shift_1',
+                ]))
+                ->assertRedirect(route('pegawai.absensi.index'))
+                ->assertSessionHas('error', 'Status presensi tidak sesuai dengan jenis pegawai Anda.');
+
+            $this->assertDatabaseMissing('absensis', ['pegawai_id' => $pegawai->id]);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_operator_cannot_submit_a_shift_other_than_the_one_assigned_by_admin(): void
+    {
+        [$user, $pegawai] = $this->createPegawai();
+        $pegawai->update(['jenis_pegawai' => 'operator', 'shift_operator' => 1]);
+        Carbon::setTestNow('2026-09-28 08:00:00');
+
+        try {
+            $this->actingAs($user)
+                ->from(route('pegawai.absensi.index'))
+                ->post(route('pegawai.absensi.store'), array_merge($this->attendancePayload('masuk'), [
+                    'status' => 'shift_2',
+                ]))
+                ->assertRedirect(route('pegawai.absensi.index'))
+                ->assertSessionHas('error', 'Status presensi tidak sesuai dengan jenis pegawai atau shift yang ditetapkan.');
+
+            $this->assertDatabaseMissing('absensis', ['pegawai_id' => $pegawai->id]);
         } finally {
             Carbon::setTestNow();
         }
@@ -442,6 +482,7 @@ class AbsensiOutsideOfficeTest extends TestCase
     {
         Storage::fake('public');
         [$user, $pegawai] = $this->createPegawai();
+        $pegawai->update(['jenis_pegawai' => 'operator', 'shift_operator' => 1]);
         MasterJamKerja::create([
             'hari' => 'Kerja',
             'jenis_jadwal' => 'shift',
@@ -479,6 +520,7 @@ class AbsensiOutsideOfficeTest extends TestCase
     {
         Storage::fake('public');
         [$user, $pegawai] = $this->createPegawai();
+        $pegawai->update(['jenis_pegawai' => 'operator', 'shift_operator' => 3]);
         MasterJamKerja::create([
             'hari' => 'Senin',
             'jenis_jadwal' => 'shift',

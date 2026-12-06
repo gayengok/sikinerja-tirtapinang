@@ -83,8 +83,14 @@ class MasterJamKerja extends Model
         string $status = 'hadir'
     ): ?self {
         preg_match('/^shift_([1-3])$/', $status, $shiftMatch);
-        $jenisJadwal = isset($shiftMatch[1]) ? 'shift' : 'normal';
-        $nomorShift = isset($shiftMatch[1]) ? (int) $shiftMatch[1] : null;
+        $jenisJadwal = isset($shiftMatch[1]) || $pegawai->jenis_pegawai === 'operator'
+            ? 'shift'
+            : 'normal';
+        $nomorShift = isset($shiftMatch[1])
+            ? (int) $shiftMatch[1]
+            : ($pegawai->jenis_pegawai === 'operator' && $pegawai->shift_operator
+                ? (int) $pegawai->shift_operator
+                : null);
 
         foreach (array_unique([$hari, 'Kerja']) as $hariJadwal) {
             $jadwalHari = $jadwals

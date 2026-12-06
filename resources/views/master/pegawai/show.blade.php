@@ -75,6 +75,10 @@
                     <div><span>Divisi / Unit</span><strong
                             class="highlight">{{ $pegawai->jabatan->divisi->nama_divisi ?? '-' }}</strong></div>
                     <div><span>Jabatan</span><strong>{{ $pegawai->jabatan->nama_jabatan ?? '-' }}</strong></div>
+                    <div><span>Jenis Pegawai</span><strong>{{ \App\Models\Pegawai::JENIS_PEGAWAI[$pegawai->jenis_pegawai ?? 'pegawai'] ?? 'Pegawai' }}</strong></div>
+                    @if (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator')
+                        <div><span>Shift Operator</span><strong>{{ \App\Models\Pegawai::SHIFT_OPERATOR[$pegawai->shift_operator] ?? 'Belum ditetapkan' }}</strong></div>
+                    @endif
                     <div><span>Lokasi Kantor</span><strong>{{ \App\Models\Pegawai::LOKASI_KANTOR[$pegawai->lokasi_kantor] ?? '-' }}</strong></div>
                     <div><span>Atasan Langsung</span><strong class="muted"><i class="fa-solid fa-circle"></i>
                             {{ $pegawai->atasan->nama ?? '- (Direksi / Pimpinan Utama)' }}</strong></div>

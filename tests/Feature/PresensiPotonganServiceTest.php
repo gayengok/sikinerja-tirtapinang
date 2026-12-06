@@ -192,6 +192,43 @@ class PresensiPotonganServiceTest extends TestCase
         }
     }
 
+    public function test_operator_missing_attendance_waits_for_their_configured_overnight_shift_to_end(): void
+    {
+        Carbon::setTestNow('2026-09-28 23:30:00');
+
+        try {
+            [$pegawai, $periode] = $this->createPayrollData('2026-09-28', '2026-09-28');
+            $pegawai->update(['jenis_pegawai' => 'operator', 'shift_operator' => 3]);
+            MasterJamKerja::create([
+                'jabatan_id' => $pegawai->jabatan_id,
+                'hari' => 'Senin',
+                'jenis_jadwal' => 'shift',
+                'nomor_shift' => 3,
+                'jam_masuk' => '23:00:00',
+                'jam_pulang' => '07:00:00',
+                'toleransi_menit' => 0,
+            ]);
+
+            $service = app(PresensiPotonganService::class);
+            $service->syncForPegawai($pegawai, $periode);
+            $this->assertDatabaseMissing('presensi_potongans', [
+                'pegawai_id' => $pegawai->id,
+                'periode_id' => $periode->id,
+            ]);
+
+            Carbon::setTestNow('2026-09-29 08:00:00');
+            $service->syncForPegawai($pegawai, $periode);
+
+            $this->assertDatabaseHas('presensi_potongans', [
+                'pegawai_id' => $pegawai->id,
+                'periode_id' => $periode->id,
+                'jumlah_kejadian' => 1,
+            ]);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
     private function createPayrollData(string $mulai = '2026-09-28', string $selesai = '2026-09-29'): array
     {
         (new JenisPotonganSeeder)->run();

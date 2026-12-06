@@ -77,8 +77,8 @@
                     </div>
 
                     <div class="master-field"><label for="nip">NIP</label>
-                        <div class="input-icon nip-input"><i class="fa-solid fa-id-card"></i><input type="text" name="nip"
-                                id="nip" value="{{ old('nip') }}" placeholder="Masukkan NIP pegawai"
+                        <div class="input-icon nip-input"><i class="fa-solid fa-id-card"></i><input type="text"
+                                name="nip" id="nip" value="{{ old('nip') }}" placeholder="Masukkan NIP pegawai"
                                 class="@error('nip') invalid @enderror"></div>
                         @error('nip')
                             <small class="field-error">{{ $message }}</small>
@@ -168,6 +168,38 @@
                             <small class="field-error">{{ $message }}</small>
                         @enderror
                     </div>
+                    <div class="master-field"><label for="jenis_pegawai">Jenis Pegawai <em>*</em></label><select
+                            name="jenis_pegawai" id="jenis_pegawai" class="@error('jenis_pegawai') invalid @enderror"
+                            required>
+                            <option value="">-- Pilih Jenis Pegawai --</option>
+                            @foreach (\App\Models\Pegawai::JENIS_PEGAWAI as $nilai => $label)
+                                <option value="{{ $nilai }}"
+                                    {{ old('jenis_pegawai', 'pegawai') === $nilai ? 'selected' : '' }}>
+                                    {{ $label }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('jenis_pegawai')
+                            <small class="field-error">{{ $message }}</small>
+                        @enderror
+                        <small class="field-help">Pegawai menggunakan jadwal normal; Operator menggunakan shift yang
+                            dikelola Admin.</small>
+                    </div>
+                    <div class="master-field" id="operatorShiftField" @if (old('jenis_pegawai', 'pegawai') !== 'operator') hidden @endif>
+                        <label for="shift_operator">Shift Operator <em>*</em></label>
+                        <select name="shift_operator" id="shift_operator"
+                            class="@error('shift_operator') invalid @enderror" @required(old('jenis_pegawai', 'pegawai') === 'operator')>
+                            <option value="">-- Pilih Shift --</option>
+                            @foreach (\App\Models\Pegawai::SHIFT_OPERATOR as $nomorShift => $labelShift)
+                                <option value="{{ $nomorShift }}" @selected((string) old('shift_operator') === (string) $nomorShift)>
+                                    {{ $labelShift }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('shift_operator')
+                            <small class="field-error">{{ $message }}</small>
+                        @enderror
+                    </div>
                     <div class="master-field"><label for="atasan_id">Atasan Langsung <span>Wajib untuk Pegawai dan Atasan;
                                 opsional untuk Kepala Bagian</span></label><select name="atasan_id" id="atasan_id"
                             class="@error('atasan_id') invalid @enderror">
@@ -199,10 +231,13 @@
                     </div>
                     <div class="master-field" style="grid-column: 1 / -1;">
                         <label for="status_kepegawaian">Status Kepegawaian <em>*</em></label>
-                        <select name="status_kepegawaian" id="status_kepegawaian" class="@error('status_kepegawaian') invalid @enderror" required>
+                        <select name="status_kepegawaian" id="status_kepegawaian"
+                            class="@error('status_kepegawaian') invalid @enderror" required>
                             <option value="">-- Pilih Status Kepegawaian --</option>
-                            <option value="tetap" {{ old('status_kepegawaian') === 'tetap' ? 'selected' : '' }}>Pegawai Tetap</option>
-                            <option value="kontrak" {{ old('status_kepegawaian') === 'kontrak' ? 'selected' : '' }}>Pegawai Kontrak</option>
+                            <option value="tetap" {{ old('status_kepegawaian') === 'tetap' ? 'selected' : '' }}>Pegawai
+                                Tetap</option>
+                            <option value="kontrak" {{ old('status_kepegawaian') === 'kontrak' ? 'selected' : '' }}>
+                                Pegawai Kontrak</option>
                         </select>
                         @error('status_kepegawaian')
                             <small class="field-error">{{ $message }}</small>
@@ -235,6 +270,8 @@
         </div>
     </div>
 @endsection
+
+
 
 @push('styles')
     <style>
@@ -931,7 +968,17 @@
             const filter = document.getElementById('divisi_filter'),
                 jabatan = document.getElementById('jabatan_id'),
                 atasan = document.getElementById('atasan_id'),
-                role = document.getElementById('role');
+                role = document.getElementById('role'),
+                jenisPegawai = document.getElementById('jenis_pegawai'),
+                shiftOperator = document.getElementById('shift_operator'),
+                operatorShiftField = document.getElementById('operatorShiftField');
+
+            function applyEmployeeType() {
+                const isOperator = jenisPegawai.value === 'operator';
+                operatorShiftField.hidden = !isOperator;
+                shiftOperator.required = isOperator;
+                if (!isOperator) shiftOperator.value = '';
+            }
 
             function applyFilter() {
                 const id = filter.value;
@@ -951,7 +998,9 @@
             }
             filter.addEventListener('change', applyFilter);
             role.addEventListener('change', applyFilter);
+            jenisPegawai.addEventListener('change', applyEmployeeType);
             applyFilter();
+            applyEmployeeType();
             const toggle = document.getElementById('togglePassword'),
                 password = document.getElementById('password');
             toggle.addEventListener('click', function() {

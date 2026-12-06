@@ -308,27 +308,26 @@
                                 <select class="manual-select manual-field" id="status" name="status" required
                                     data-attendance-schedule-options='@json($attendanceScheduleOptions)'
                                     @disabled($absensiMasukHariIni)>
-                                    <option value="hadir" @selected($statusAbsensiAwal === 'hadir')>
-                                        Hadir (Bekerja Normal)
-                                    </option>
+                                    @if (($pegawai->jenis_pegawai ?? 'pegawai') === 'pegawai')
+                                        <option value="hadir" @selected($statusAbsensiAwal === 'hadir')>
+                                            Hadir (Bekerja Normal)
+                                        </option>
+                                    @endif
                                     <option value="dinas_luar" @selected($statusAbsensiAwal === 'dinas_luar')>
                                         Hadir (Bekerja Di Luar)
                                     </option>
                                     <option value="izin" @selected($statusAbsensiAwal === 'izin')>
                                         Izin
                                     </option>
-                                    @if (request()->user()->role === 'pegawai')
-                                        <option value="shift_1" @selected($statusAbsensiAwal === 'shift_1')>
-                                            Shift 1 (Operator)
-                                        </option>
-                                        <option value="shift_2" @selected($statusAbsensiAwal === 'shift_2')>
-                                            Shift 2 (Operator)
-                                        </option>
-                                        <option value="shift_3" @selected($statusAbsensiAwal === 'shift_3')>
-                                            Shift 3 (Operator)
+                                    @if (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator' && $pegawai->shift_operator)
+                                        <option value="shift_{{ $pegawai->shift_operator }}" @selected($statusAbsensiAwal === 'shift_' . $pegawai->shift_operator)>
+                                            {{ \App\Models\Pegawai::SHIFT_OPERATOR[$pegawai->shift_operator] ?? 'Shift ' . $pegawai->shift_operator }} (Operator)
                                         </option>
                                     @endif
                                 </select>
+                                @if (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator' && ! $pegawai->shift_operator)
+                                    <small class="field-error">Shift kerja belum ditetapkan. Silakan hubungi Admin.</small>
+                                @endif
                                 @if ($absensiMasukHariIni)
                                     <input type="hidden" name="status" value="{{ $statusAbsensiAwal }}">
                                 @endif

@@ -1,0 +1,620 @@
+.jadwal-shift-page {
+    display: grid;
+    gap: 1.25rem;
+    max-width: 100%;
+    padding: 1rem 1.25rem 2rem;
+    color: #172033;
+}
+
+.jadwal-shift-heading,
+.jadwal-shift-toolbar,
+.jadwal-shift-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.jadwal-shift-heading {
+    padding: 0.5rem 0 0.25rem;
+}
+
+.jadwal-shift-back {
+    display: inline-flex;
+    gap: 0.45rem;
+    align-items: center;
+    margin-bottom: 0.8rem;
+    color: #496176;
+    font-size: 0.84rem;
+    text-decoration: none;
+}
+
+.jadwal-shift-back:hover {
+    color: #086c9e;
+}
+
+.jadwal-shift-kicker {
+    display: block;
+    color: #087c62;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.09em;
+}
+
+.jadwal-shift-heading h1 {
+    margin: 0.25rem 0;
+    color: #102b40;
+    font-size: clamp(1.45rem, 3vw, 2rem);
+    font-weight: 800;
+}
+
+.jadwal-shift-heading p {
+    margin: 0;
+    color: #667789;
+}
+
+.jadwal-shift-heading-period {
+    display: grid;
+    justify-items: end;
+    gap: 0.4rem;
+    padding: 0.8rem 1rem;
+    border: 1px solid #dce7ed;
+    border-radius: 0.9rem;
+    background: #fff;
+    color: #496176;
+}
+
+.jadwal-shift-heading-period span {
+    font-size: 0.78rem;
+}
+
+.jadwal-shift-heading-period strong {
+    color: #102b40;
+    font-size: 1rem;
+}
+
+.jadwal-shift-panel {
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid #e0e8ed;
+    border-radius: 1rem;
+    background: #fff;
+    box-shadow: 0 8px 26px rgb(21 48 69 / 5%);
+}
+
+.jadwal-shift-filters,
+.jadwal-shift-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.65rem;
+}
+
+.jadwal-shift-filters {
+    padding-bottom: 1rem;
+    border-bottom: 1px solid #e8eef2;
+}
+
+.jadwal-shift-filters label,
+.dialog-field {
+    display: grid;
+    gap: 0.35rem;
+    color: #44586a;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.jadwal-shift-filters select,
+.jadwal-shift-filters input,
+.dialog-field select,
+.dialog-field input,
+.dialog-field textarea,
+.overtime-form input {
+    min-height: 2.45rem;
+    border: 1px solid #cbd7df;
+    border-radius: 0.55rem;
+    background: #fff;
+    padding: 0.45rem 0.65rem;
+    color: #152b3d;
+    font: inherit;
+}
+
+.jadwal-shift-filters select,
+.jadwal-shift-filters input {
+    min-width: 8rem;
+}
+
+.jadwal-shift-filters input {
+    width: 7rem;
+}
+
+.jadwal-shift-toolbar {
+    flex-wrap: wrap;
+    padding: 0.9rem 0;
+}
+
+.jadwal-shift-legend,
+.jadwal-shift-legend span {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.jadwal-shift-legend {
+    flex-wrap: wrap;
+    gap: 0.8rem;
+    color: #506477;
+    font-size: 0.78rem;
+}
+
+.jadwal-shift-legend b {
+    display: inline-grid;
+    min-width: 1.7rem;
+    height: 1.7rem;
+    place-items: center;
+    border-radius: 0.35rem;
+    color: #183143;
+}
+
+.jadwal-shift-actions {
+    justify-content: flex-end;
+}
+
+.jadwal-shift-actions form,
+.row-actions form {
+    margin: 0;
+}
+
+.jadwal-shift-button {
+    display: inline-flex;
+    min-height: 2.45rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    border: 1px solid transparent;
+    border-radius: 0.55rem;
+    padding: 0.5rem 0.75rem;
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: filter 0.15s ease, transform 0.15s ease;
+}
+
+.jadwal-shift-button:hover {
+    filter: brightness(0.96);
+    transform: translateY(-1px);
+}
+
+.jadwal-shift-button:focus-visible,
+.shift-cell:focus-visible {
+    outline: 3px solid #66b9e8;
+    outline-offset: 2px;
+}
+
+.jadwal-shift-button.is-primary {
+    background: #0879a8;
+    color: #fff;
+}
+
+.jadwal-shift-button.is-secondary {
+    border-color: #d3dee6;
+    background: #fff;
+    color: #29485e;
+}
+
+.jadwal-shift-button.is-publish {
+    background: #16835d;
+    color: #fff;
+}
+
+.jadwal-shift-button.is-small {
+    min-height: 2rem;
+    padding: 0.35rem 0.55rem;
+    font-size: 0.7rem;
+}
+
+.jadwal-shift-note,
+.jadwal-shift-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    border-radius: 0.65rem;
+    padding: 0.7rem 0.8rem;
+    font-size: 0.8rem;
+}
+
+.jadwal-shift-note {
+    margin-bottom: 0.8rem;
+    background: #eff8fc;
+    color: #315a70;
+}
+
+.jadwal-shift-alert {
+    border: 1px solid #f3c9c4;
+    background: #fff3f1;
+    color: #912d26;
+}
+
+.jadwal-shift-alert ul {
+    margin: 0.25rem 0 0;
+    padding-left: 1.1rem;
+}
+
+.jadwal-shift-table-scroll,
+.replacement-table-scroll {
+    width: 100%;
+    overflow: auto;
+    border: 1px solid #dce5eb;
+    border-radius: 0.7rem;
+    overscroll-behavior-inline: contain;
+}
+
+.jadwal-shift-table {
+    width: max-content;
+    min-width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.7rem;
+}
+
+.jadwal-shift-table th,
+.jadwal-shift-table td {
+    min-width: 2.45rem;
+    border-right: 1px solid #e0e7eb;
+    border-bottom: 1px solid #e0e7eb;
+    padding: 0.3rem 0.2rem;
+    text-align: center;
+    vertical-align: middle;
+}
+
+.jadwal-shift-table thead th {
+    position: sticky;
+    z-index: 2;
+    background: #eaf1f5;
+    color: #294457;
+    font-weight: 800;
+}
+
+.jadwal-shift-table thead tr:first-child th {
+    top: 0;
+}
+
+.jadwal-shift-table thead tr:nth-child(2) th {
+    top: 1.85rem;
+}
+
+.jadwal-shift-table th.operator-column {
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    width: 12.5rem;
+    min-width: 12.5rem;
+    max-width: 12.5rem;
+    background: #f5f8fa;
+    text-align: left;
+}
+
+.jadwal-shift-table thead th.operator-column {
+    z-index: 5;
+    background: #dce8ee;
+}
+
+.jadwal-shift-table .operator-name {
+    box-shadow: 2px 0 4px rgb(28 54 72 / 7%);
+}
+
+.operator-name strong,
+.operator-name small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.operator-name small {
+    margin-top: 0.2rem;
+    color: #6a7c89;
+    font-size: 0.65rem;
+    font-weight: 500;
+}
+
+.jadwal-shift-table .weekday-heading,
+.jadwal-shift-table .date-heading {
+    min-width: 2.25rem;
+    padding: 0.35rem 0.1rem;
+}
+
+.jadwal-shift-table .hours-column {
+    min-width: 4.5rem;
+    background: #eaf1f5;
+}
+
+.jadwal-shift-table .action-column {
+    min-width: 9.5rem;
+}
+
+.shift-cell {
+    width: 2rem;
+    height: 1.85rem;
+    border: 1px solid transparent;
+    border-radius: 0.35rem;
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.is-shift-one {
+    background: #d9f0e2;
+    color: #17613c;
+}
+
+.is-shift-two {
+    background: #deebfa;
+    color: #245985;
+}
+
+.is-shift-three {
+    background: #fbe4db;
+    color: #914327;
+}
+
+.is-day-off {
+    background: #eceef0;
+    color: #56616b;
+}
+
+.hours-value {
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.hours-value small {
+    display: block;
+    max-width: 6rem;
+    color: #a05218;
+    font-size: 0.6rem;
+    white-space: normal;
+}
+
+.overtime-form {
+    display: grid;
+    justify-items: center;
+    gap: 0.3rem;
+}
+
+.overtime-form input {
+    width: 4.5rem;
+    min-height: 1.9rem;
+    padding: 0.2rem 0.35rem;
+    text-align: center;
+}
+
+.schedule-status {
+    display: inline-flex;
+    border-radius: 99px;
+    padding: 0.28rem 0.5rem;
+    font-size: 0.65rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.schedule-status.is-draft {
+    background: #fff3d4;
+    color: #805500;
+}
+
+.schedule-status.is-published {
+    background: #daf2e4;
+    color: #17613c;
+}
+
+.schedule-status.is-revised {
+    background: #fce4dd;
+    color: #923d26;
+}
+
+.row-actions {
+    display: grid;
+    justify-items: center;
+    gap: 0.35rem;
+}
+
+.empty-schedule {
+    padding: 2.2rem 1rem !important;
+    color: #627587;
+    text-align: center;
+}
+
+.empty-schedule i,
+.empty-schedule strong,
+.empty-schedule span {
+    display: block;
+}
+
+.empty-schedule i {
+    margin-bottom: 0.55rem;
+    font-size: 1.4rem;
+}
+
+.empty-schedule span {
+    margin-top: 0.25rem;
+    font-weight: 400;
+}
+
+.jadwal-shift-scroll-hint {
+    margin: 0.6rem 0 0;
+    color: #748493;
+    font-size: 0.72rem;
+}
+
+.replacement-panel {
+    overflow: hidden;
+}
+
+.jadwal-shift-section-heading {
+    margin-bottom: 0.8rem;
+}
+
+.jadwal-shift-section-heading h2 {
+    margin: 0.25rem 0 0;
+    color: #18364b;
+    font-size: 1.1rem;
+    font-weight: 800;
+}
+
+.jadwal-shift-section-heading > span {
+    color: #647789;
+    font-size: 0.8rem;
+}
+
+.replacement-table {
+    width: 100%;
+    min-width: 38rem;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+}
+
+.replacement-table th,
+.replacement-table td {
+    border-bottom: 1px solid #e4ebef;
+    padding: 0.65rem 0.75rem;
+    text-align: left;
+}
+
+.replacement-table th {
+    background: #f3f7f9;
+    color: #355267;
+}
+
+.replacement-empty {
+    margin: 0;
+    color: #6b7b88;
+    font-size: 0.85rem;
+}
+
+.jadwal-shift-dialog {
+    width: min(94vw, 34rem);
+    max-height: min(88vh, 48rem);
+    overflow: auto;
+    border: 0;
+    border-radius: 1rem;
+    padding: 1.25rem;
+    box-shadow: 0 24px 80px rgb(13 37 54 / 28%);
+}
+
+.jadwal-shift-dialog::backdrop {
+    background: rgb(10 27 40 / 58%);
+    backdrop-filter: blur(2px);
+}
+
+.jadwal-shift-dialog form {
+    display: grid;
+    gap: 0.9rem;
+}
+
+.jadwal-shift-dialog p {
+    margin: 0;
+    color: #647789;
+    font-size: 0.82rem;
+}
+
+.jadwal-shift-dialog-heading {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.jadwal-shift-dialog-heading h2 {
+    margin: 0.25rem 0 0;
+    color: #16384e;
+    font-size: 1.2rem;
+}
+
+.dialog-close {
+    width: 2rem;
+    height: 2rem;
+    border: 0;
+    border-radius: 50%;
+    background: #edf2f5;
+    color: #435a69;
+    font-size: 1.4rem;
+    cursor: pointer;
+}
+
+.dialog-field textarea {
+    resize: vertical;
+}
+
+.dialog-help,
+.replacement-original {
+    border-radius: 0.55rem;
+    background: #f1f6f8;
+    padding: 0.65rem;
+}
+
+.replacement-original {
+    color: #526879;
+    font-size: 0.82rem;
+}
+
+.replacement-original strong {
+    color: #173a50;
+}
+
+.dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.55rem;
+    padding-top: 0.25rem;
+}
+
+@media (max-width: 767.98px) {
+    .jadwal-shift-page {
+        padding: 0.5rem 0.65rem 1.4rem;
+    }
+
+    .jadwal-shift-heading {
+        align-items: flex-start;
+    }
+
+    .jadwal-shift-heading-period {
+        padding: 0.55rem 0.65rem;
+        text-align: right;
+    }
+
+    .jadwal-shift-heading-period span {
+        max-width: 7rem;
+    }
+
+    .jadwal-shift-panel {
+        padding: 0.75rem;
+    }
+
+    .jadwal-shift-actions {
+        justify-content: flex-start;
+    }
+
+    .jadwal-shift-actions .jadwal-shift-button {
+        min-height: 2.2rem;
+        padding: 0.4rem 0.55rem;
+        font-size: 0.72rem;
+    }
+}
+
+@media print {
+    .jadwal-shift-back,
+    .jadwal-shift-toolbar,
+    .jadwal-shift-filters,
+    .replacement-panel,
+    .jadwal-shift-scroll-hint {
+        display: none !important;
+    }
+
+    .jadwal-shift-panel {
+        box-shadow: none;
+        padding: 0;
+    }
+}

@@ -485,10 +485,9 @@ class AbsensiController extends Controller
 
         $statuses = ($pegawai->jenis_pegawai ?? 'pegawai') === 'operator'
             ? array_filter([
-                'dinas_luar',
+                $pegawai->shift_operator ? 'shift_' . $pegawai->shift_operator : null,
                 'izin',
                 'alpa',
-                $pegawai->shift_operator ? 'shift_' . $pegawai->shift_operator : null,
             ])
             : ['hadir', 'dinas_luar', 'izin', 'alpa'];
 

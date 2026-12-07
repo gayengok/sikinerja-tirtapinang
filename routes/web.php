@@ -4,6 +4,7 @@ use App\Http\Controllers\Atasan\AbsensiAtasanController;
 use App\Http\Controllers\Atasan\ApprovalLaporanController;
 use App\Http\Controllers\Atasan\DashboardAtasanController;
 use App\Http\Controllers\Atasan\HasilPenilaianController;
+use App\Http\Controllers\Atasan\JadwalShiftController;
 use App\Http\Controllers\Atasan\KompetensiController;
 use App\Http\Controllers\Atasan\PegawaiAtasanController;
 use App\Http\Controllers\Atasan\PenilaianKpiController;
@@ -81,6 +82,18 @@ Route::middleware(['auth', 'role:atasan'])
     ->name('atasan.')
     ->group(function () {
         Route::get('dashboard', [DashboardAtasanController::class, 'index'])->name('dashboard');
+        Route::prefix('jadwal-shift')->name('jadwal-shift.')->group(function () {
+            Route::get('/', [JadwalShiftController::class, 'index'])->name('index');
+            Route::post('/', [JadwalShiftController::class, 'store'])->name('store');
+            Route::post('/salin-bulan-lalu', [JadwalShiftController::class, 'copyPrevious'])->name('copy-previous');
+            Route::get('/cetak/pdf', [JadwalShiftController::class, 'downloadPdf'])->name('pdf');
+            Route::get('/ekspor/excel', [JadwalShiftController::class, 'downloadExcel'])->name('excel');
+            Route::put('/{jadwalOperator}', [JadwalShiftController::class, 'saveDraft'])->name('save-draft');
+            Route::put('/{jadwalOperator}/tanggal', [JadwalShiftController::class, 'updateCell'])->name('cell');
+            Route::post('/{jadwalOperator}/terbitkan', [JadwalShiftController::class, 'publish'])->name('publish');
+            Route::post('/{jadwalOperator}/pergantian', [JadwalShiftController::class, 'storeReplacement'])->name('replacement.store');
+        });
+
         Route::prefix('laporan-harian')->name('laporan-harian.')->group(function () {
             Route::get('/', [LaporanHarianController::class, 'index'])->name('index');
             Route::get('/create', [LaporanHarianController::class, 'create'])->name('create');

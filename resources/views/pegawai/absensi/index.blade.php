@@ -313,17 +313,19 @@
                                             Hadir (Bekerja Normal)
                                         </option>
                                     @endif
-                                    <option value="dinas_luar" @selected($statusAbsensiAwal === 'dinas_luar')>
-                                        Hadir (Bekerja Di Luar)
-                                    </option>
-                                    <option value="izin" @selected($statusAbsensiAwal === 'izin')>
-                                        Izin
-                                    </option>
                                     @if (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator' && $pegawai->shift_operator)
                                         <option value="shift_{{ $pegawai->shift_operator }}" @selected($statusAbsensiAwal === 'shift_' . $pegawai->shift_operator)>
                                             {{ \App\Models\Pegawai::SHIFT_OPERATOR[$pegawai->shift_operator] ?? 'Shift ' . $pegawai->shift_operator }} (Operator)
                                         </option>
                                     @endif
+                                    @if (($pegawai->jenis_pegawai ?? 'pegawai') !== 'operator')
+                                        <option value="dinas_luar" @selected($statusAbsensiAwal === 'dinas_luar')>
+                                            Hadir (Bekerja Di Luar)
+                                        </option>
+                                    @endif
+                                    <option value="izin" @selected($statusAbsensiAwal === 'izin')>
+                                        Izin
+                                    </option>
                                 </select>
                                 @if (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator' && ! $pegawai->shift_operator)
                                     <small class="field-error">Shift kerja belum ditetapkan. Silakan hubungi Admin.</small>
@@ -342,8 +344,12 @@
                                 <div class="manual-note">
                                     <i class="fa-solid fa-shield-halved"></i>
                                     <span>
-                                        Pilih Hadir (Bekerja Di Luar) untuk presensi di luar area kantor.
-                                        Koordinat GPS dan foto tetap dicatat untuk verifikasi.
+                                        @if (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator')
+                                            Presensi operator menggunakan shift yang telah ditetapkan Admin.
+                                        @else
+                                            Pilih Hadir (Bekerja Di Luar) untuk presensi di luar area kantor.
+                                            Koordinat GPS dan foto tetap dicatat untuk verifikasi.
+                                        @endif
                                     </span>
                                 </div>
                             </section>

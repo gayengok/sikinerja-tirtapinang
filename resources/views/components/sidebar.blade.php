@@ -1,5 +1,16 @@
 @php
     $role = auth()->user()?->role;
+    $atasanJadwalPegawai = $role === 'atasan' ? auth()->user()?->pegawai : null;
+    $hasJadwalShiftAccess = $atasanJadwalPegawai
+        && $atasanJadwalPegawai->status === 'aktif'
+        && $atasanJadwalPegawai->jabatan?->divisi_id
+        && $atasanJadwalPegawai->bawahans()
+            ->where('status', 'aktif')
+            ->where('jenis_pegawai', 'operator')
+            ->whereHas('user', fn ($query) => $query->where('role', 'pegawai'))
+            ->whereHas('jabatan', fn ($query) => $query
+                ->where('divisi_id', $atasanJadwalPegawai->jabatan->divisi_id))
+            ->exists();
 @endphp
 
 <aside class="sidebar sikinerja-sidebar" id="sidebar">
@@ -272,6 +283,14 @@
         @endif
         @if(in_array($role, ['atasan', 'kepala_bagian', 'direktur'], true))
             <a href="{{ route($role . '.persetujuan-cuti.index') }}" class="sidebar-link {{ request()->routeIs($role . '.persetujuan-cuti.*') ? 'active' : '' }}"><span class="sidebar-link-icon"><i class="fa-solid fa-file-circle-check"></i></span><span class="sidebar-link-text">Persetujuan Cuti</span></a>
+        @endif
+        @if ($hasJadwalShiftAccess)
+            <a href="{{ route('atasan.jadwal-shift.index') }}"
+                class="sidebar-link {{ request()->routeIs('atasan.jadwal-shift.*') ? 'active' : '' }}"
+                @if (request()->routeIs('atasan.jadwal-shift.*')) aria-current="page" @endif>
+                <span class="sidebar-link-icon"><i class="fa-solid fa-calendar-days"></i></span>
+                <span class="sidebar-link-text">Jadwal Shift</span>
+            </a>
         @endif
     </nav>
 

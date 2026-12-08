@@ -8,6 +8,7 @@ use App\Models\JadwalOperator;
 use App\Models\JadwalOperatorDetail;
 use App\Models\MasterJamKerja;
 use App\Models\Pegawai;
+use App\Models\PergantianOperator;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -76,6 +77,31 @@ class AtasanJadwalShiftTest extends TestCase
             ->get(route('atasan.jadwal-shift.index', ['lokasi_ipa' => 'pedindang', 'bulan' => 12, 'tahun' => 2026]))
             ->assertOk()
             ->assertDontSee('data-edit-cell', false);
+    }
+
+    public function test_atasan_cannot_schedule_operator_at_an_unassigned_ipa(): void
+    {
+        [$atasanUser, $atasan, $operator] = $this->createAtasanWithOperator('lokasi-ipa');
+        $operator->update(['lokasi_ipa_diizinkan' => ['bacang']]);
+
+        $this->actingAs($atasanUser)
+            ->from(route('atasan.jadwal-shift.index'))
+            ->post(route('atasan.jadwal-shift.store'), [
+                'pegawai_id' => $operator->id,
+                'lokasi_ipa' => 'pedindang',
+                'bulan' => 12,
+                'tahun' => 2026,
+            ])
+            ->assertRedirect(route('atasan.jadwal-shift.index'))
+            ->assertSessionHasErrors('lokasi_ipa');
+
+        $this->assertDatabaseMissing('jadwal_operator', [
+            'atasan_id' => $atasan->id,
+            'pegawai_id' => $operator->id,
+            'lokasi_ipa' => 'pedindang',
+            'bulan' => 12,
+            'tahun' => 2026,
+        ]);
     }
 
     public function test_operator_in_another_division_does_not_grant_schedule_access(): void
@@ -187,6 +213,92 @@ class AtasanJadwalShiftTest extends TestCase
             'shift_digantikan' => 'I',
         ]);
         $this->assertSame('I', $schedule->details()->whereDate('tanggal', '2026-12-01')->value('kode_shift'));
+        $this->assertSame('revised', $schedule->fresh()->status);
+    }
+
+    public function test_replacement_must_be_allowed_at_the_schedule_ipa(): void
+    {
+        [$atasanUser, $atasan, $operator] = $this->createAtasanWithOperator('lokasi-pengganti');
+        $replacement = $this->createOperator($atasan, $operator->jabatan_id, 'pengganti-lokasi');
+        $replacement->update(['lokasi_ipa_diizinkan' => ['bacang']]);
+        $schedule = JadwalOperator::create([
+            'atasan_id' => $atasan->id,
+            'pegawai_id' => $operator->id,
+            'lokasi_ipa' => 'pedindang',
+            'bulan' => 12,
+            'tahun' => 2026,
+            'status' => 'published',
+            'jam_lembur' => 0,
+        ]);
+        JadwalOperatorDetail::create([
+            'jadwal_operator_id' => $schedule->id,
+            'tanggal' => '2026-12-01',
+            'kode_shift' => 'I',
+        ]);
+
+        $this->actingAs($atasanUser)
+            ->from(route('atasan.jadwal-shift.index'))
+            ->post(route('atasan.jadwal-shift.replacement.store', $schedule), [
+                'tanggal' => '2026-12-01',
+                'shift_digantikan' => 'I',
+                'operator_pengganti_id' => $replacement->id,
+                'alasan' => 'Pengganti tidak diizinkan di IPA Pedindang.',
+            ])
+            ->assertRedirect(route('atasan.jadwal-shift.index'))
+            ->assertSessionHasErrors('operator_pengganti_id');
+
+        $this->assertDatabaseCount('pergantian_operator', 0);
+    }
+
+    public function test_existing_replacement_can_be_updated_for_the_same_date_and_shift(): void
+    {
+        [$atasanUser, $atasan, $operator] = $this->createAtasanWithOperator('ubah-pengganti');
+        $firstReplacement = $this->createOperator($atasan, $operator->jabatan_id, 'pengganti-awal');
+        $newReplacement = $this->createOperator($atasan, $operator->jabatan_id, 'pengganti-baru');
+        $schedule = JadwalOperator::create([
+            'atasan_id' => $atasan->id,
+            'pegawai_id' => $operator->id,
+            'lokasi_ipa' => 'bacang',
+            'bulan' => 12,
+            'tahun' => 2026,
+            'status' => 'published',
+            'published_at' => now(),
+            'jam_lembur' => 0,
+        ]);
+        JadwalOperatorDetail::create([
+            'jadwal_operator_id' => $schedule->id,
+            'tanggal' => '2026-12-01',
+            'kode_shift' => 'I',
+        ]);
+        $pergantian = PergantianOperator::create([
+            'jadwal_operator_id' => $schedule->id,
+            'operator_asli_id' => $operator->id,
+            'operator_pengganti_id' => $firstReplacement->id,
+            'dicatat_oleh' => $atasan->id,
+            'tanggal' => '2026-12-01',
+            'shift_digantikan' => 'I',
+            'alasan' => 'Alasan awal',
+        ]);
+
+        $this->actingAs($atasanUser)
+            ->post(route('atasan.jadwal-shift.replacement.store', $schedule), [
+                'tanggal' => '2026-12-01',
+                'shift_digantikan' => 'I',
+                'operator_pengganti_id' => $newReplacement->id,
+                'alasan' => 'Perubahan operator pengganti',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseCount('pergantian_operator', 1);
+        $this->assertDatabaseHas('pergantian_operator', [
+            'id' => $pergantian->id,
+            'operator_pengganti_id' => $newReplacement->id,
+            'alasan' => 'Perubahan operator pengganti',
+        ]);
+        $this->assertDatabaseHas('riwayat_jadwal_operator', [
+            'jadwal_operator_id' => $schedule->id,
+            'aksi' => 'replacement_updated',
+        ]);
         $this->assertSame('revised', $schedule->fresh()->status);
     }
 

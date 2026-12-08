@@ -2,6 +2,67 @@
     const addDialog = document.getElementById('addScheduleDialog');
     const cellDialog = document.getElementById('cellDialog');
     const replacementDialog = document.getElementById('replacementDialog');
+    const replacementForm = document.getElementById('replacementForm');
+    const replacementDate = replacementForm instanceof HTMLFormElement
+        ? replacementForm.querySelector('[name="tanggal"]')
+        : null;
+    const replacementShift = replacementForm instanceof HTMLFormElement
+        ? replacementForm.querySelector('[name="shift_digantikan"]')
+        : null;
+    const replacementHint = document.getElementById('replacementShiftHint');
+    const replacementSubmit = replacementForm instanceof HTMLFormElement
+        ? replacementForm.querySelector('#replacementSubmit')
+        : null;
+    const replacementReason = replacementForm instanceof HTMLFormElement
+        ? replacementForm.querySelector('#replacementReason')
+        : null;
+    const replacementTitle = document.getElementById('replacementDialogTitle');
+    let replacementShiftMap = {};
+    let existingReplacements = {};
+
+    const updateReplacementShift = () => {
+        if (
+            !(replacementDate instanceof HTMLInputElement)
+            || !(replacementShift instanceof HTMLSelectElement)
+            || !(replacementHint instanceof HTMLElement)
+            || !(replacementSubmit instanceof HTMLButtonElement)
+            || !(replacementReason instanceof HTMLTextAreaElement)
+        ) {
+            return;
+        }
+
+        const code = replacementShiftMap[replacementDate.value];
+        const validShift = ['I', 'II', 'III'].includes(code);
+        const existing = validShift
+            ? existingReplacements[`${replacementDate.value}|${code}`]
+            : null;
+        replacementShift.value = validShift ? code : '';
+        replacementShift.disabled = !validShift;
+        replacementSubmit.disabled = !validShift;
+        replacementReason.value = existing?.alasan || '';
+        replacementHint.textContent = existing
+            ? `Pergantian sudah tercatat. Ubah operator atau alasan, lalu perbarui.`
+            : validShift
+                ? `Shift asli pada tanggal ini: ${code}.`
+                : 'Tanggal ini tidak memiliki shift kerja pada jadwal asli operator.';
+        if (replacementSubmit instanceof HTMLButtonElement) {
+            replacementSubmit.textContent = existing ? 'Perbarui Pergantian' : 'Simpan Pergantian';
+        }
+        if (replacementTitle instanceof HTMLElement) {
+            replacementTitle.textContent = existing ? 'Perbarui Operator Pengganti' : 'Catat Operator Pengganti';
+        }
+
+        const operatorSelect = replacementForm instanceof HTMLFormElement
+            ? replacementForm.querySelector('[name="operator_pengganti_id"]')
+            : null;
+        if (operatorSelect instanceof HTMLSelectElement) {
+            operatorSelect.value = existing?.operator_id || '';
+        }
+    };
+
+    if (replacementDate instanceof HTMLInputElement) {
+        replacementDate.addEventListener('change', updateReplacementShift);
+    }
 
     document.addEventListener('click', (event) => {
         const target = event.target;
@@ -43,23 +104,37 @@
 
         const replacementButton = target.closest('[data-open-replacement]');
         if (replacementButton && replacementDialog instanceof HTMLDialogElement) {
-            const form = document.getElementById('replacementForm');
             const operator = document.getElementById('replacementOriginal');
-            const replacementSelect = form instanceof HTMLFormElement
-                ? form.querySelector('[name="operator_pengganti_id"]')
+            const replacementSelect = replacementForm instanceof HTMLFormElement
+                ? replacementForm.querySelector('[name="operator_pengganti_id"]')
                 : null;
 
             if (
-                form instanceof HTMLFormElement
+                replacementForm instanceof HTMLFormElement
                 && operator instanceof HTMLElement
                 && replacementSelect instanceof HTMLSelectElement
             ) {
-                form.action = replacementButton.dataset.action || '';
+                replacementForm.action = replacementButton.dataset.action || '';
                 operator.textContent = replacementButton.dataset.operator || 'Operator';
                 Array.from(replacementSelect.options).forEach((option) => {
                     option.disabled = option.value === replacementButton.dataset.operatorId;
                 });
                 replacementSelect.value = '';
+                replacementShiftMap = JSON.parse(replacementButton.dataset.shiftMap || '{}');
+                existingReplacements = JSON.parse(replacementButton.dataset.replacementMap || '{}');
+                if (replacementDate instanceof HTMLInputElement) {
+                    replacementDate.value = '';
+                }
+                if (replacementReason instanceof HTMLTextAreaElement) {
+                    replacementReason.value = '';
+                }
+                if (replacementSubmit instanceof HTMLButtonElement) {
+                    replacementSubmit.textContent = 'Simpan Pergantian';
+                }
+                if (replacementTitle instanceof HTMLElement) {
+                    replacementTitle.textContent = 'Catat Operator Pengganti';
+                }
+                updateReplacementShift();
                 replacementDialog.showModal();
             }
             return;

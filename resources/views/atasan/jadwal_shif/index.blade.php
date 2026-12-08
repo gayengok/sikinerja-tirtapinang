@@ -184,7 +184,9 @@
                                         data-open-replacement
                                         data-action="{{ route('atasan.jadwal-shift.replacement.store', $schedule) }}"
                                         data-operator="{{ $schedule->pegawai->nama }}"
-                                        data-operator-id="{{ $schedule->pegawai_id }}">
+                                        data-operator-id="{{ $schedule->pegawai_id }}"
+                                        data-shift-map="{{ $schedule->detailsByDate->map(fn ($detail) => $detail->kode_shift)->toJson() }}"
+                                        data-replacement-map="{{ $schedule->pergantians->keyBy(fn ($replacement) => $replacement->tanggal->toDateString() . '|' . $replacement->shift_digantikan)->map(fn ($replacement) => ['operator_id' => $replacement->operator_pengganti_id, 'alasan' => $replacement->alasan])->toJson() }}">
                                         <i class="fa-solid fa-right-left"></i> Ganti
                                     </button>
                                     <form method="POST" action="{{ route('atasan.jadwal-shift.publish', $schedule) }}">
@@ -322,7 +324,7 @@
             @csrf
             <div class="jadwal-shift-dialog-heading">
                 <div><span class="jadwal-shift-kicker">PERGANTIAN OPERATOR</span>
-                    <h2>Catat Operator Pengganti</h2>
+                    <h2 id="replacementDialogTitle">Catat Operator Pengganti</h2>
                 </div>
                 <button type="button" class="dialog-close" data-close-dialog aria-label="Tutup">&times;</button>
             </div>
@@ -344,20 +346,21 @@
             </label>
             <label class="dialog-field">
                 <span>Shift yang Digantikan</span>
-                <select name="shift_digantikan" required>
+                <select name="shift_digantikan" required disabled>
                     <option value="">Pilih shift</option>
                     <option value="I">Shift 1</option>
                     <option value="II">Shift 2</option>
                     <option value="III">Shift 3</option>
                 </select>
+                <small id="replacementShiftHint" role="status">Pilih tanggal untuk melihat shift asli operator.</small>
             </label>
             <label class="dialog-field">
                 <span>Alasan Pergantian</span>
-                <textarea name="alasan" rows="3" maxlength="1000" required></textarea>
+                <textarea name="alasan" id="replacementReason" rows="3" maxlength="1000" required></textarea>
             </label>
             <div class="dialog-actions">
                 <button type="button" class="jadwal-shift-button is-secondary" data-close-dialog>Batal</button>
-                <button type="submit" class="jadwal-shift-button is-primary">Simpan Pergantian</button>
+                <button type="submit" id="replacementSubmit" class="jadwal-shift-button is-primary" disabled>Simpan Pergantian</button>
             </div>
         </form>
     </dialog>

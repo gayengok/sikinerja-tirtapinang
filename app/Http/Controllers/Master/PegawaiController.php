@@ -101,6 +101,7 @@ class PegawaiController extends Controller
                 'nip' => $validated['nip'] ?? null,
                 'jenis_pegawai' => $validated['jenis_pegawai'],
                 'shift_operator' => $this->shiftOperator($validated),
+                'lokasi_ipa_diizinkan' => $this->lokasiIpaDiizinkan($validated),
                 'jabatan_id' => $validated['jabatan_id'],
                 'lokasi_kantor' => $validated['lokasi_kantor'],
                 'lokasi_absensi_kantor' => $validated['lokasi_absensi_kantor'] ?? [$validated['lokasi_kantor']],
@@ -155,6 +156,7 @@ class PegawaiController extends Controller
                 'nip' => $validated['nip'] ?? null,
                 'jenis_pegawai' => $validated['jenis_pegawai'],
                 'shift_operator' => $this->shiftOperator($validated),
+                'lokasi_ipa_diizinkan' => $this->lokasiIpaDiizinkan($validated),
                 'jabatan_id' => $validated['jabatan_id'],
                 'lokasi_kantor' => $validated['lokasi_kantor'],
                 'lokasi_absensi_kantor' => $validated['lokasi_absensi_kantor'] ?? [$validated['lokasi_kantor']],
@@ -210,12 +212,32 @@ class PegawaiController extends Controller
             'nip' => ['nullable', 'string', 'max:50', $nipRule],
             'email' => ['required', 'email', 'max:255', $emailRule],
             'password' => [$pegawai ? 'nullable' : 'required', 'string', 'min:6'],
-            'role' => ['required', Rule::in(['pegawai', 'atasan', 'kepala_bagian', 'direktur'])],
+            'role' => [
+                'required',
+                Rule::in(['pegawai', 'atasan', 'kepala_bagian', 'direktur']),
+                function ($attribute, $value, $fail) use ($request) {
+                    if ($request->input('jenis_pegawai') === 'operator' && $value !== 'pegawai') {
+                        $fail('Operator harus menggunakan peran akun Pegawai.');
+                    }
+                },
+            ],
             'jenis_pegawai' => ['required', Rule::in(array_keys(Pegawai::JENIS_PEGAWAI))],
             'shift_operator' => [
                 'nullable',
                 'required_if:jenis_pegawai,operator',
                 Rule::in(array_keys(Pegawai::SHIFT_OPERATOR)),
+            ],
+            'lokasi_ipa_diizinkan' => [
+                'nullable',
+                'required_if:jenis_pegawai,operator',
+                'array',
+                'min:1',
+                'max:2',
+            ],
+            'lokasi_ipa_diizinkan.*' => [
+                'required',
+                'distinct',
+                Rule::in(array_keys(Pegawai::LOKASI_IPA)),
             ],
             'jabatan_id' => ['required', 'exists:jabatans,id'],
             'lokasi_kantor' => ['nullable', Rule::in(array_keys(Pegawai::LOKASI_KANTOR))],
@@ -289,6 +311,10 @@ class PegawaiController extends Controller
             'jenis_pegawai.in' => 'Jenis pegawai yang dipilih tidak valid.',
             'shift_operator.required_if' => 'Shift kerja wajib dipilih untuk Operator.',
             'shift_operator.in' => 'Shift Operator yang dipilih tidak valid.',
+            'lokasi_ipa_diizinkan.required_if' => 'Pilih minimal satu lokasi IPA untuk Operator.',
+            'lokasi_ipa_diizinkan.min' => 'Pilih minimal satu lokasi IPA untuk Operator.',
+            'lokasi_ipa_diizinkan.max' => 'Operator hanya dapat ditempatkan pada dua lokasi IPA.',
+            'lokasi_ipa_diizinkan.*.in' => 'Lokasi IPA yang dipilih tidak valid.',
             'jabatan_id.required' => 'Jabatan wajib dipilih.',
             'jabatan_id.exists' => 'Jabatan yang dipilih tidak valid.',
             'lokasi_kantor.in' => 'Lokasi kantor yang dipilih tidak valid.',
@@ -316,6 +342,13 @@ class PegawaiController extends Controller
     {
         return $validated['jenis_pegawai'] === 'operator'
             ? (int) $validated['shift_operator']
+            : null;
+    }
+
+    private function lokasiIpaDiizinkan(array $validated): ?array
+    {
+        return $validated['jenis_pegawai'] === 'operator'
+            ? array_values($validated['lokasi_ipa_diizinkan'])
             : null;
     }
 

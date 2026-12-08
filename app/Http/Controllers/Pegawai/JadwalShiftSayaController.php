@@ -48,16 +48,8 @@ class JadwalShiftSayaController extends Controller
 
         $pegawai->loadMissing('jabatan');
 
-        $latestScheduleYear = JadwalOperator::query()
-            ->whereIn('status', self::STATUS_TERBIT)
-            ->where(function ($query) use ($pegawai) {
-                $query->where('pegawai_id', $pegawai->id)
-                    ->orWhereHas('pergantians', fn ($replacementQuery) => $replacementQuery
-                        ->where('operator_pengganti_id', $pegawai->id));
-            })
-            ->max('tahun');
-        $latestYear = min(2100, max(2000, (int) max(now()->year, $latestScheduleYear ?? now()->year)));
-        $yearOptions = range($latestYear, 2000);
+
+        $yearOptions = range(now()->year, now()->year - 4);
 
         $filters = $request->validate([
             'bulan' => ['nullable', 'integer', 'between:1,12'],
@@ -82,7 +74,7 @@ class JadwalShiftSayaController extends Controller
             ->where('operator_pengganti_id', $pegawai->id)
             ->whereYear('tanggal', $tahun)
             ->whereMonth('tanggal', $bulan)
-            ->whereHas('jadwalOperator', fn ($query) => $query
+            ->whereHas('jadwalOperator', fn($query) => $query
                 ->whereIn('status', self::STATUS_TERBIT))
             ->with(['jadwalOperator.details', 'jadwalOperator.pegawai'])
             ->orderBy('created_at')
@@ -110,7 +102,7 @@ class JadwalShiftSayaController extends Controller
             $jadwalAsli = $pergantian->jadwalOperator;
             $tanggal = $pergantian->tanggal->toDateString();
             $detailAsli = $jadwalAsli->details->first(
-                fn ($detail) => $detail->tanggal->toDateString() === $tanggal
+                fn($detail) => $detail->tanggal->toDateString() === $tanggal
             );
 
             $penugasanPerTanggal[$tanggal] = [
@@ -153,12 +145,12 @@ class JadwalShiftSayaController extends Controller
                     $masterSchedules,
                     $pegawai,
                     self::HARI[$tanggal->dayOfWeek],
-                    'shift_'.self::NOMOR_SHIFT[$kodeShift]
+                    'shift_' . self::NOMOR_SHIFT[$kodeShift]
                 );
 
                 if ($jamKerja) {
-                    $mulai = Carbon::parse('2000-01-01 '.$jamKerja->jam_masuk);
-                    $selesai = Carbon::parse('2000-01-01 '.$jamKerja->jam_pulang);
+                    $mulai = Carbon::parse('2000-01-01 ' . $jamKerja->jam_masuk);
+                    $selesai = Carbon::parse('2000-01-01 ' . $jamKerja->jam_pulang);
 
                     if ($jamKerja->isOvernight()) {
                         $selesai->addDay();
@@ -186,10 +178,10 @@ class JadwalShiftSayaController extends Controller
         $statusJadwal = $jadwalOperator->pluck('status')
             ->merge($pergantianOperator->pluck('jadwalOperator.status'))
             ->contains('revised')
-                ? 'Revisi diterbitkan'
-                : (($jadwalOperator->isNotEmpty() || $pergantianOperator->isNotEmpty())
-                    ? 'Published'
-                    : 'Belum diterbitkan');
+            ? 'Revisi diterbitkan'
+            : (($jadwalOperator->isNotEmpty() || $pergantianOperator->isNotEmpty())
+                ? 'Published'
+                : 'Belum diterbitkan');
 
         $lokasiPenugasan = collect($penugasanPerTanggal)
             ->pluck('lokasi')

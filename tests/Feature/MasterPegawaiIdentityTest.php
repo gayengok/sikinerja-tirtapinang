@@ -17,6 +17,18 @@ class MasterPegawaiIdentityTest extends TestCase
     public function test_master_can_create_pegawai_with_nip(): void
     {
         [$master, $jabatan] = $this->buatMasterDanJabatan();
+        $atasanUser = User::create([
+            'name' => 'Atasan Operator',
+            'email' => 'atasan.operator@example.test',
+            'password' => 'password-atasan',
+            'role' => 'atasan',
+        ]);
+        $atasan = Pegawai::create([
+            'user_id' => $atasanUser->id,
+            'nama' => 'Atasan Operator',
+            'jabatan_id' => $jabatan->id,
+            'status' => 'aktif',
+        ]);
 
         $this->actingAs($master)
             ->get(route('master.pegawai.create'))
@@ -25,6 +37,7 @@ class MasterPegawaiIdentityTest extends TestCase
             ->assertSee('name="lokasi_absensi_kantor[]"', false)
             ->assertDontSee('name="lokasi_kantor"', false)
             ->assertSee('name="jenis_pegawai"', false)
+            ->assertSee('name="lokasi_ipa_diizinkan[]"', false)
             ->assertSee('name="password"', false);
 
         $this->actingAs($master)
@@ -33,9 +46,10 @@ class MasterPegawaiIdentityTest extends TestCase
                 'nip' => '1987654321',
                 'email' => 'budi@example.test',
                 'password' => 'rahasia123',
-                'role' => 'direktur',
+                'role' => 'pegawai',
                 'jenis_pegawai' => 'operator',
                 'shift_operator' => 2,
+                'lokasi_ipa_diizinkan' => ['bacang', 'pedindang'],
                 'jabatan_id' => $jabatan->id,
                 'status_kepegawaian' => 'tetap',
                 'lokasi_kantor' => Pegawai::LOKASI_KANTOR_KOLONG_BACANG,
@@ -43,7 +57,7 @@ class MasterPegawaiIdentityTest extends TestCase
                     Pegawai::LOKASI_KANTOR_KOLOM_UTAMA,
                     Pegawai::LOKASI_KANTOR_KOLONG_BACANG,
                 ],
-                'atasan_id' => '',
+                'atasan_id' => $atasan->id,
                 'status' => 'aktif',
             ])
             ->assertRedirect(route('master.pegawai.index'));
@@ -51,7 +65,9 @@ class MasterPegawaiIdentityTest extends TestCase
         $pegawai = Pegawai::where('nip', '1987654321')->firstOrFail();
         $this->assertSame('Budi Santoso', $pegawai->nama);
         $this->assertSame('operator', $pegawai->jenis_pegawai);
+        $this->assertSame('pegawai', $pegawai->user->role);
         $this->assertSame(2, $pegawai->shift_operator);
+        $this->assertSame(['bacang', 'pedindang'], $pegawai->lokasi_ipa_diizinkan);
         $this->assertSame(Pegawai::LOKASI_KANTOR_KOLOM_UTAMA, $pegawai->lokasi_kantor);
         $this->assertSame([
             Pegawai::LOKASI_KANTOR_KOLOM_UTAMA,
@@ -124,6 +140,7 @@ class MasterPegawaiIdentityTest extends TestCase
                 'password' => 'rahasia123',
                 'role' => 'direktur',
                 'jenis_pegawai' => 'operator',
+                'lokasi_ipa_diizinkan' => ['bacang'],
                 'jabatan_id' => $jabatan->id,
                 'lokasi_kantor' => Pegawai::LOKASI_KANTOR_KOLOM_UTAMA,
                 'atasan_id' => '',
@@ -132,6 +149,53 @@ class MasterPegawaiIdentityTest extends TestCase
             ])
             ->assertRedirect(route('master.pegawai.create'))
             ->assertSessionHasErrors('shift_operator');
+    }
+
+    public function test_operator_requires_at_least_one_assigned_ipa(): void
+    {
+        [$master, $jabatan] = $this->buatMasterDanJabatan();
+
+        $this->actingAs($master)
+            ->from(route('master.pegawai.create'))
+            ->post(route('master.pegawai.store'), [
+                'nama' => 'Operator Tanpa Lokasi IPA',
+                'email' => 'operator.tanpa.ipa@example.test',
+                'password' => 'rahasia123',
+                'role' => 'direktur',
+                'jenis_pegawai' => 'operator',
+                'shift_operator' => 1,
+                'jabatan_id' => $jabatan->id,
+                'lokasi_kantor' => Pegawai::LOKASI_KANTOR_KOLOM_UTAMA,
+                'atasan_id' => '',
+                'status_kepegawaian' => 'tetap',
+                'status' => 'aktif',
+            ])
+            ->assertRedirect(route('master.pegawai.create'))
+            ->assertSessionHasErrors('lokasi_ipa_diizinkan');
+    }
+
+    public function test_operator_must_use_the_pegawai_account_role(): void
+    {
+        [$master, $jabatan] = $this->buatMasterDanJabatan();
+
+        $this->actingAs($master)
+            ->from(route('master.pegawai.create'))
+            ->post(route('master.pegawai.store'), [
+                'nama' => 'Operator Role Tidak Sesuai',
+                'email' => 'operator.role@example.test',
+                'password' => 'rahasia123',
+                'role' => 'direktur',
+                'jenis_pegawai' => 'operator',
+                'shift_operator' => 1,
+                'lokasi_ipa_diizinkan' => ['bacang'],
+                'jabatan_id' => $jabatan->id,
+                'lokasi_kantor' => Pegawai::LOKASI_KANTOR_KOLOM_UTAMA,
+                'atasan_id' => '',
+                'status_kepegawaian' => 'tetap',
+                'status' => 'aktif',
+            ])
+            ->assertRedirect(route('master.pegawai.create'))
+            ->assertSessionHasErrors('role');
     }
 
     public function test_nip_must_be_unique_when_creating_pegawai(): void
@@ -203,7 +267,7 @@ class MasterPegawaiIdentityTest extends TestCase
             'name' => 'Pegawai Tampil',
             'email' => 'tampil@example.test',
             'password' => 'password-lama',
-            'role' => 'direktur',
+            'role' => 'pegawai',
         ]);
         Pegawai::create([
             'user_id' => $user->id,
@@ -222,14 +286,16 @@ class MasterPegawaiIdentityTest extends TestCase
             ->assertSee('987654321')
             ->assertSee('Jenis Pegawai')
             ->assertSee('Operator')
-            ->assertSee('Shift 2');
+            ->assertSee('Shift 2')
+            ->assertSee('IPA Bacang, IPA Pedindang');
 
         $this->actingAs($master)
             ->get(route('master.pegawai.show', $pegawai))
             ->assertOk()
             ->assertSee('Jenis Pegawai')
             ->assertSee('Operator')
-            ->assertSee('Shift 2');
+            ->assertSee('Shift 2')
+            ->assertSee('Lokasi IPA Diizinkan');
     }
 
     private function buatMasterDanJabatan(): array

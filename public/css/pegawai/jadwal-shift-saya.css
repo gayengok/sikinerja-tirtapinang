@@ -2,9 +2,9 @@
     display: grid;
     gap: 18px;
     width: 100%;
-    max-width: 1440px;
+    max-width: 1180px;
     margin: 0 auto;
-    padding: 24px 12px 40px;
+    padding: 24px 0 40px;
     color: var(--pw-ink, #1f2a37);
     font-family: Inter, system-ui, sans-serif;
 }

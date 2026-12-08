@@ -86,25 +86,6 @@
             @endif
         </section>
 
-        <section class="operator-schedule-summary" aria-label="Ringkasan jadwal">
-            @foreach (['I' => 'Shift I', 'II' => 'Shift II', 'III' => 'Shift III', 'L' => 'Hari libur'] as $kode => $label)
-                <article class="operator-summary-card shift-{{ strtolower($kode) }}">
-                    <span>{{ $label }}</span>
-                    <strong>{{ $jumlah_shift[$kode] }}</strong>
-                    <small>{{ $kode === 'L' ? 'hari' : 'jadwal' }}</small>
-                </article>
-            @endforeach
-            <article class="operator-summary-card">
-                <span>Total hari kerja</span>
-                <strong>{{ $jumlah_hari_kerja }}</strong>
-                <small>hari</small>
-            </article>
-            <article class="operator-summary-card">
-                <span>Total jam kerja terjadwal</span>
-                <strong>{{ number_format($total_jam_kerja, 2, ',', '.') }}</strong>
-                <small>jam</small>
-            </article>
-        </section>
 
         <section class="operator-schedule-panel">
             <div class="operator-schedule-table-heading">
@@ -146,7 +127,8 @@
                                 </td>
                                 <td data-label="Kode Shift">
                                     @if ($item['kode_shift'])
-                                        <span class="operator-shift-code {{ $kelasShift }}">{{ $item['kode_shift'] }}</span>
+                                        <span
+                                            class="operator-shift-code {{ $kelasShift }}">{{ $item['kode_shift'] }}</span>
                                     @else
                                         <span class="operator-shift-code is-empty">-</span>
                                     @endif
@@ -154,7 +136,9 @@
                                 <td data-label="Jam Masuk">{{ $item['jam_masuk'] ?? '-' }}</td>
                                 <td data-label="Jam Pulang">
                                     @if ($item['jam_pulang'])
-                                        {{ $item['jam_pulang'] }}@if ($item['melewati_tengah_malam']) <small>(+1 hari)</small>@endif
+                                        {{ $item['jam_pulang'] }}@if ($item['melewati_tengah_malam'])
+                                            <small>(+1 hari)</small>
+                                        @endif
                                     @else
                                         -
                                     @endif
@@ -172,7 +156,7 @@
                                         @if ($item['keterangan'])
                                             <span>{{ $item['keterangan'] }}</span>
                                         @endif
-                                        @if (! $item['is_pengganti'] && ! $item['keterangan'])
+                                        @if (!$item['is_pengganti'] && !$item['keterangan'])
                                             -
                                         @endif
                                     </div>

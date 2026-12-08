@@ -185,7 +185,7 @@
                         @error('jenis_pegawai')
                             <small class="edit-error">{{ $message }}</small>
                         @enderror
-                        <small class="edit-help">Pegawai menggunakan jadwal normal; Operator menggunakan Shift 1–3 yang dikelola Admin.</small>
+                        <small class="edit-help">Operator memakai peran akun Pegawai dan menggunakan jadwal shift.</small>
                     </div>
                     <div class="master-edit-field" id="operatorShiftField"
                         @if (old('jenis_pegawai', $pegawai->jenis_pegawai ?? 'pegawai') !== 'operator') hidden @endif>
@@ -201,6 +201,32 @@
                             @endforeach
                         </select>
                         @error('shift_operator')
+                            <small class="edit-error">{{ $message }}</small>
+                        @enderror
+                    </div>
+                    <div class="master-edit-field" id="operatorIpaField"
+                        @if (old('jenis_pegawai', $pegawai->jenis_pegawai ?? 'pegawai') !== 'operator') hidden @endif>
+                        <label>Lokasi IPA Operator <em>*</em></label>
+                        @php
+                            $lokasiIpaDipilih = old(
+                                'lokasi_ipa_diizinkan',
+                                $pegawai->lokasiIpaDiperbolehkan()
+                            );
+                        @endphp
+                        <div class="lokasi-absensi-options">
+                            @foreach (\App\Models\Pegawai::LOKASI_IPA as $kodeIpa => $namaIpa)
+                                <label class="lokasi-absensi-option">
+                                    <input type="checkbox" name="lokasi_ipa_diizinkan[]" value="{{ $kodeIpa }}"
+                                        @checked(in_array($kodeIpa, $lokasiIpaDipilih, true))>
+                                    <span>{{ $namaIpa }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                        <small class="edit-help">Pilih satu atau kedua IPA tempat operator dapat dijadwalkan.</small>
+                        @error('lokasi_ipa_diizinkan')
+                            <small class="edit-error">{{ $message }}</small>
+                        @enderror
+                        @error('lokasi_ipa_diizinkan.*')
                             <small class="edit-error">{{ $message }}</small>
                         @enderror
                     </div>
@@ -282,13 +308,25 @@
                 role = document.getElementById('role'),
                 jenisPegawai = document.getElementById('jenis_pegawai'),
                 shiftOperator = document.getElementById('shift_operator'),
-                operatorShiftField = document.getElementById('operatorShiftField');
+                operatorShiftField = document.getElementById('operatorShiftField'),
+                operatorIpaField = document.getElementById('operatorIpaField');
 
             function applyEmployeeType() {
                 const isOperator = jenisPegawai.value === 'operator';
                 operatorShiftField.hidden = !isOperator;
+                operatorIpaField.hidden = !isOperator;
                 shiftOperator.required = isOperator;
-                if (!isOperator) shiftOperator.value = '';
+                Array.from(role.options).forEach(function(option) {
+                    option.disabled = isOperator && option.value !== 'pegawai';
+                });
+                if (isOperator) role.value = 'pegawai';
+                if (!isOperator) {
+                    shiftOperator.value = '';
+                    operatorIpaField.querySelectorAll('input[type="checkbox"]').forEach(function(input) {
+                        input.checked = false;
+                    });
+                }
+                applyFilter();
             }
 
             function applyFilter() {

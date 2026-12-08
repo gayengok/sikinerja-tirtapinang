@@ -20,6 +20,11 @@ class Pegawai extends Model
         3 => 'Shift 3',
     ];
 
+    public const LOKASI_IPA = [
+        'bacang' => 'IPA Bacang',
+        'pedindang' => 'IPA Pedindang',
+    ];
+
     public const LOKASI_KANTOR_KOLOM_UTAMA = 'kolom_utama';
 
     public const LOKASI_KANTOR_KOLONG_BACANG = 'kolong_bacang';
@@ -36,6 +41,7 @@ class Pegawai extends Model
         'nip',
         'jenis_pegawai',
         'shift_operator',
+        'lokasi_ipa_diizinkan',
         'foto_profil',
         'jabatan_id',
         'lokasi_kantor',
@@ -51,7 +57,20 @@ class Pegawai extends Model
             'tanggal_masuk' => 'date',
             'shift_operator' => 'integer',
             'lokasi_absensi_kantor' => 'array',
+            'lokasi_ipa_diizinkan' => 'array',
         ];
+    }
+
+    public function lokasiIpaDiperbolehkan(): array
+    {
+        if ($this->lokasi_ipa_diizinkan === null) {
+            return array_keys(self::LOKASI_IPA);
+        }
+
+        return array_values(array_intersect(
+            $this->lokasi_ipa_diizinkan,
+            array_keys(self::LOKASI_IPA)
+        ));
     }
 
     public function lokasiAbsensiDiperbolehkan(): array

@@ -27,10 +27,7 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class JadwalShiftController extends Controller
 {
-    private const LOKASI = [
-        'bacang' => 'IPA Bacang',
-        'pedindang' => 'IPA Pedindang',
-    ];
+    private const LOKASI = Pegawai::LOKASI_IPA;
 
     private const KODE_SHIFT = ['I', 'II', 'III', 'L'];
 
@@ -76,9 +73,17 @@ class JadwalShiftController extends Controller
             'lokasi_ipa.in' => 'Lokasi IPA yang dipilih tidak valid.',
         ]);
 
-        if (! $this->activeOperators($atasan)->whereKey($data['pegawai_id'])->exists()) {
+        $operator = $this->activeOperators($atasan)->whereKey($data['pegawai_id'])->first();
+
+        if (! $operator) {
             throw ValidationException::withMessages([
                 'pegawai_id' => 'Operator harus berada pada divisi dan tim langsung Anda.',
+            ]);
+        }
+
+        if (! in_array($data['lokasi_ipa'], $operator->lokasiIpaDiperbolehkan(), true)) {
+            throw ValidationException::withMessages([
+                'lokasi_ipa' => 'Operator tersebut tidak diizinkan bertugas pada lokasi IPA yang dipilih.',
             ]);
         }
 
@@ -276,7 +281,14 @@ class JadwalShiftController extends Controller
         ]);
         $periode = Carbon::create($data['tahun'], $data['bulan'], 1);
         $periodeSebelumnya = $periode->copy()->subMonth();
-        $operatorIds = $this->activeOperators($atasan)->pluck('id');
+        $operatorIds = $this->activeOperators($atasan)
+            ->get()
+            ->filter(fn (Pegawai $operator) => in_array(
+                $data['lokasi_ipa'],
+                $operator->lokasiIpaDiperbolehkan(),
+                true
+            ))
+            ->pluck('id');
         $sourceSchedules = JadwalOperator::query()
             ->where('atasan_id', $atasan->id)
             ->where('lokasi_ipa', $data['lokasi_ipa'])
@@ -367,9 +379,19 @@ class JadwalShiftController extends Controller
         ]);
         $tanggal = Carbon::createFromFormat('Y-m-d', $data['tanggal']);
 
-        if (! $this->activeOperators($atasan)->whereKey($data['operator_pengganti_id'])->exists()) {
+        $operatorPengganti = $this->activeOperators($atasan)
+            ->whereKey($data['operator_pengganti_id'])
+            ->first();
+
+        if (! $operatorPengganti) {
             throw ValidationException::withMessages([
                 'operator_pengganti_id' => 'Operator pengganti harus berada pada divisi dan tim langsung Anda.',
+            ]);
+        }
+
+        if (! in_array($schedule->lokasi_ipa, $operatorPengganti->lokasiIpaDiperbolehkan(), true)) {
+            throw ValidationException::withMessages([
+                'operator_pengganti_id' => 'Operator pengganti tidak diizinkan bertugas pada lokasi IPA jadwal ini.',
             ]);
         }
 
@@ -406,27 +428,41 @@ class JadwalShiftController extends Controller
             ]);
         }
 
-        if ($schedule->pergantians()
-            ->where('operator_asli_id', $schedule->pegawai_id)
-            ->whereDate('tanggal', $tanggal)
-            ->where('shift_digantikan', $data['shift_digantikan'])
-            ->exists()) {
-            throw ValidationException::withMessages([
-                'tanggal' => 'Pergantian untuk shift ini sudah tercatat.',
-            ]);
-        }
+        $updated = false;
+        DB::transaction(function () use ($schedule, $atasan, $data, $tanggal, &$updated) {
+            $replacement = $schedule->pergantians()
+                ->where('operator_asli_id', $schedule->pegawai_id)
+                ->whereDate('tanggal', $tanggal)
+                ->where('shift_digantikan', $data['shift_digantikan'])
+                ->lockForUpdate()
+                ->first();
+            $before = [
+                'status' => $schedule->status,
+                'pergantian' => $replacement ? [
+                    'id' => $replacement->id,
+                    'operator_pengganti_id' => $replacement->operator_pengganti_id,
+                    'alasan' => $replacement->alasan,
+                ] : null,
+            ];
 
-        DB::transaction(function () use ($schedule, $atasan, $data, $tanggal) {
-            $before = ['status' => $schedule->status];
-            $replacement = PergantianOperator::create([
-                'jadwal_operator_id' => $schedule->id,
-                'operator_asli_id' => $schedule->pegawai_id,
-                'operator_pengganti_id' => $data['operator_pengganti_id'],
-                'dicatat_oleh' => $atasan->id,
-                'tanggal' => $tanggal->toDateString(),
-                'shift_digantikan' => $data['shift_digantikan'],
-                'alasan' => $data['alasan'],
-            ]);
+            if ($replacement) {
+                $replacement->update([
+                    'operator_pengganti_id' => $data['operator_pengganti_id'],
+                    'alasan' => $data['alasan'],
+                ]);
+                $updated = true;
+            } else {
+                $replacement = PergantianOperator::create([
+                    'jadwal_operator_id' => $schedule->id,
+                    'operator_asli_id' => $schedule->pegawai_id,
+                    'operator_pengganti_id' => $data['operator_pengganti_id'],
+                    'dicatat_oleh' => $atasan->id,
+                    'tanggal' => $tanggal->toDateString(),
+                    'shift_digantikan' => $data['shift_digantikan'],
+                    'alasan' => $data['alasan'],
+                ]);
+            }
+
             $schedule->update([
                 'status' => in_array($schedule->status, ['published', 'revised'], true)
                     ? 'revised'
@@ -436,7 +472,7 @@ class JadwalShiftController extends Controller
             $this->jadwalShiftService->recordHistory(
                 $schedule,
                 $atasan,
-                'replacement_added',
+                $updated ? 'replacement_updated' : 'replacement_added',
                 $before,
                 [
                     'pergantian_operator_id' => $replacement->id,
@@ -450,8 +486,12 @@ class JadwalShiftController extends Controller
             );
         });
 
-        return $this->redirectToPeriod($schedule)
-            ->with('success', 'Pergantian operator tercatat tanpa mengubah jadwal asli.');
+        return $this->redirectToPeriod($schedule)->with(
+            'success',
+            $updated
+                ? 'Pergantian operator berhasil diperbarui tanpa mengubah jadwal asli.'
+                : 'Pergantian operator tercatat tanpa mengubah jadwal asli.'
+        );
     }
 
     public function downloadPdf(Request $request)
@@ -574,23 +614,47 @@ class JadwalShiftController extends Controller
     private function pageData(Request $request, Pegawai $atasan): array
     {
         $yearOptions = range(now()->year, now()->year - 4);
+        $operators = $this->activeOperators($atasan)
+            ->with('jabatan')
+            ->orderBy('nama')
+            ->get();
+        $operatorIds = $operators->modelKeys();
+        $scheduledLocations = JadwalOperator::query()
+            ->where('atasan_id', $atasan->id)
+            ->whereIn('pegawai_id', $operatorIds)
+            ->distinct()
+            ->pluck('lokasi_ipa')
+            ->all();
+        $allowedLocations = $operators
+            ->flatMap(fn (Pegawai $operator) => $operator->lokasiIpaDiperbolehkan())
+            ->unique()
+            ->all();
+        $locationKeys = array_values(array_unique(array_merge($allowedLocations, $scheduledLocations)));
+        $locationOptions = array_intersect_key(self::LOKASI, array_flip($locationKeys));
         $filters = $request->validate([
-            'lokasi_ipa' => ['nullable', Rule::in(array_keys(self::LOKASI))],
+            'lokasi_ipa' => ['nullable', Rule::in(array_keys($locationOptions))],
             'bulan' => ['nullable', 'integer', 'between:1,12'],
             'tahun' => ['nullable', 'integer', Rule::in($yearOptions)],
         ]);
         $today = Carbon::today();
-        $location = $filters['lokasi_ipa'] ?? 'bacang';
+        $location = $filters['lokasi_ipa'] ?? array_key_first($locationOptions) ?? 'bacang';
         $month = (int) ($filters['bulan'] ?? $today->month);
         $year = (int) ($filters['tahun'] ?? $today->year);
         $firstDate = Carbon::create($year, $month, 1);
+        $operatorsAtLocation = $operators
+            ->filter(fn (Pegawai $operator) => in_array(
+                $location,
+                $operator->lokasiIpaDiperbolehkan(),
+                true
+            ))
+            ->values();
 
         $schedules = JadwalOperator::query()
             ->where('atasan_id', $atasan->id)
             ->where('lokasi_ipa', $location)
             ->where('bulan', $month)
             ->where('tahun', $year)
-            ->whereIn('pegawai_id', $this->activeOperators($atasan)->getQuery()->select('pegawais.id'))
+            ->whereIn('pegawai_id', $operatorIds)
             ->with([
                 'pegawai.jabatan',
                 'details',
@@ -607,11 +671,9 @@ class JadwalShiftController extends Controller
         }
 
         $existingOperatorIds = $schedules->pluck('pegawai_id')->all();
-        $availableOperators = $this->activeOperators($atasan)
-            ->when($existingOperatorIds !== [], fn ($query) => $query->whereNotIn('id', $existingOperatorIds))
-            ->with('jabatan')
-            ->orderBy('nama')
-            ->get();
+        $availableOperators = $operatorsAtLocation
+            ->reject(fn (Pegawai $operator) => in_array($operator->id, $existingOperatorIds, true))
+            ->values();
         $days = [];
 
         for ($day = 1; $day <= $firstDate->daysInMonth; $day++) {
@@ -631,7 +693,7 @@ class JadwalShiftController extends Controller
             'atasan' => $atasan,
             'lokasi_ipa' => $location,
             'lokasi_label' => self::LOKASI[$location],
-            'lokasi_options' => self::LOKASI,
+            'lokasi_options' => $locationOptions,
             'bulan' => $month,
             'tahun' => $year,
             'tahun_options' => $yearOptions,
@@ -639,7 +701,7 @@ class JadwalShiftController extends Controller
             'days' => $days,
             'schedules' => $schedules,
             'available_operators' => $availableOperators,
-            'operator_options' => $this->activeOperators($atasan)->orderBy('nama')->get(['id', 'nama']),
+            'operator_options' => $operatorsAtLocation,
             'summaries' => $this->jadwalShiftService->summaries($schedules),
             'replacements' => $allReplacements,
             'status_labels' => [

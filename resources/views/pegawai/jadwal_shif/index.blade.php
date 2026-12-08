@@ -140,40 +140,42 @@
                                     : 'is-empty';
                             @endphp
                             <tr>
-                                <td>
+                                <td data-label="Tanggal">
                                     <strong>{{ $item['tanggal']->format('d') }}</strong>
                                     <span>{{ $item['tanggal']->locale('id')->translatedFormat('l') }}</span>
                                 </td>
-                                <td>
+                                <td data-label="Kode Shift">
                                     @if ($item['kode_shift'])
                                         <span class="operator-shift-code {{ $kelasShift }}">{{ $item['kode_shift'] }}</span>
                                     @else
                                         <span class="operator-shift-code is-empty">-</span>
                                     @endif
                                 </td>
-                                <td>{{ $item['jam_masuk'] ?? '-' }}</td>
-                                <td>
+                                <td data-label="Jam Masuk">{{ $item['jam_masuk'] ?? '-' }}</td>
+                                <td data-label="Jam Pulang">
                                     @if ($item['jam_pulang'])
                                         {{ $item['jam_pulang'] }}@if ($item['melewati_tengah_malam']) <small>(+1 hari)</small>@endif
                                     @else
                                         -
                                     @endif
                                 </td>
-                                <td>{{ $item['lokasi'] ?? '-' }}</td>
-                                <td class="operator-schedule-note">
-                                    @if ($item['is_pengganti'])
-                                        <strong><i class="fa-solid fa-right-left"></i> Tugas pengganti</strong>
-                                        <span>Untuk {{ $item['operator_asli'] ?? 'operator lain' }}</span>
-                                        @if ($item['alasan_pengganti'])
-                                            <span>{{ $item['alasan_pengganti'] }}</span>
+                                <td data-label="Lokasi">{{ $item['lokasi'] ?? '-' }}</td>
+                                <td data-label="Keterangan" class="operator-schedule-note">
+                                    <div>
+                                        @if ($item['is_pengganti'])
+                                            <strong><i class="fa-solid fa-right-left"></i> Tugas pengganti</strong>
+                                            <span>Untuk {{ $item['operator_asli'] ?? 'operator lain' }}</span>
+                                            @if ($item['alasan_pengganti'])
+                                                <span>{{ $item['alasan_pengganti'] }}</span>
+                                            @endif
                                         @endif
-                                    @endif
-                                    @if ($item['keterangan'])
-                                        <span>{{ $item['keterangan'] }}</span>
-                                    @endif
-                                    @if (! $item['is_pengganti'] && ! $item['keterangan'])
-                                        -
-                                    @endif
+                                        @if ($item['keterangan'])
+                                            <span>{{ $item['keterangan'] }}</span>
+                                        @endif
+                                        @if (! $item['is_pengganti'] && ! $item['keterangan'])
+                                            -
+                                        @endif
+                                    </div>
                                 </td>
                             </tr>
                         @endforeach

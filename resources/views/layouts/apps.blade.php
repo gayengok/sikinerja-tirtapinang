@@ -88,6 +88,11 @@
         ? route('pegawai.cuti.index')
         : null;
 
+    $jadwalShiftSayaUrl = $user?->pegawai?->jenis_pegawai === 'operator'
+        && \Illuminate\Support\Facades\Route::has('pegawai.jadwal-shift-saya.index')
+            ? route('pegawai.jadwal-shift-saya.index')
+            : null;
+
     $logoutUrl = \Illuminate\Support\Facades\Route::has('logout')
         ? route('logout')
         : null;
@@ -97,6 +102,7 @@
         'pegawai.profile.*',
         'pegawai.profil',
         'pegawai.cuti.*',
+        'pegawai.jadwal-shift-saya.*',
         'profile.*'
     );
 @endphp
@@ -183,6 +189,18 @@
                                 <i class="fa-regular fa-user"></i>
                                 <span>Lihat Profil</span>
                             </span>
+                        @endif
+
+                        @if ($jadwalShiftSayaUrl)
+                            <a
+                                href="{{ $jadwalShiftSayaUrl }}"
+                                class="pegawai-profile-dropdown-item"
+                                @if (request()->routeIs('pegawai.jadwal-shift-saya.*')) aria-current="page" @endif
+                            >
+                                <i class="fa-solid fa-calendar-days"></i>
+                                <span>Jadwal Shift Saya</span>
+                                <i class="fa-solid fa-chevron-right"></i>
+                            </a>
                         @endif
 
                         @if ($cutiUrl)

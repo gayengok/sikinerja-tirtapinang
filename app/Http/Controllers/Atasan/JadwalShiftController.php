@@ -573,10 +573,11 @@ class JadwalShiftController extends Controller
 
     private function pageData(Request $request, Pegawai $atasan): array
     {
+        $yearOptions = range(now()->year, now()->year - 4);
         $filters = $request->validate([
             'lokasi_ipa' => ['nullable', Rule::in(array_keys(self::LOKASI))],
             'bulan' => ['nullable', 'integer', 'between:1,12'],
-            'tahun' => ['nullable', 'integer', 'between:2000,2100'],
+            'tahun' => ['nullable', 'integer', Rule::in($yearOptions)],
         ]);
         $today = Carbon::today();
         $location = $filters['lokasi_ipa'] ?? 'bacang';
@@ -633,6 +634,7 @@ class JadwalShiftController extends Controller
             'lokasi_options' => self::LOKASI,
             'bulan' => $month,
             'tahun' => $year,
+            'tahun_options' => $yearOptions,
             'nama_bulan' => $firstDate->locale('id')->translatedFormat('F'),
             'days' => $days,
             'schedules' => $schedules,

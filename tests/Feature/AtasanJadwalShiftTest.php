@@ -38,6 +38,22 @@ class AtasanJadwalShiftTest extends TestCase
             ->assertDontSee(route('atasan.jadwal-shift.index'), false);
     }
 
+    public function test_schedule_year_filter_lists_the_current_and_previous_four_years(): void
+    {
+        [$atasanUser] = $this->createAtasanWithOperator('tahun');
+        $currentYear = now()->year;
+
+        $response = $this->actingAs($atasanUser)
+            ->get(route('atasan.jadwal-shift.index'));
+
+        $response->assertOk();
+        foreach (range($currentYear, $currentYear - 4) as $year) {
+            $response->assertSee('<option value="'.$year.'"', false);
+        }
+        $response->assertSee('<option value="'.$currentYear.'" selected>', false);
+        $response->assertDontSee('<option value="'.($currentYear - 5).'"', false);
+    }
+
     public function test_schedule_is_scoped_to_the_own_atasan_and_operator_team(): void
     {
         [$atasanUser, $atasan, $operator] = $this->createAtasanWithOperator('pemilik');

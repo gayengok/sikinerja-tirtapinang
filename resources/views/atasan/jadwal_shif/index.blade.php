@@ -3,16 +3,14 @@
 @section('title', 'Jadwal Shift Operator')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/atasan/jadwal-shift.css') }}?v={{ filemtime(public_path('css/atasan/jadwal-shift.css')) }}">
+    <link rel="stylesheet"
+        href="{{ asset('css/atasan/jadwal-shift.css') }}?v={{ filemtime(public_path('css/atasan/jadwal-shift.css')) }}">
 @endpush
 
 @section('content')
     <div class="jadwal-shift-page">
         <header class="jadwal-shift-heading">
             <div>
-                <a class="jadwal-shift-back" href="{{ route('atasan.dashboard') }}">
-                    <i class="fa-solid fa-arrow-left"></i> Dashboard
-                </a>
                 <span class="jadwal-shift-kicker"><i class="fa-solid fa-calendar-days"></i> OPERASIONAL OPERATOR</span>
                 <h1>Jadwal Shift Operator</h1>
                 <p>Atur jadwal operator bulanan untuk bawahan langsung Anda.</p>
@@ -59,8 +57,15 @@
                 </label>
                 <label>
                     <span>Tahun</span>
-                    <input type="number" name="tahun" min="2000" max="2100" value="{{ $tahun }}">
+                    <select name="tahun">
+                        @foreach ($tahun_options as $tahun_option)
+                            <option value="{{ $tahun_option }}" @selected($tahun === $tahun_option)>
+                                {{ $tahun_option }}
+                            </option>
+                        @endforeach
+                    </select>
                 </label>
+
                 <button class="jadwal-shift-button is-secondary" type="submit">
                     <i class="fa-solid fa-filter"></i> Tampilkan
                 </button>
@@ -86,10 +91,12 @@
                             <i class="fa-solid fa-copy"></i> Salin Bulan Lalu
                         </button>
                     </form>
-                    <a class="jadwal-shift-button is-secondary" href="{{ route('atasan.jadwal-shift.pdf', request()->query()) }}">
+                    <a class="jadwal-shift-button is-secondary"
+                        href="{{ route('atasan.jadwal-shift.pdf', request()->query()) }}">
                         <i class="fa-solid fa-print"></i> Cetak PDF
                     </a>
-                    <a class="jadwal-shift-button is-secondary" href="{{ route('atasan.jadwal-shift.excel', request()->query()) }}">
+                    <a class="jadwal-shift-button is-secondary"
+                        href="{{ route('atasan.jadwal-shift.excel', request()->query()) }}">
                         <i class="fa-solid fa-file-excel"></i> Ekspor Excel
                     </a>
                 </div>
@@ -141,18 +148,12 @@
                                         };
                                     @endphp
                                     <td class="shift-cell-container">
-                                        <button
-                                            type="button"
-                                            class="shift-cell {{ $shiftClass }}"
-                                            data-edit-cell
+                                        <button type="button" class="shift-cell {{ $shiftClass }}" data-edit-cell
                                             data-action="{{ route('atasan.jadwal-shift.cell', $schedule) }}"
-                                            data-operator="{{ $schedule->pegawai->nama }}"
-                                            data-date="{{ $day['date'] }}"
+                                            data-operator="{{ $schedule->pegawai->nama }}" data-date="{{ $day['date'] }}"
                                             data-date-label="{{ \Carbon\Carbon::parse($day['date'])->locale('id')->translatedFormat('d M Y') }}"
-                                            data-code="{{ $code }}"
-                                            data-note="{{ $detail?->keterangan }}"
-                                            aria-label="Ubah {{ $schedule->pegawai->nama }} tanggal {{ $day['tanggal'] }}: {{ $shift_labels[$code] ?? $code }}"
-                                        >{{ $code }}</button>
+                                            data-code="{{ $code }}" data-note="{{ $detail?->keterangan }}"
+                                            aria-label="Ubah {{ $schedule->pegawai->nama }} tanggal {{ $day['tanggal'] }}: {{ $shift_labels[$code] ?? $code }}">{{ $code }}</button>
                                     </td>
                                 @endforeach
                                 <td class="hours-value">
@@ -162,13 +163,15 @@
                                     @endif
                                 </td>
                                 <td>
-                                    <form class="overtime-form" method="POST" action="{{ route('atasan.jadwal-shift.save-draft', $schedule) }}">
+                                    <form class="overtime-form" method="POST"
+                                        action="{{ route('atasan.jadwal-shift.save-draft', $schedule) }}">
                                         @csrf
                                         @method('PUT')
                                         <input type="number" name="jam_lembur" min="0" max="1000" step="0.01"
                                             value="{{ number_format((float) $schedule->jam_lembur, 2, '.', '') }}"
                                             aria-label="Jam lembur {{ $schedule->pegawai->nama }}">
-                                        <button class="jadwal-shift-button is-small is-secondary" type="submit">Simpan Draft</button>
+                                        <button class="jadwal-shift-button is-small is-secondary" type="submit">Simpan
+                                            Draft</button>
                                     </form>
                                 </td>
                                 <td>
@@ -177,14 +180,11 @@
                                     </span>
                                 </td>
                                 <td class="row-actions">
-                                    <button
-                                        class="jadwal-shift-button is-small is-secondary"
-                                        type="button"
+                                    <button class="jadwal-shift-button is-small is-secondary" type="button"
                                         data-open-replacement
                                         data-action="{{ route('atasan.jadwal-shift.replacement.store', $schedule) }}"
                                         data-operator="{{ $schedule->pegawai->nama }}"
-                                        data-operator-id="{{ $schedule->pegawai_id }}"
-                                    >
+                                        data-operator-id="{{ $schedule->pegawai_id }}">
                                         <i class="fa-solid fa-right-left"></i> Ganti
                                     </button>
                                     <form method="POST" action="{{ route('atasan.jadwal-shift.publish', $schedule) }}">
@@ -207,7 +207,8 @@
                     </tbody>
                 </table>
             </div>
-            <p class="jadwal-shift-scroll-hint"><i class="fa-solid fa-arrows-left-right"></i> Geser tabel ke samping untuk melihat seluruh tanggal dan ringkasan.</p>
+            <p class="jadwal-shift-scroll-hint"><i class="fa-solid fa-arrows-left-right"></i> Geser tabel ke samping untuk
+                melihat seluruh tanggal dan ringkasan.</p>
         </section>
 
         <section class="jadwal-shift-panel replacement-panel">
@@ -238,7 +239,8 @@
                                     <td>{{ $replacement->tanggal->locale('id')->translatedFormat('d M Y') }}</td>
                                     <td>{{ $replacement->operatorAsli->nama }}</td>
                                     <td>{{ $replacement->operatorPengganti->nama }}</td>
-                                    <td>{{ $shift_labels[$replacement->shift_digantikan] ?? $replacement->shift_digantikan }}</td>
+                                    <td>{{ $shift_labels[$replacement->shift_digantikan] ?? $replacement->shift_digantikan }}
+                                    </td>
                                     <td>{{ $replacement->alasan }}</td>
                                 </tr>
                             @endforeach
@@ -256,7 +258,9 @@
             <input type="hidden" name="bulan" value="{{ $bulan }}">
             <input type="hidden" name="tahun" value="{{ $tahun }}">
             <div class="jadwal-shift-dialog-heading">
-                <div><span class="jadwal-shift-kicker">JADWAL BULANAN</span><h2>Tambah Jadwal Operator</h2></div>
+                <div><span class="jadwal-shift-kicker">JADWAL BULANAN</span>
+                    <h2>Tambah Jadwal Operator</h2>
+                </div>
                 <button type="button" class="dialog-close" data-close-dialog aria-label="Tutup">&times;</button>
             </div>
             <p>{{ $lokasi_label }} · {{ $nama_bulan }} {{ $tahun }}</p>
@@ -265,7 +269,8 @@
                 <select name="pegawai_id" required>
                     <option value="">Pilih operator aktif</option>
                     @foreach ($available_operators as $operator)
-                        <option value="{{ $operator->id }}">{{ $operator->nama }} — {{ $operator->jabatan?->nama_jabatan ?? 'Operator' }}</option>
+                        <option value="{{ $operator->id }}">{{ $operator->nama }} —
+                            {{ $operator->jabatan?->nama_jabatan ?? 'Operator' }}</option>
                     @endforeach
                 </select>
             </label>
@@ -274,7 +279,8 @@
             @endif
             <div class="dialog-actions">
                 <button type="button" class="jadwal-shift-button is-secondary" data-close-dialog>Batal</button>
-                <button type="submit" class="jadwal-shift-button is-primary" @disabled($available_operators->isEmpty())>Buat Draft</button>
+                <button type="submit" class="jadwal-shift-button is-primary" @disabled($available_operators->isEmpty())>Buat
+                    Draft</button>
             </div>
         </form>
     </dialog>
@@ -285,7 +291,9 @@
             @method('PUT')
             <input type="hidden" name="tanggal" id="cellDate">
             <div class="jadwal-shift-dialog-heading">
-                <div><span class="jadwal-shift-kicker">UBAH PENUGASAN</span><h2 id="cellOperator">Jadwal Operator</h2></div>
+                <div><span class="jadwal-shift-kicker">UBAH PENUGASAN</span>
+                    <h2 id="cellOperator">Jadwal Operator</h2>
+                </div>
                 <button type="button" class="dialog-close" data-close-dialog aria-label="Tutup">&times;</button>
             </div>
             <p><span id="cellDateLabel"></span> · {{ $lokasi_label }}</p>
@@ -313,7 +321,9 @@
         <form method="POST" id="replacementForm">
             @csrf
             <div class="jadwal-shift-dialog-heading">
-                <div><span class="jadwal-shift-kicker">PERGANTIAN OPERATOR</span><h2>Catat Operator Pengganti</h2></div>
+                <div><span class="jadwal-shift-kicker">PERGANTIAN OPERATOR</span>
+                    <h2>Catat Operator Pengganti</h2>
+                </div>
                 <button type="button" class="dialog-close" data-close-dialog aria-label="Tutup">&times;</button>
             </div>
             <p>Jadwal asli tidak akan dihapus atau diubah.</p>
@@ -354,5 +364,6 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('js/atasan/jadwal-shift.js') }}?v={{ filemtime(public_path('js/atasan/jadwal-shift.js')) }}"></script>
+    <script src="{{ asset('js/atasan/jadwal-shift.js') }}?v={{ filemtime(public_path('js/atasan/jadwal-shift.js')) }}">
+    </script>
 @endpush

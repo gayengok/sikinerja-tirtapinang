@@ -30,6 +30,7 @@ use App\Http\Controllers\Master\TemplateLaporanController;
 use App\Http\Controllers\Pegawai\AbsensiController;
 use App\Http\Controllers\Pegawai\CutiController;
 use App\Http\Controllers\Pegawai\DashboardPegawaiController;
+use App\Http\Controllers\Pegawai\JadwalShiftSayaController;
 use App\Http\Controllers\Pegawai\LaporanHarianController;
 use App\Http\Controllers\Pegawai\PegawaiNotificationController;
 use App\Http\Controllers\Pegawai\ProfileController;
@@ -235,6 +236,9 @@ Route::middleware(['auth', 'role:pegawai'])
 
         Route::get('dashboard', [DashboardPegawaiController::class, 'index'])
             ->name('dashboard');
+
+        Route::get('jadwal-shift-saya', [JadwalShiftSayaController::class, 'index'])
+            ->name('jadwal-shift-saya.index');
 
         Route::get('notifikasi/{notification}', [PegawaiNotificationController::class, 'open'])
             ->name('notifikasi.open');

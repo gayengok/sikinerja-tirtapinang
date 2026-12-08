@@ -1,0 +1,185 @@
+@extends('layouts.apps')
+
+@section('title', 'Jadwal Shift Saya')
+
+@push('styles')
+    <link rel="stylesheet"
+        href="{{ asset('css/pegawai/jadwal-shift-saya.css') }}?v={{ filemtime(public_path('css/pegawai/jadwal-shift-saya.css')) }}">
+@endpush
+
+@section('content')
+    <section class="operator-schedule-page">
+        <header class="operator-schedule-heading">
+            <div>
+                <span class="operator-schedule-kicker"><i class="fa-solid fa-calendar-days"></i> JADWAL OPERATOR</span>
+                <h1>Jadwal Shift Saya</h1>
+                <p>Lihat jadwal bulanan yang telah diterbitkan untuk Anda.</p>
+            </div>
+            <div class="operator-schedule-period">
+                <a href="{{ route('pegawai.jadwal-shift-saya.index', ['bulan' => $periode_sebelumnya->month, 'tahun' => $periode_sebelumnya->year]) }}"
+                    aria-label="Bulan sebelumnya">
+                    <i class="fa-solid fa-chevron-left"></i>
+                </a>
+                <strong>{{ $periode->locale('id')->translatedFormat('F Y') }}</strong>
+                <a href="{{ route('pegawai.jadwal-shift-saya.index', ['bulan' => $periode_berikutnya->month, 'tahun' => $periode_berikutnya->year]) }}"
+                    aria-label="Bulan berikutnya">
+                    <i class="fa-solid fa-chevron-right"></i>
+                </a>
+            </div>
+        </header>
+
+        <section class="operator-schedule-panel">
+            <form method="GET" action="{{ route('pegawai.jadwal-shift-saya.index') }}" class="operator-schedule-filter">
+                <label>
+                    <span>Bulan</span>
+                    <select name="bulan">
+                        @foreach (range(1, 12) as $nomor_bulan)
+                            <option value="{{ $nomor_bulan }}" @selected($bulan === $nomor_bulan)>
+                                {{ \Carbon\Carbon::create(2026, $nomor_bulan, 1)->locale('id')->translatedFormat('F') }}
+                            </option>
+                        @endforeach
+                    </select>
+                </label>
+                <label>
+                    <span>Tahun</span>
+                    <select name="tahun">
+                        @foreach ($tahun_options as $tahun_option)
+                            <option value="{{ $tahun_option }}" @selected($tahun === $tahun_option)>
+                                {{ $tahun_option }}
+                            </option>
+                        @endforeach
+                    </select>
+                </label>
+                <button type="submit"><i class="fa-solid fa-filter"></i> Tampilkan</button>
+            </form>
+
+            <div class="operator-schedule-profile">
+                <div>
+                    <span>Nama Operator</span>
+                    <strong>{{ $pegawai->nama }}</strong>
+                </div>
+                <div>
+                    <span>NIP</span>
+                    <strong>{{ $pegawai->nip ?: '-' }}</strong>
+                </div>
+                <div>
+                    <span>Jabatan</span>
+                    <strong>{{ $pegawai->jabatan?->nama_jabatan ?? '-' }}</strong>
+                </div>
+                <div>
+                    <span>Lokasi Penugasan</span>
+                    <strong>{{ $lokasi_penugasan }}</strong>
+                </div>
+                <div>
+                    <span>Status Jadwal</span>
+                    <strong class="{{ $status_jadwal === 'Belum diterbitkan' ? 'is-unpublished' : 'is-published' }}">
+                        {{ $status_jadwal }}
+                    </strong>
+                </div>
+            </div>
+
+            @if ($status_jadwal === 'Belum diterbitkan')
+                <div class="operator-schedule-notice" role="status">
+                    <i class="fa-solid fa-circle-info"></i>
+                    Jadwal untuk {{ $periode->locale('id')->translatedFormat('F Y') }} belum diterbitkan.
+                </div>
+            @endif
+        </section>
+
+        <section class="operator-schedule-summary" aria-label="Ringkasan jadwal">
+            @foreach (['I' => 'Shift I', 'II' => 'Shift II', 'III' => 'Shift III', 'L' => 'Hari libur'] as $kode => $label)
+                <article class="operator-summary-card shift-{{ strtolower($kode) }}">
+                    <span>{{ $label }}</span>
+                    <strong>{{ $jumlah_shift[$kode] }}</strong>
+                    <small>{{ $kode === 'L' ? 'hari' : 'jadwal' }}</small>
+                </article>
+            @endforeach
+            <article class="operator-summary-card">
+                <span>Total hari kerja</span>
+                <strong>{{ $jumlah_hari_kerja }}</strong>
+                <small>hari</small>
+            </article>
+            <article class="operator-summary-card">
+                <span>Total jam kerja terjadwal</span>
+                <strong>{{ number_format($total_jam_kerja, 2, ',', '.') }}</strong>
+                <small>jam</small>
+            </article>
+        </section>
+
+        <section class="operator-schedule-panel">
+            <div class="operator-schedule-table-heading">
+                <div>
+                    <h2>Rincian jadwal bulanan</h2>
+                    <p>{{ $periode->locale('id')->translatedFormat('F Y') }}</p>
+                </div>
+                <div class="operator-schedule-legend" aria-label="Keterangan warna shift">
+                    <span><b class="shift-i">I</b> Shift I</span>
+                    <span><b class="shift-ii">II</b> Shift II</span>
+                    <span><b class="shift-iii">III</b> Shift III</span>
+                    <span><b class="shift-l">L</b> Libur</span>
+                </div>
+            </div>
+
+            <div class="operator-schedule-table-scroll">
+                <table class="operator-schedule-table">
+                    <thead>
+                        <tr>
+                            <th>Tanggal / Hari</th>
+                            <th>Kode Shift</th>
+                            <th>Jam Masuk</th>
+                            <th>Jam Pulang</th>
+                            <th>Lokasi</th>
+                            <th>Keterangan</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($hari as $item)
+                            @php
+                                $kelasShift = $item['kode_shift']
+                                    ? 'shift-' . strtolower($item['kode_shift'])
+                                    : 'is-empty';
+                            @endphp
+                            <tr>
+                                <td>
+                                    <strong>{{ $item['tanggal']->format('d') }}</strong>
+                                    <span>{{ $item['tanggal']->locale('id')->translatedFormat('l') }}</span>
+                                </td>
+                                <td>
+                                    @if ($item['kode_shift'])
+                                        <span class="operator-shift-code {{ $kelasShift }}">{{ $item['kode_shift'] }}</span>
+                                    @else
+                                        <span class="operator-shift-code is-empty">-</span>
+                                    @endif
+                                </td>
+                                <td>{{ $item['jam_masuk'] ?? '-' }}</td>
+                                <td>
+                                    @if ($item['jam_pulang'])
+                                        {{ $item['jam_pulang'] }}@if ($item['melewati_tengah_malam']) <small>(+1 hari)</small>@endif
+                                    @else
+                                        -
+                                    @endif
+                                </td>
+                                <td>{{ $item['lokasi'] ?? '-' }}</td>
+                                <td class="operator-schedule-note">
+                                    @if ($item['is_pengganti'])
+                                        <strong><i class="fa-solid fa-right-left"></i> Tugas pengganti</strong>
+                                        <span>Untuk {{ $item['operator_asli'] ?? 'operator lain' }}</span>
+                                        @if ($item['alasan_pengganti'])
+                                            <span>{{ $item['alasan_pengganti'] }}</span>
+                                        @endif
+                                    @endif
+                                    @if ($item['keterangan'])
+                                        <span>{{ $item['keterangan'] }}</span>
+                                    @endif
+                                    @if (! $item['is_pengganti'] && ! $item['keterangan'])
+                                        -
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </section>
+@endsection

@@ -183,6 +183,17 @@ class JadwalShiftController extends Controller
             ]);
         }
 
+        $detailSaatIni = $schedule->details()->whereDate('tanggal', $tanggal)->first();
+        $adaPergantian = $schedule->pergantians()
+            ->whereDate('tanggal', $tanggal)
+            ->exists();
+
+        if ($adaPergantian && $detailSaatIni?->kode_shift !== $data['kode_shift']) {
+            throw ValidationException::withMessages([
+                'kode_shift' => 'Shift tidak dapat diubah karena sudah ada operator pengganti pada tanggal tersebut.',
+            ]);
+        }
+
         if (
             $data['kode_shift'] !== 'L'
             && ! $this->jadwalShiftService->hasMasterShift(

@@ -5,8 +5,11 @@ namespace Tests\Feature;
 use App\Models\Absensi;
 use App\Models\Divisi;
 use App\Models\Jabatan;
+use App\Models\JadwalOperator;
+use App\Models\JadwalOperatorDetail;
 use App\Models\MasterJamKerja;
 use App\Models\Pegawai;
+use App\Models\PergantianOperator;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -315,7 +318,9 @@ class AbsensiOutsideOfficeTest extends TestCase
     public function test_attendance_is_open_on_a_regular_workday(): void
     {
         [$user, $pegawai] = $this->createPegawai();
-        $pegawai->update(['jenis_pegawai' => 'operator', 'shift_operator' => 1]);
+        $pegawai->update(['jenis_pegawai' => 'operator']);
+        $this->createOperatorShiftAssignment($pegawai, '2026-09-28', 'I');
+        $this->createOperatorShiftMasterSchedule($pegawai, 1);
         Carbon::setTestNow('2026-09-28 08:00:00');
 
         try {
@@ -363,10 +368,11 @@ class AbsensiOutsideOfficeTest extends TestCase
         }
     }
 
-    public function test_operator_cannot_submit_a_shift_other_than_the_one_assigned_by_admin(): void
+    public function test_operator_cannot_submit_a_shift_other_than_the_one_assigned_by_atasan(): void
     {
         [$user, $pegawai] = $this->createPegawai();
-        $pegawai->update(['jenis_pegawai' => 'operator', 'shift_operator' => 1]);
+        $pegawai->update(['jenis_pegawai' => 'operator']);
+        $this->createOperatorShiftAssignment($pegawai, '2026-09-28', 'I');
         Carbon::setTestNow('2026-09-28 08:00:00');
 
         try {
@@ -376,7 +382,7 @@ class AbsensiOutsideOfficeTest extends TestCase
                     'status' => 'shift_2',
                 ]))
                 ->assertRedirect(route('pegawai.absensi.index'))
-                ->assertSessionHas('error', 'Status presensi tidak sesuai dengan jenis pegawai atau shift yang ditetapkan.');
+                ->assertSessionHas('error', 'Status presensi tidak sesuai dengan jadwal shift yang ditetapkan Atasan.');
 
             $this->assertDatabaseMissing('absensis', ['pegawai_id' => $pegawai->id]);
         } finally {
@@ -482,19 +488,9 @@ class AbsensiOutsideOfficeTest extends TestCase
     {
         Storage::fake('public');
         [$user, $pegawai] = $this->createPegawai();
-        $pegawai->update(['jenis_pegawai' => 'operator', 'shift_operator' => 1]);
-        MasterJamKerja::create([
-            'hari' => 'Kerja',
-            'jenis_jadwal' => 'shift',
-            'nomor_shift' => 1,
-            'jam_masuk' => '07:30:00',
-            'jam_pulang' => '16:00:00',
-            'toleransi_menit' => 15,
-            'jam_buka_absen_masuk' => '00:00:00',
-            'batas_absen_masuk' => '23:59:00',
-            'jam_buka_absen_pulang' => '00:00:00',
-            'jam_tutup_absen_pulang' => '23:59:00',
-        ]);
+        $pegawai->update(['jenis_pegawai' => 'operator']);
+        $this->createOperatorShiftAssignment($pegawai, '2026-09-28', 'I');
+        $this->createOperatorShiftMasterSchedule($pegawai, 1);
         Carbon::setTestNow('2026-09-28 08:00:00');
 
         try {
@@ -516,18 +512,57 @@ class AbsensiOutsideOfficeTest extends TestCase
         }
     }
 
+    public function test_operator_attendance_uses_the_replaced_operator_shift(): void
+    {
+        [, $operatorAsli] = $this->createPegawai();
+        $operatorAsli->update(['jenis_pegawai' => 'operator']);
+        $penggantiUser = User::create([
+            'name' => 'Operator Pengganti',
+            'email' => 'operator.pengganti.absensi@example.test',
+            'password' => bcrypt('password'),
+            'role' => 'pegawai',
+        ]);
+        $operatorPengganti = Pegawai::create([
+            'user_id' => $penggantiUser->id,
+            'nama' => 'Operator Pengganti',
+            'jenis_pegawai' => 'operator',
+            'jabatan_id' => $operatorAsli->jabatan_id,
+            'status' => 'aktif',
+        ]);
+        $jadwal = $this->createOperatorShiftAssignment($operatorAsli, '2026-09-28', 'II');
+        PergantianOperator::create([
+            'jadwal_operator_id' => $jadwal->id,
+            'operator_asli_id' => $operatorAsli->id,
+            'operator_pengganti_id' => $operatorPengganti->id,
+            'dicatat_oleh' => $jadwal->atasan_id,
+            'tanggal' => '2026-09-28',
+            'shift_digantikan' => 'II',
+            'alasan' => 'Operator asli berhalangan.',
+        ]);
+        $this->createOperatorShiftMasterSchedule($operatorPengganti, 2);
+        Carbon::setTestNow('2026-09-28 08:00:00');
+
+        try {
+            $this->actingAs($penggantiUser)
+                ->get(route('pegawai.absensi.index'))
+                ->assertOk()
+                ->assertSee('value="shift_2"', false)
+                ->assertSee('Shift 2 (Operator)')
+                ->assertDontSee('value="shift_1"', false);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
     public function test_shift_three_attendance_can_be_completed_after_midnight(): void
     {
         Storage::fake('public');
         [$user, $pegawai] = $this->createPegawai();
-        $pegawai->update(['jenis_pegawai' => 'operator', 'shift_operator' => 3]);
-        MasterJamKerja::create([
-            'hari' => 'Senin',
-            'jenis_jadwal' => 'shift',
-            'nomor_shift' => 3,
+        $pegawai->update(['jenis_pegawai' => 'operator']);
+        $this->createOperatorShiftAssignment($pegawai, '2026-09-28', 'III');
+        $this->createOperatorShiftMasterSchedule($pegawai, 3, 'Senin', [
             'jam_masuk' => '23:00:00',
             'jam_pulang' => '07:00:00',
-            'toleransi_menit' => 15,
             'jam_buka_absen_masuk' => '22:00:00',
             'batas_absen_masuk' => '23:30:00',
             'jam_buka_absen_pulang' => '06:30:00',
@@ -875,6 +910,61 @@ class AbsensiOutsideOfficeTest extends TestCase
             'jam_buka_absen_pulang' => '00:00:00',
             'jam_tutup_absen_pulang' => '23:59:00',
         ]);
+    }
+
+    private function createOperatorShiftAssignment(Pegawai $pegawai, string $date, string $shift): JadwalOperator
+    {
+        $tanggal = Carbon::parse($date);
+        $atasanUser = User::create([
+            'name' => 'Atasan Shift ' . $pegawai->id,
+            'email' => 'atasan.shift.' . $pegawai->id . '@contoh.test',
+            'password' => bcrypt('password'),
+            'role' => 'atasan',
+        ]);
+        $atasan = Pegawai::create([
+            'user_id' => $atasanUser->id,
+            'nama' => 'Atasan Shift ' . $pegawai->id,
+            'jabatan_id' => $pegawai->jabatan_id,
+            'status' => 'aktif',
+        ]);
+        $jadwal = JadwalOperator::create([
+            'atasan_id' => $atasan->id,
+            'pegawai_id' => $pegawai->id,
+            'lokasi_ipa' => 'bacang',
+            'bulan' => $tanggal->month,
+            'tahun' => $tanggal->year,
+            'status' => 'published',
+            'published_at' => now(),
+            'jam_lembur' => 0,
+        ]);
+        JadwalOperatorDetail::create([
+            'jadwal_operator_id' => $jadwal->id,
+            'tanggal' => $date,
+            'kode_shift' => $shift,
+        ]);
+
+        return $jadwal;
+    }
+
+    private function createOperatorShiftMasterSchedule(
+        Pegawai $pegawai,
+        int $shift,
+        string $day = 'Kerja',
+        array $overrides = []
+    ): void {
+        MasterJamKerja::create(array_merge([
+            'jabatan_id' => $pegawai->jabatan_id,
+            'hari' => $day,
+            'jenis_jadwal' => 'shift',
+            'nomor_shift' => $shift,
+            'jam_masuk' => '07:30:00',
+            'jam_pulang' => '16:00:00',
+            'toleransi_menit' => 15,
+            'jam_buka_absen_masuk' => '00:00:00',
+            'batas_absen_masuk' => '23:59:00',
+            'jam_buka_absen_pulang' => '00:00:00',
+            'jam_tutup_absen_pulang' => '23:59:00',
+        ], $overrides));
     }
 
     private function setAttendanceWindows(array $values): void

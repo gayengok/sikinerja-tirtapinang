@@ -216,6 +216,39 @@ class AtasanJadwalShiftTest extends TestCase
         $this->assertSame('revised', $schedule->fresh()->status);
     }
 
+    public function test_replacement_shift_must_match_the_original_operators_assignment(): void
+    {
+        [$atasanUser, $atasan, $operator] = $this->createAtasanWithOperator('shift-pengganti-tidak-cocok');
+        $replacement = $this->createOperator($atasan, $operator->jabatan_id, 'operator-shift-pengganti-tidak-cocok');
+        $schedule = JadwalOperator::create([
+            'atasan_id' => $atasan->id,
+            'pegawai_id' => $operator->id,
+            'lokasi_ipa' => 'pedindang',
+            'bulan' => 12,
+            'tahun' => 2026,
+            'status' => 'published',
+            'jam_lembur' => 0,
+        ]);
+        JadwalOperatorDetail::create([
+            'jadwal_operator_id' => $schedule->id,
+            'tanggal' => '2026-12-01',
+            'kode_shift' => 'I',
+        ]);
+
+        $this->actingAs($atasanUser)
+            ->from(route('atasan.jadwal-shift.index'))
+            ->post(route('atasan.jadwal-shift.replacement.store', $schedule), [
+                'tanggal' => '2026-12-01',
+                'shift_digantikan' => 'II',
+                'operator_pengganti_id' => $replacement->id,
+                'alasan' => 'Shift tidak sesuai.',
+            ])
+            ->assertRedirect(route('atasan.jadwal-shift.index'))
+            ->assertSessionHasErrors('shift_digantikan');
+
+        $this->assertDatabaseCount('pergantian_operator', 0);
+    }
+
     public function test_replacement_must_be_allowed_at_the_schedule_ipa(): void
     {
         [$atasanUser, $atasan, $operator] = $this->createAtasanWithOperator('lokasi-pengganti');
@@ -300,6 +333,17 @@ class AtasanJadwalShiftTest extends TestCase
             'aksi' => 'replacement_updated',
         ]);
         $this->assertSame('revised', $schedule->fresh()->status);
+
+        $this->actingAs($atasanUser)
+            ->from(route('atasan.jadwal-shift.index'))
+            ->put(route('atasan.jadwal-shift.cell', $schedule), [
+                'tanggal' => '2026-12-01',
+                'kode_shift' => 'II',
+            ])
+            ->assertRedirect(route('atasan.jadwal-shift.index'))
+            ->assertSessionHasErrors('kode_shift');
+
+        $this->assertSame('I', $schedule->details()->whereDate('tanggal', '2026-12-01')->value('kode_shift'));
     }
 
     public function test_pdf_and_excel_exports_are_available_only_for_authorized_operator_team(): void
@@ -397,7 +441,6 @@ class AtasanJadwalShiftTest extends TestCase
             'jabatan_id' => $jabatanId,
             'atasan_id' => $atasan->id,
             'jenis_pegawai' => 'operator',
-            'shift_operator' => 1,
             'status' => 'aktif',
         ]);
     }

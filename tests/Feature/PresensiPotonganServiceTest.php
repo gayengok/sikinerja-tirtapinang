@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\Absensi;
 use App\Models\Divisi;
 use App\Models\Jabatan;
+use App\Models\JadwalOperator;
+use App\Models\JadwalOperatorDetail;
 use App\Models\MasterJenisPotongan;
 use App\Models\MasterJamKerja;
 use App\Models\Pegawai;
@@ -198,7 +200,8 @@ class PresensiPotonganServiceTest extends TestCase
 
         try {
             [$pegawai, $periode] = $this->createPayrollData('2026-09-28', '2026-09-28');
-            $pegawai->update(['jenis_pegawai' => 'operator', 'shift_operator' => 3]);
+            $pegawai->update(['jenis_pegawai' => 'operator']);
+            $this->createPublishedOperatorShift($pegawai, '2026-09-28', 'III');
             MasterJamKerja::create([
                 'jabatan_id' => $pegawai->jabatan_id,
                 'hari' => 'Senin',
@@ -274,5 +277,37 @@ class PresensiPotonganServiceTest extends TestCase
                 'toleransi_menit' => 0,
             ]);
         }
+    }
+
+    private function createPublishedOperatorShift(Pegawai $pegawai, string $date, string $shift): void
+    {
+        $tanggal = Carbon::parse($date);
+        $atasanUser = User::create([
+            'name' => 'Atasan Shift',
+            'email' => 'atasan.shift.potongan@example.test',
+            'password' => bcrypt('password'),
+            'role' => 'atasan',
+        ]);
+        $atasan = Pegawai::create([
+            'user_id' => $atasanUser->id,
+            'nama' => 'Atasan Shift',
+            'jabatan_id' => $pegawai->jabatan_id,
+            'status' => 'aktif',
+        ]);
+        $jadwal = JadwalOperator::create([
+            'atasan_id' => $atasan->id,
+            'pegawai_id' => $pegawai->id,
+            'lokasi_ipa' => 'bacang',
+            'bulan' => $tanggal->month,
+            'tahun' => $tanggal->year,
+            'status' => 'published',
+            'published_at' => now(),
+            'jam_lembur' => 0,
+        ]);
+        JadwalOperatorDetail::create([
+            'jadwal_operator_id' => $jadwal->id,
+            'tanggal' => $date,
+            'kode_shift' => $shift,
+        ]);
     }
 }

@@ -28,6 +28,10 @@ class PresensiPotonganService
     private const EXEMPT_STATUSES = ['izin', 'sakit', 'cuti', 'dinas_luar'];
     private const PRESENT_STATUSES = ['hadir', 'shift_1', 'shift_2', 'shift_3'];
 
+    public function __construct(
+        private readonly JadwalShiftOperatorService $jadwalShiftOperatorService
+    ) {}
+
     public function syncForPegawai(Pegawai $pegawai, PeriodePenilaian $periode): void
     {
         $pegawai->loadMissing('jabatan');
@@ -62,7 +66,15 @@ class PresensiPotonganService
             }
 
             $absensi = $absensis->get($tanggal->toDateString());
-            if (! $absensi && ($pegawai->jenis_pegawai ?? 'pegawai') === 'operator' && ! $pegawai->shift_operator) {
+            if (
+                ! $absensi
+                && ($pegawai->jenis_pegawai ?? 'pegawai') === 'operator'
+                && ! in_array(
+                    $this->jadwalShiftOperatorService->statusPadaTanggal($pegawai, $tanggal),
+                    ['shift_1', 'shift_2', 'shift_3'],
+                    true
+                )
+            ) {
                 continue;
             }
             $jadwal = $absensi
@@ -157,8 +169,12 @@ class PresensiPotonganService
         Pegawai $pegawai,
         Carbon $tanggal
     ): ?MasterJamKerja {
-        if (($pegawai->jenis_pegawai ?? 'pegawai') !== 'operator') {
-            return $this->jadwalUntukTanggal($jadwalKerja, $pegawai, $tanggal, 'hadir');
+        if (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator') {
+            $statusShift = $this->jadwalShiftOperatorService->statusPadaTanggal($pegawai, $tanggal);
+
+            return $statusShift && $statusShift !== 'L'
+                ? $this->jadwalUntukTanggal($jadwalKerja, $pegawai, $tanggal, $statusShift)
+                : null;
         }
 
         return $this->jadwalUntukTanggal($jadwalKerja, $pegawai, $tanggal, 'hadir');

@@ -19,6 +19,7 @@
     const replacementTitle = document.getElementById('replacementDialogTitle');
     let replacementShiftMap = {};
     let existingReplacements = {};
+    let replacementOperatorChanged = false;
 
     const updateReplacementShift = () => {
         if (
@@ -55,13 +56,22 @@
         const operatorSelect = replacementForm instanceof HTMLFormElement
             ? replacementForm.querySelector('[name="operator_pengganti_id"]')
             : null;
-        if (operatorSelect instanceof HTMLSelectElement) {
+        if (operatorSelect instanceof HTMLSelectElement && !replacementOperatorChanged) {
             operatorSelect.value = existing?.operator_id || '';
         }
     };
 
     if (replacementDate instanceof HTMLInputElement) {
         replacementDate.addEventListener('change', updateReplacementShift);
+    }
+
+    if (replacementForm instanceof HTMLFormElement) {
+        const operatorSelect = replacementForm.querySelector('[name="operator_pengganti_id"]');
+        if (operatorSelect instanceof HTMLSelectElement) {
+            operatorSelect.addEventListener('change', () => {
+                replacementOperatorChanged = true;
+            });
+        }
     }
 
     document.addEventListener('click', (event) => {
@@ -119,6 +129,7 @@
                 Array.from(replacementSelect.options).forEach((option) => {
                     option.disabled = option.value === replacementButton.dataset.operatorId;
                 });
+                replacementOperatorChanged = false;
                 replacementSelect.value = '';
                 replacementShiftMap = JSON.parse(replacementButton.dataset.shiftMap || '{}');
                 existingReplacements = JSON.parse(replacementButton.dataset.replacementMap || '{}');

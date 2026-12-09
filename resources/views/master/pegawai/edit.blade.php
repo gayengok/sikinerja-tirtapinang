@@ -185,24 +185,7 @@
                         @error('jenis_pegawai')
                             <small class="edit-error">{{ $message }}</small>
                         @enderror
-                        <small class="edit-help">Operator memakai peran akun Pegawai dan menggunakan jadwal shift.</small>
-                    </div>
-                    <div class="master-edit-field" id="operatorShiftField"
-                        @if (old('jenis_pegawai', $pegawai->jenis_pegawai ?? 'pegawai') !== 'operator') hidden @endif>
-                        <label for="shift_operator">Shift Operator <em>*</em></label>
-                        <select name="shift_operator" id="shift_operator" class="@error('shift_operator') invalid @enderror"
-                            @required(old('jenis_pegawai', $pegawai->jenis_pegawai ?? 'pegawai') === 'operator')>
-                            <option value="">-- Pilih Shift --</option>
-                            @foreach (\App\Models\Pegawai::SHIFT_OPERATOR as $nomorShift => $labelShift)
-                                <option value="{{ $nomorShift }}"
-                                    @selected((string) old('shift_operator', $pegawai->shift_operator) === (string) $nomorShift)>
-                                    {{ $labelShift }}
-                                </option>
-                            @endforeach
-                        </select>
-                        @error('shift_operator')
-                            <small class="edit-error">{{ $message }}</small>
-                        @enderror
+                        <small class="edit-help">Jadwal shift operator diatur oleh Atasan melalui menu Jadwal Shift.</small>
                     </div>
                     <div class="master-edit-field" id="operatorIpaField"
                         @if (old('jenis_pegawai', $pegawai->jenis_pegawai ?? 'pegawai') !== 'operator') hidden @endif>
@@ -307,21 +290,16 @@
                 atasan = document.getElementById('atasan_id'),
                 role = document.getElementById('role'),
                 jenisPegawai = document.getElementById('jenis_pegawai'),
-                shiftOperator = document.getElementById('shift_operator'),
-                operatorShiftField = document.getElementById('operatorShiftField'),
                 operatorIpaField = document.getElementById('operatorIpaField');
 
             function applyEmployeeType() {
                 const isOperator = jenisPegawai.value === 'operator';
-                operatorShiftField.hidden = !isOperator;
                 operatorIpaField.hidden = !isOperator;
-                shiftOperator.required = isOperator;
                 Array.from(role.options).forEach(function(option) {
                     option.disabled = isOperator && option.value !== 'pegawai';
                 });
                 if (isOperator) role.value = 'pegawai';
                 if (!isOperator) {
-                    shiftOperator.value = '';
                     operatorIpaField.querySelectorAll('input[type="checkbox"]').forEach(function(input) {
                         input.checked = false;
                     });

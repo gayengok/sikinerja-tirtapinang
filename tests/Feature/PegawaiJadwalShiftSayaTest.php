@@ -164,7 +164,6 @@ class PegawaiJadwalShiftSayaTest extends TestCase
             'jabatan_id' => $atasan->jabatan_id,
             'atasan_id' => $atasan->id,
             'jenis_pegawai' => $jenis,
-            'shift_operator' => $jenis === 'operator' ? 1 : null,
             'status' => 'aktif',
         ]);
 

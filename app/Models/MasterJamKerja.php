@@ -86,11 +86,7 @@ class MasterJamKerja extends Model
         $jenisJadwal = isset($shiftMatch[1]) || $pegawai->jenis_pegawai === 'operator'
             ? 'shift'
             : 'normal';
-        $nomorShift = isset($shiftMatch[1])
-            ? (int) $shiftMatch[1]
-            : ($pegawai->jenis_pegawai === 'operator' && $pegawai->shift_operator
-                ? (int) $pegawai->shift_operator
-                : null);
+        $nomorShift = isset($shiftMatch[1]) ? (int) $shiftMatch[1] : null;
 
         foreach (array_unique([$hari, 'Kerja']) as $hariJadwal) {
             $jadwalHari = $jadwals

@@ -100,7 +100,6 @@ class PegawaiController extends Controller
                 'nama' => $validated['nama'],
                 'nip' => $validated['nip'] ?? null,
                 'jenis_pegawai' => $validated['jenis_pegawai'],
-                'shift_operator' => $this->shiftOperator($validated),
                 'lokasi_ipa_diizinkan' => $this->lokasiIpaDiizinkan($validated),
                 'jabatan_id' => $validated['jabatan_id'],
                 'lokasi_kantor' => $validated['lokasi_kantor'],
@@ -155,7 +154,6 @@ class PegawaiController extends Controller
                 'nama' => $validated['nama'],
                 'nip' => $validated['nip'] ?? null,
                 'jenis_pegawai' => $validated['jenis_pegawai'],
-                'shift_operator' => $this->shiftOperator($validated),
                 'lokasi_ipa_diizinkan' => $this->lokasiIpaDiizinkan($validated),
                 'jabatan_id' => $validated['jabatan_id'],
                 'lokasi_kantor' => $validated['lokasi_kantor'],
@@ -222,11 +220,6 @@ class PegawaiController extends Controller
                 },
             ],
             'jenis_pegawai' => ['required', Rule::in(array_keys(Pegawai::JENIS_PEGAWAI))],
-            'shift_operator' => [
-                'nullable',
-                'required_if:jenis_pegawai,operator',
-                Rule::in(array_keys(Pegawai::SHIFT_OPERATOR)),
-            ],
             'lokasi_ipa_diizinkan' => [
                 'nullable',
                 'required_if:jenis_pegawai,operator',
@@ -309,8 +302,6 @@ class PegawaiController extends Controller
             'role.in' => 'Role yang dipilih tidak valid.',
             'jenis_pegawai.required' => 'Jenis pegawai wajib dipilih.',
             'jenis_pegawai.in' => 'Jenis pegawai yang dipilih tidak valid.',
-            'shift_operator.required_if' => 'Shift kerja wajib dipilih untuk Operator.',
-            'shift_operator.in' => 'Shift Operator yang dipilih tidak valid.',
             'lokasi_ipa_diizinkan.required_if' => 'Pilih minimal satu lokasi IPA untuk Operator.',
             'lokasi_ipa_diizinkan.min' => 'Pilih minimal satu lokasi IPA untuk Operator.',
             'lokasi_ipa_diizinkan.max' => 'Operator hanya dapat ditempatkan pada dua lokasi IPA.',
@@ -336,13 +327,6 @@ class PegawaiController extends Controller
         $validated['lokasi_kantor'] = $validated['lokasi_absensi_kantor'][0];
 
         return $validated;
-    }
-
-    private function shiftOperator(array $validated): ?int
-    {
-        return $validated['jenis_pegawai'] === 'operator'
-            ? (int) $validated['shift_operator']
-            : null;
     }
 
     private function lokasiIpaDiizinkan(array $validated): ?array

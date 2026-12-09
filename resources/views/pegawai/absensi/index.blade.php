@@ -313,10 +313,12 @@
                                             Hadir (Bekerja Normal)
                                         </option>
                                     @endif
-                                    @if (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator' && $pegawai->shift_operator)
-                                        <option value="shift_{{ $pegawai->shift_operator }}" @selected($statusAbsensiAwal === 'shift_' . $pegawai->shift_operator)>
-                                            {{ \App\Models\Pegawai::SHIFT_OPERATOR[$pegawai->shift_operator] ?? 'Shift ' . $pegawai->shift_operator }} (Operator)
+                                    @if (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator' && $operatorShiftStatus && $operatorShiftStatus !== 'L')
+                                        <option value="{{ $operatorShiftStatus }}" @selected($statusAbsensiAwal === $operatorShiftStatus)>
+                                            {{ str_replace('_', ' ', ucfirst($operatorShiftStatus)) }} (Operator)
                                         </option>
+                                    @elseif (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator')
+                                        <option value="" selected disabled>Jadwal shift belum tersedia</option>
                                     @endif
                                     @if (($pegawai->jenis_pegawai ?? 'pegawai') !== 'operator')
                                         <option value="dinas_luar" @selected($statusAbsensiAwal === 'dinas_luar')>
@@ -327,8 +329,8 @@
                                         Izin
                                     </option>
                                 </select>
-                                @if (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator' && ! $pegawai->shift_operator)
-                                    <small class="field-error">Shift kerja belum ditetapkan. Silakan hubungi Admin.</small>
+                                @if (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator' && ! $operatorShiftStatus)
+                                    <small class="field-error">Jadwal shift tanggal ini belum diterbitkan oleh Atasan.</small>
                                 @endif
                                 @if ($absensiMasukHariIni)
                                     <input type="hidden" name="status" value="{{ $statusAbsensiAwal }}">
@@ -345,7 +347,7 @@
                                     <i class="fa-solid fa-shield-halved"></i>
                                     <span>
                                         @if (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator')
-                                            Presensi operator menggunakan shift yang telah ditetapkan Admin.
+                                            Presensi operator menggunakan shift pada jadwal harian yang diterbitkan Atasan.
                                         @else
                                             Pilih Hadir (Bekerja Di Luar) untuk presensi di luar area kantor.
                                             Koordinat GPS dan foto tetap dicatat untuk verifikasi.

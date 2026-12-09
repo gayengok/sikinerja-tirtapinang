@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Absensi;
 use App\Models\MasterJamKerja;
 use App\Models\Pegawai;
+use App\Services\JadwalShiftOperatorService;
 use App\Support\HariLibur;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -16,6 +17,10 @@ use RuntimeException;
 class AbsensiController extends Controller
 {
     private const MAX_GPS_ACCURACY = 25;
+
+    public function __construct(
+        private readonly JadwalShiftOperatorService $jadwalShiftOperatorService
+    ) {}
 
     public function index(Request $request)
     {
@@ -67,10 +72,22 @@ class AbsensiController extends Controller
             ->whereDate('tanggal', $tanggalPresensi->toDateString())
             ->where('status', 'cuti')
             ->exists();
+        $operatorShiftStatus = ($pegawai->jenis_pegawai ?? 'pegawai') === 'operator'
+            ? $this->jadwalShiftOperatorService->statusPadaTanggal($pegawai, $tanggalPresensi)
+            : null;
+        if ($operatorShiftStatus === 'L') {
+            $operatorShiftStatus = null;
+        }
         $statusAwal = ($pegawai->jenis_pegawai ?? 'pegawai') === 'operator'
-            ? ($pegawai->shift_operator ? 'shift_' . $pegawai->shift_operator : 'shift_1')
+            ? ($operatorShiftStatus && $operatorShiftStatus !== 'L' ? $operatorShiftStatus : '')
             : 'hadir';
         $statusAbsensiAwal = old('status', $absensiHariIni?->status ?? $statusAwal);
+        if (
+            ($pegawai->jenis_pegawai ?? 'pegawai') === 'operator'
+            && preg_match('/^shift_[1-3]$/', $statusAbsensiAwal)
+        ) {
+            $operatorShiftStatus = $statusAbsensiAwal;
+        }
         $hariLiburHariIni = HariLibur::detail($tanggalPresensi->toDateString());
         $jadwalKerjaHariIni = $this->jadwalKerjaUntukTanggal(
             $pegawai,
@@ -93,7 +110,8 @@ class AbsensiController extends Controller
             $tanggalPresensi,
             $waktuSekarang,
             $absensiMasukHariIni,
-            $absensiPulangHariIni
+            $absensiPulangHariIni,
+            $operatorShiftStatus
         );
         $attendanceCalendarMonth = $waktuSekarang->copy()->startOfMonth();
 
@@ -115,6 +133,7 @@ class AbsensiController extends Controller
             'tahun' => $tahun,
             'cutiHariIni' => $cutiHariIni,
             'statusAbsensiAwal' => $statusAbsensiAwal,
+            'operatorShiftStatus' => $operatorShiftStatus,
             'attendanceScheduleOptions' => $attendanceScheduleOptions,
             'hariLiburHariIni' => $hariLiburHariIni,
             'absensiMasukHariIni' => $absensiMasukHariIni,
@@ -146,18 +165,6 @@ class AbsensiController extends Controller
         $status = $request->validate([
             'status' => ['required', 'in:hadir,dinas_luar,shift_1,shift_2,shift_3,izin,alpa'],
         ])['status'];
-        if (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator' && ! $pegawai->shift_operator) {
-            return back()->with('error', 'Shift kerja Anda belum ditetapkan. Silakan hubungi Admin.');
-        }
-        if (
-            ($status === 'hadir' && ($pegawai->jenis_pegawai ?? 'pegawai') === 'operator')
-            || (str_starts_with($status, 'shift_') && (
-                ($pegawai->jenis_pegawai ?? 'pegawai') !== 'operator'
-                || (int) substr($status, 6) !== (int) $pegawai->shift_operator
-            ))
-        ) {
-            return back()->with('error', 'Status presensi tidak sesuai dengan jenis pegawai atau shift yang ditetapkan.');
-        }
         $tanggalAbsensi = $waktuSekarang->toDateString();
 
         if ($jenisPresensi === 'pulang' && $status === 'shift_3') {
@@ -166,6 +173,25 @@ class AbsensiController extends Controller
             if ($absensiShiftMalam) {
                 $tanggalAbsensi = Carbon::parse($absensiShiftMalam->tanggal)->toDateString();
             }
+        }
+
+        $isOperator = ($pegawai->jenis_pegawai ?? 'pegawai') === 'operator';
+        $operatorShiftStatus = $isOperator
+            ? $this->jadwalShiftOperatorService->statusPadaTanggal($pegawai, Carbon::parse($tanggalAbsensi))
+            : null;
+
+        if ($isOperator) {
+            if (! $operatorShiftStatus || $operatorShiftStatus === 'L') {
+                return back()->with('error', 'Jadwal shift pada tanggal ini belum ditetapkan atau diterbitkan oleh Atasan.');
+            }
+
+            if (
+                ! in_array($status, [$operatorShiftStatus, 'izin', 'alpa', 'dinas_luar'], true)
+            ) {
+                return back()->with('error', 'Status presensi tidak sesuai dengan jadwal shift yang ditetapkan Atasan.');
+            }
+        } elseif (str_starts_with($status, 'shift_')) {
+            return back()->with('error', 'Status presensi tidak sesuai dengan jenis pegawai Anda.');
         }
 
         if (app(\App\Services\Cuti\PresensiCutiService::class)->tanggalDisetujui($pegawai->id, $tanggalAbsensi, $tanggalAbsensi)) {
@@ -182,7 +208,7 @@ class AbsensiController extends Controller
         $jadwalKerja = $this->jadwalKerjaUntukTanggal(
             $pegawai,
             Carbon::parse($tanggalAbsensi),
-            $status
+            $isOperator ? $operatorShiftStatus : $status
         );
 
         if (! $jadwalKerja) {
@@ -448,6 +474,13 @@ class AbsensiController extends Controller
         Carbon $tanggal,
         string $status = 'hadir'
     ): ?MasterJamKerja {
+        if (
+            ($pegawai->jenis_pegawai ?? 'pegawai') === 'operator'
+            && ! preg_match('/^shift_[1-3]$/', $status)
+        ) {
+            $status = $this->jadwalShiftOperatorService->statusPadaTanggal($pegawai, $tanggal) ?? $status;
+        }
+
         return MasterJamKerja::untukPegawaiPadaTanggal($pegawai, $tanggal, $status);
     }
 
@@ -479,13 +512,14 @@ class AbsensiController extends Controller
         Carbon $tanggal,
         Carbon $waktuSekarang,
         bool $absensiMasukHariIni,
-        bool $absensiPulangHariIni
+        bool $absensiPulangHariIni,
+        ?string $operatorShiftStatus
     ): array {
         $options = [];
 
         $statuses = ($pegawai->jenis_pegawai ?? 'pegawai') === 'operator'
             ? array_filter([
-                $pegawai->shift_operator ? 'shift_' . $pegawai->shift_operator : null,
+                $operatorShiftStatus,
                 'izin',
                 'alpa',
             ])

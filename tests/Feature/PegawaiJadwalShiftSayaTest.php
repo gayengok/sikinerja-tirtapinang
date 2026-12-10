@@ -84,6 +84,29 @@ class PegawaiJadwalShiftSayaTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_operator_can_view_a_published_schedule_for_a_future_year(): void
+    {
+        $atasan = $this->createAtasan('tahun-depan');
+        [$operatorUser, $operator] = $this->createOperator($atasan, 'tahun-depan-operator');
+        $periode = Carbon::create(now()->year + 1, 2, 1);
+        $jadwal = $this->createJadwal($atasan, $operator, 'bacang', 'published', $periode);
+        JadwalOperatorDetail::create([
+            'jadwal_operator_id' => $jadwal->id,
+            'tanggal' => $periode->toDateString(),
+            'kode_shift' => 'I',
+        ]);
+
+        $this->actingAs($operatorUser)
+            ->get(route('pegawai.jadwal-shift-saya.index', [
+                'bulan' => $periode->month,
+                'tahun' => $periode->year,
+            ]))
+            ->assertOk()
+            ->assertSee('<option value="'.$periode->year.'" selected>', false)
+            ->assertSee('Published')
+            ->assertSee('IPA Bacang');
+    }
+
     public function test_published_replacement_shift_is_shown_for_the_replacement_operator(): void
     {
         $atasan = $this->createAtasan('pergantian');

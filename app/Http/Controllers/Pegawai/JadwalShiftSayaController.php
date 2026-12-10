@@ -49,7 +49,7 @@ class JadwalShiftSayaController extends Controller
         $pegawai->loadMissing('jabatan');
 
 
-        $yearOptions = range(now()->year, now()->year - 4);
+        $yearOptions = range(now()->year + 5, now()->year - 4);
 
         $filters = $request->validate([
             'bulan' => ['nullable', 'integer', 'between:1,12'],

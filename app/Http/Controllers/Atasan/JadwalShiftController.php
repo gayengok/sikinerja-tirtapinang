@@ -624,7 +624,7 @@ class JadwalShiftController extends Controller
 
     private function pageData(Request $request, Pegawai $atasan): array
     {
-        $yearOptions = range(now()->year, now()->year - 4);
+        $yearOptions = range(now()->year + 5, now()->year - 4);
         $operators = $this->activeOperators($atasan)
             ->with('jabatan')
             ->orderBy('nama')

@@ -10,6 +10,7 @@ use App\Models\MasterJamKerja;
 use App\Models\Pegawai;
 use App\Models\PergantianOperator;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -39,7 +40,7 @@ class AtasanJadwalShiftTest extends TestCase
             ->assertDontSee(route('atasan.jadwal-shift.index'), false);
     }
 
-    public function test_schedule_year_filter_lists_the_current_and_previous_four_years(): void
+    public function test_schedule_year_filter_lists_five_future_and_four_previous_years(): void
     {
         [$atasanUser] = $this->createAtasanWithOperator('tahun');
         $currentYear = now()->year;
@@ -48,11 +49,45 @@ class AtasanJadwalShiftTest extends TestCase
             ->get(route('atasan.jadwal-shift.index'));
 
         $response->assertOk();
-        foreach (range($currentYear, $currentYear - 4) as $year) {
+        foreach (range($currentYear + 5, $currentYear - 4) as $year) {
             $response->assertSee('<option value="'.$year.'"', false);
         }
         $response->assertSee('<option value="'.$currentYear.'" selected>', false);
+        $response->assertDontSee('<option value="'.($currentYear + 6).'"', false);
         $response->assertDontSee('<option value="'.($currentYear - 5).'"', false);
+    }
+
+    public function test_atasan_can_create_schedule_for_a_future_year(): void
+    {
+        [$atasanUser, $atasan, $operator] = $this->createAtasanWithOperator('tahun-depan');
+        $nextYear = now()->year + 1;
+
+        $this->actingAs($atasanUser)
+            ->get(route('atasan.jadwal-shift.index', [
+                'bulan' => 2,
+                'tahun' => $nextYear,
+            ]))
+            ->assertOk()
+            ->assertSee('<option value="'.$nextYear.'" selected>', false);
+
+        $this->post(route('atasan.jadwal-shift.store'), [
+            'pegawai_id' => $operator->id,
+            'lokasi_ipa' => 'bacang',
+            'bulan' => 2,
+            'tahun' => $nextYear,
+        ])->assertRedirect(route('atasan.jadwal-shift.index', [
+            'lokasi_ipa' => 'bacang',
+            'bulan' => 2,
+            'tahun' => $nextYear,
+        ]));
+
+        $schedule = JadwalOperator::query()
+            ->where('atasan_id', $atasan->id)
+            ->where('pegawai_id', $operator->id)
+            ->firstOrFail();
+
+        $this->assertSame($nextYear, $schedule->tahun);
+        $this->assertSame(Carbon::create($nextYear, 2, 1)->daysInMonth, $schedule->details()->count());
     }
 
     public function test_schedule_is_scoped_to_the_own_atasan_and_operator_team(): void

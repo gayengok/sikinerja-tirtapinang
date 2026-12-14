@@ -170,6 +170,79 @@ class RekapAbsensiController extends Controller
                 ->setFillType(Fill::FILL_SOLID)
                 ->getStartColor()->setRGB('F2F4F7');
 
+            $summaryStartRow = $row + 1;
+            foreach ($data['summaryItems'] as $index => [$label, $jumlah]) {
+                $summaryRow = $summaryStartRow + $index;
+                $sheet->mergeCells("A{$summaryRow}:E{$summaryRow}");
+                $sheet->setCellValue("A{$summaryRow}", $label);
+                $sheet->setCellValue("F{$summaryRow}", $jumlah);
+                $sheet->getStyle("A{$summaryRow}:F{$summaryRow}")
+                    ->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
+                $sheet->getStyle("F{$summaryRow}")
+                    ->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            }
+
+            $approvalRow = $summaryStartRow + count($data['summaryItems']) + 2;
+            $approvalColumns = [
+                'A' => 'D',
+                'E' => 'H',
+                'I' => 'M',
+            ];
+            for ($line = 0; $line <= 6; $line++) {
+                foreach ($approvalColumns as $startColumn => $endColumn) {
+                    $sheet->mergeCells(
+                        "{$startColumn}".($approvalRow + $line).":{$endColumn}".($approvalRow + $line)
+                    );
+                }
+            }
+            $approvalDate = $data['tanggalCetak']->copy()->locale('id')->translatedFormat('d F Y');
+            $sheet->setCellValue("A{$approvalRow}", 'Diketahui Oleh;');
+            $sheet->setCellValue("E{$approvalRow}", 'Diperiksa Oleh;');
+            $sheet->setCellValue("I{$approvalRow}", "Pangkal Pinang, {$approvalDate}");
+            $sheet->setCellValue('A'.($approvalRow + 1), 'Kabag.Umum & Keuangan');
+            $sheet->setCellValue('E'.($approvalRow + 1), 'Plt. Kasi Umum, Hukum & Personalia');
+            $sheet->setCellValue('I'.($approvalRow + 1), 'Dibuat Oleh;');
+            $sheet->setCellValue('I'.($approvalRow + 2), 'Pelaksana Adm Umum');
+            foreach ($approvalColumns as $startColumn => $endColumn) {
+                $sheet->getStyle("{$startColumn}".($approvalRow + 4).":{$endColumn}".($approvalRow + 4))
+                    ->getBorders()->getBottom()
+                    ->setBorderStyle(Border::BORDER_THIN)
+                    ->getColor()->setRGB('172033');
+            }
+            $sheet->setCellValue('A'.($approvalRow + 5), 'Amid Nurchaman, S.Kom');
+            $sheet->setCellValue('E'.($approvalRow + 5), 'Muzaki, S.E');
+            $sheet->setCellValue('I'.($approvalRow + 5), 'Rizky Arianto, S.H.');
+            $sheet->setCellValue('A'.($approvalRow + 6), 'NIK.690440068');
+            $sheet->setCellValue('E'.($approvalRow + 6), 'NIK.690440080');
+            $sheet->setCellValue('I'.($approvalRow + 6), 'NIK.690440100');
+            $sheet->getStyle("A{$approvalRow}:M".($approvalRow + 6))
+                ->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)
+                ->setVertical(Alignment::VERTICAL_CENTER)->setWrapText(true);
+            $sheet->getStyle("A{$approvalRow}:M".($approvalRow + 6))
+                ->getFont()->setSize(8);
+            $sheet->getStyle("A{$approvalRow}:M".($approvalRow + 1))
+                ->getFont()->setBold(true);
+
+            $directorRow = $approvalRow + 9;
+            foreach (range($directorRow, $directorRow + 5) as $line) {
+                $sheet->mergeCells("A{$line}:M{$line}");
+            }
+            $sheet->setCellValue("A{$directorRow}", 'Mengetahui / Menyetujui,');
+            $sheet->setCellValue('A'.($directorRow + 1), 'PERUMDA AIR MINUM TIRTA PINANG KOTA PANGKAL PINANG');
+            $sheet->setCellValue('A'.($directorRow + 2), 'Plt. Direktur');
+            $sheet->getStyle('A'.($directorRow + 4).':M'.($directorRow + 4))
+                ->getBorders()->getBottom()
+                ->setBorderStyle(Border::BORDER_THIN)
+                ->getColor()->setRGB('172033');
+            $sheet->setCellValue('A'.($directorRow + 5), 'Ir. M. Agus Salim, S.T., M.T.');
+            $sheet->getStyle("A{$directorRow}:M".($directorRow + 5))
+                ->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)
+                ->setVertical(Alignment::VERTICAL_CENTER)->setWrapText(true);
+            $sheet->getStyle("A{$directorRow}:M".($directorRow + 5))
+                ->getFont()->setSize(8);
+            $sheet->getStyle("A{$directorRow}:M".($directorRow + 2))
+                ->getFont()->setBold(true);
+
             foreach (range('A', 'M') as $column) {
                 $sheet->getColumnDimension($column)->setAutoSize(true);
             }
@@ -183,6 +256,11 @@ class RekapAbsensiController extends Controller
             $sheet->getRowDimension(6)->setRowHeight(20);
             $sheet->getRowDimension($headerRow)->setRowHeight(30);
             $sheet->getRowDimension($subHeaderRow)->setRowHeight(42);
+            $sheet->getRowDimension($approvalRow + 2)->setRowHeight(22);
+            $sheet->getRowDimension($approvalRow + 3)->setRowHeight(22);
+            $sheet->getRowDimension($approvalRow + 4)->setRowHeight(22);
+            $sheet->getRowDimension($directorRow + 3)->setRowHeight(18);
+            $sheet->getRowDimension($directorRow + 4)->setRowHeight(18);
             $sheet->freezePane('A10');
             if ($data['pegawais']->isNotEmpty()) {
                 $sheet->setAutoFilter("A{$headerRow}:M".($row - 1));
@@ -308,9 +386,29 @@ class RekapAbsensiController extends Controller
         $jumlahPegawaiDenganKategori = fn (string $attribute): int => $pegawais
             ->filter(fn (Pegawai $pegawai) => $pegawai->{$attribute} > 0)
             ->count();
+        $jumlahPegawaiTerlambat = $jumlahPegawaiDenganKategori('jumlah_terlambat');
+        $jumlahPegawaiTidakAbsenPagi = $jumlahPegawaiDenganKategori('jumlah_tidak_absen_pagi');
+        $jumlahPegawaiTidakAbsenPulang = $jumlahPegawaiDenganKategori('jumlah_tidak_absen_pulang');
+        $jumlahPegawaiTanpaKeterangan = $jumlahPegawaiDenganKategori('jumlah_tanpa_keterangan');
+        $jumlahPegawaiSakit = $jumlahPegawaiDenganKategori('jumlah_sakit');
+        $jumlahPegawaiIzin = $jumlahPegawaiDenganKategori('jumlah_izin');
+        $jumlahPegawaiCuti = $jumlahPegawaiDenganKategori('jumlah_cuti');
+        $jumlahPegawaiDinasLuar = $jumlahPegawaiDenganKategori('jumlah_dinas_luar');
+        $summaryItems = [
+            ['Jumlah Pegawai Terlambat', $jumlahPegawaiTerlambat],
+            ['Jumlah Pegawai Tidak Absen Pagi', $jumlahPegawaiTidakAbsenPagi],
+            ['Jumlah Pegawai Tidak Absen Pulang', $jumlahPegawaiTidakAbsenPulang],
+            ['Jumlah Pegawai Tanpa Keterangan', $jumlahPegawaiTanpaKeterangan],
+            ['Jumlah Pegawai Sakit', $jumlahPegawaiSakit],
+            ['Jumlah Pegawai Izin', $jumlahPegawaiIzin],
+            ['Jumlah Pegawai Cuti', $jumlahPegawaiCuti],
+            ['Jumlah Pegawai Dinas Luar', $jumlahPegawaiDinasLuar],
+            ['Jumlah Pegawai BIMTEK', 0],
+        ];
 
         return [
             'pegawais' => $pegawais,
+            'summaryItems' => $summaryItems,
             'bulan' => $bulan,
             'tahun' => $tahun,
             'tahunOptions' => $tahunOptions,
@@ -327,14 +425,14 @@ class RekapAbsensiController extends Controller
             'totalDinasLuar' => $pegawais->sum('jumlah_dinas_luar'),
             'totalTanpaKeterangan' => $pegawais->sum('jumlah_tanpa_keterangan'),
             'totalTidakMasuk' => $pegawais->sum('jumlah_tidak_masuk'),
-            'jumlahPegawaiTerlambat' => $jumlahPegawaiDenganKategori('jumlah_terlambat'),
-            'jumlahPegawaiTidakAbsenPagi' => $jumlahPegawaiDenganKategori('jumlah_tidak_absen_pagi'),
-            'jumlahPegawaiTidakAbsenPulang' => $jumlahPegawaiDenganKategori('jumlah_tidak_absen_pulang'),
-            'jumlahPegawaiIzin' => $jumlahPegawaiDenganKategori('jumlah_izin'),
-            'jumlahPegawaiSakit' => $jumlahPegawaiDenganKategori('jumlah_sakit'),
-            'jumlahPegawaiCuti' => $jumlahPegawaiDenganKategori('jumlah_cuti'),
-            'jumlahPegawaiDinasLuar' => $jumlahPegawaiDenganKategori('jumlah_dinas_luar'),
-            'jumlahPegawaiTanpaKeterangan' => $jumlahPegawaiDenganKategori('jumlah_tanpa_keterangan'),
+            'jumlahPegawaiTerlambat' => $jumlahPegawaiTerlambat,
+            'jumlahPegawaiTidakAbsenPagi' => $jumlahPegawaiTidakAbsenPagi,
+            'jumlahPegawaiTidakAbsenPulang' => $jumlahPegawaiTidakAbsenPulang,
+            'jumlahPegawaiIzin' => $jumlahPegawaiIzin,
+            'jumlahPegawaiSakit' => $jumlahPegawaiSakit,
+            'jumlahPegawaiCuti' => $jumlahPegawaiCuti,
+            'jumlahPegawaiDinasLuar' => $jumlahPegawaiDinasLuar,
+            'jumlahPegawaiTanpaKeterangan' => $jumlahPegawaiTanpaKeterangan,
             'tanggalCetak' => now(),
         ];
     }

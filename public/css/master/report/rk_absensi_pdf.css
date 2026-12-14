@@ -20,4 +20,18 @@
         .master-attendance-report__table tbody tr { page-break-inside: avoid; }
         .master-attendance-report__table tfoot th { background: #e5e7eb; }
         .master-attendance-report__empty { text-align: center !important; }
+        .report-closing { margin-top: 4px; }
+        .attendance-summary { width: 48%; margin-bottom: 6px; border-collapse: collapse; }
+        .attendance-summary tr { page-break-inside: avoid; }
+        .attendance-summary th, .attendance-summary td { padding: 2px 4px; text-align: left; }
+        .attendance-summary th { width: 82%; font-weight: normal; }
+        .attendance-summary td { text-align: right; }
+        .approval-table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: center; page-break-inside: avoid; }
+        .approval-table td { width: 33.33%; padding: 2px 4px; vertical-align: top; }
+        .approval-table strong, .approval-table span { display: block; }
+        .approval-table strong { font-weight: bold; }
+        .signature-space { height: 30px; margin: 0 12px; border-bottom: 1px solid #172033; }
+        .director-approval { margin-top: 10px; text-align: center; page-break-inside: avoid; }
+        .director-approval strong, .director-approval span { display: block; }
+        .director-approval .signature-space { width: 150px; margin: 0 auto; border: 0; }
         .printed { margin-top: 10px; text-align: right; color: #475569; }

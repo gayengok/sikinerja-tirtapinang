@@ -157,23 +157,21 @@
                     <div class="master-field">
                         <label>Lokasi Kantor untuk Absensi <em>*</em></label>
                         @php
-                            $lokasiAbsensiDipilih = old(
-                                'lokasi_absensi_kantor',
-                                [\App\Models\Pegawai::LOKASI_KANTOR_KOLOM_UTAMA]
-                            );
+                            $lokasiAbsensiDipilih = old('lokasi_absensi_kantor', [
+                                \App\Models\Pegawai::LOKASI_KANTOR_KOLOM_UTAMA,
+                            ]);
                         @endphp
                         <div class="lokasi-absensi-options">
                             @foreach (\App\Models\Pegawai::LOKASI_KANTOR as $id => $namaKantor)
                                 <label class="lokasi-absensi-option">
-                                    <input type="checkbox"
-                                        name="lokasi_absensi_kantor[]"
-                                        value="{{ $id }}"
+                                    <input type="checkbox" name="lokasi_absensi_kantor[]" value="{{ $id }}"
                                         {{ in_array($id, $lokasiAbsensiDipilih, true) ? 'checked' : '' }}>
                                     <span>{{ $namaKantor }}</span>
                                 </label>
                             @endforeach
                         </div>
-                        <small class="field-help">Pilih satu atau kedua lokasi yang diizinkan untuk absensi pegawai.</small>
+                        <small class="field-help">Pilih satu atau kedua lokasi yang diizinkan untuk absensi
+                            pegawai.</small>
                         @error('lokasi_absensi_kantor')
                             <small class="field-error">{{ $message }}</small>
                         @enderror
@@ -195,10 +193,10 @@
                         @error('jenis_pegawai')
                             <small class="field-error">{{ $message }}</small>
                         @enderror
-                        <small class="field-help">Jadwal shift operator diatur oleh Atasan melalui menu Jadwal Shift.</small>
+                        <small class="field-help">Jadwal shift operator diatur oleh Atasan melalui menu Jadwal
+                            Shift.</small>
                     </div>
-                    <div class="master-field" id="operatorIpaField"
-                        @if (old('jenis_pegawai', 'pegawai') !== 'operator') hidden @endif>
+                    <div class="master-field" id="operatorIpaField" @if (old('jenis_pegawai', 'pegawai') !== 'operator') hidden @endif>
                         <label>Lokasi IPA Operator <em>*</em></label>
                         @php
                             $lokasiIpaDipilih = old('lokasi_ipa_diizinkan', []);
@@ -292,9 +290,9 @@
 @endsection
 
 
-
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/pegawai/create.css') }}?v={{ filemtime(public_path('css/master/pegawai/create.css')) }}">
+    <link rel="stylesheet"
+        href="{{ asset('css/master/pegawai/create.css') }}?v={{ filemtime(public_path('css/master/pegawai/create.css')) }}">
 @endpush
 
 @push('scripts')

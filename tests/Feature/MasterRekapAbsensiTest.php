@@ -153,7 +153,14 @@ class MasterRekapAbsensiTest extends TestCase
             $this->assertSame(1, $worksheet->getCell('K10')->getValue());
             $this->assertSame(1, $worksheet->getCell('L10')->getValue());
             $this->assertSame(5, $worksheet->getCell('M10')->getValue());
-            $this->assertSame(11, $worksheet->getHighestRow());
+            $this->assertSame('Jumlah Pegawai Terlambat', $worksheet->getCell('A12')->getValue());
+            $this->assertSame(1, $worksheet->getCell('F12')->getValue());
+            $this->assertSame('Jumlah Pegawai BIMTEK', $worksheet->getCell('A20')->getValue());
+            $this->assertSame(0, $worksheet->getCell('F20')->getValue());
+            $this->assertSame('Diketahui Oleh;', $worksheet->getCell('A23')->getValue());
+            $this->assertSame('Amid Nurchaman, S.Kom', $worksheet->getCell('A28')->getValue());
+            $this->assertSame('Ir. M. Agus Salim, S.T., M.T.', $worksheet->getCell('A37')->getValue());
+            $this->assertSame(37, $worksheet->getHighestRow());
             $this->assertCount(1, $worksheet->getDrawingCollection());
         } finally {
             unlink($temporaryFile);

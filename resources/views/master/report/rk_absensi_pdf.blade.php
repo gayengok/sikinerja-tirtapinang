@@ -24,6 +24,7 @@
     </header>
 
     @include('master.report.partials.rk_absensi_table')
+    @include('master.report.partials.rk_absensi_approval')
     <p class="printed">Dicetak {{ $tanggalCetak->format('d-m-Y H:i') }}</p>
 </body>
 </html>

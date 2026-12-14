@@ -9,19 +9,14 @@
     <table class="brand">
         <tr>
             <td class="brand-logo"><img src="{{ $logo }}" alt="Logo Tirta Pinang"></td>
-            <td class="brand-name">
-                <strong class="organization">PERUMDA AIR MINUM</strong>
-                <strong class="organization-name">TIRTA PINANG KOTA PANGKAL PINANG</strong>
-                <span class="report-label">LAPORAN ABSENSI KARYAWAN</span>
+            <td class="brand-report">
+                <strong class="report-title">LAPORAN ABSENSI KARYAWAN</strong>
+                <span>PERUMDA AIR MINUM TIRTA PINANG KOTA PANGKAL PINANG</span>
+                <span>BULAN : {{ strtoupper($namaBulan) }} {{ $tahun }}</span>
             </td>
+            <td class="brand-spacer"></td>
         </tr>
     </table>
-    <header class="report-heading">
-        <h1>REKAP ABSENSI KARYAWAN</h1>
-        <p class="period">
-            Rekapitulasi keterlambatan dan ketidakhadiran pegawai. Periode: {{ strtoupper($namaBulan) }} {{ $tahun }}
-        </p>
-    </header>
 
     @include('master.report.partials.rk_absensi_table')
     @include('master.report.partials.rk_absensi_approval')

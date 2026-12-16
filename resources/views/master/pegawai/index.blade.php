@@ -30,7 +30,7 @@
 </div>
 @endsection
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/master/pegawai/index.css') }}?v={{ filemtime(public_path('css/master/pegawai/index.css')) }}">
+<link rel="stylesheet" href="{{ asset('css/master/pegawai/index.css') }}?v={{ file_exists(public_path('css/master/pegawai/index.css')) ? filemtime(public_path('css/master/pegawai/index.css')) : '1' }}">
 @endpush
 @push('scripts')
 <script>

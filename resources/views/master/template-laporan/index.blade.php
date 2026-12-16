@@ -140,5 +140,5 @@
 @endsection
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/template-laporan/index.css') }}?v={{ filemtime(public_path('css/master/template-laporan/index.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/master/template-laporan/index.css') }}?v={{ file_exists(public_path('css/master/template-laporan/index.css')) ? filemtime(public_path('css/master/template-laporan/index.css')) : '1' }}">
 @endpush

@@ -16,5 +16,5 @@
 </div>
 @endsection
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/master-jabatan.css') }}?v={{ filemtime(public_path('css/master/master-jabatan.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/master/master-jabatan.css') }}?v={{ file_exists(public_path('css/master/master-jabatan.css')) ? filemtime(public_path('css/master/master-jabatan.css')) : '1' }}">
 @endpush

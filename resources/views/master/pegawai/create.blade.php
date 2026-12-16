@@ -292,7 +292,7 @@
 
 @push('styles')
     <link rel="stylesheet"
-        href="{{ asset('css/master/pegawai/create.css') }}?v={{ filemtime(public_path('css/master/pegawai/create.css')) }}">
+        href="{{ asset('css/master/pegawai/create.css') }}?v={{ file_exists(public_path('css/master/pegawai/create.css')) ? filemtime(public_path('css/master/pegawai/create.css')) : '1' }}">
 @endpush
 
 @push('scripts')

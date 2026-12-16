@@ -120,5 +120,5 @@
     </div>
 @endsection
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/master-kpi/edit.css') }}?v={{ filemtime(public_path('css/master/master-kpi/edit.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/master/master-kpi/edit.css') }}?v={{ file_exists(public_path('css/master/master-kpi/edit.css')) ? filemtime(public_path('css/master/master-kpi/edit.css')) : '1' }}">
 @endpush

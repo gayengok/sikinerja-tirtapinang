@@ -67,10 +67,10 @@
     </div>
 @endsection
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/master-kompetensi/show.css') }}?v={{ filemtime(public_path('css/master/master-kompetensi/show.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/master/master-kompetensi/show.css') }}?v={{ file_exists(public_path('css/master/master-kompetensi/show.css')) ? filemtime(public_path('css/master/master-kompetensi/show.css')) : '1' }}">
 @endpush
 
 @push('styles')
     <link rel="stylesheet"
-        href="{{ asset('css/master/master-kompetensi.css') }}?v={{ filemtime(public_path('css/master/master-kompetensi.css')) }}">
+        href="{{ asset('css/master/master-kompetensi.css') }}?v={{ file_exists(public_path('css/master/master-kompetensi.css')) ? filemtime(public_path('css/master/master-kompetensi.css')) : '1' }}">
 @endpush

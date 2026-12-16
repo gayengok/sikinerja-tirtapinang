@@ -44,5 +44,5 @@
 @endsection
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/divisi-unified.css') }}?v={{ filemtime(public_path('css/master/divisi-unified.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/master/divisi-unified.css') }}?v={{ file_exists(public_path('css/master/divisi-unified.css')) ? filemtime(public_path('css/master/divisi-unified.css')) : '1' }}">
 @endpush

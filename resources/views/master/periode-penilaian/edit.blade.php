@@ -76,5 +76,5 @@
 
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/periode-penilaian/edit.css') }}?v={{ filemtime(public_path('css/master/periode-penilaian/edit.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/master/periode-penilaian/edit.css') }}?v={{ file_exists(public_path('css/master/periode-penilaian/edit.css')) ? filemtime(public_path('css/master/periode-penilaian/edit.css')) : '1' }}">
 @endpush

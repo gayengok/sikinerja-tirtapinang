@@ -121,5 +121,5 @@
 @endsection
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/jam-kerja/create.css') }}?v={{ filemtime(public_path('css/master/jam-kerja/create.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/master/jam-kerja/create.css') }}?v={{ file_exists(public_path('css/master/jam-kerja/create.css')) ? filemtime(public_path('css/master/jam-kerja/create.css')) : '1' }}">
 @endpush

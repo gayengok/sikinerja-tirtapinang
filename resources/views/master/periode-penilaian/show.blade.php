@@ -53,5 +53,5 @@
     </div>
 @endsection
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/periode-penilaian/show.css') }}?v={{ filemtime(public_path('css/master/periode-penilaian/show.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/master/periode-penilaian/show.css') }}?v={{ file_exists(public_path('css/master/periode-penilaian/show.css')) ? filemtime(public_path('css/master/periode-penilaian/show.css')) : '1' }}">
 @endpush

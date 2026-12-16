@@ -60,5 +60,5 @@
     </div>
 @endsection
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/template-laporan/show.css') }}?v={{ filemtime(public_path('css/master/template-laporan/show.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/master/template-laporan/show.css') }}?v={{ file_exists(public_path('css/master/template-laporan/show.css')) ? filemtime(public_path('css/master/template-laporan/show.css')) : '1' }}">
 @endpush

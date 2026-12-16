@@ -123,7 +123,7 @@
     </div>
 @endsection
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/template-laporan/edit.css') }}?v={{ filemtime(public_path('css/master/template-laporan/edit.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/master/template-laporan/edit.css') }}?v={{ file_exists(public_path('css/master/template-laporan/edit.css')) ? filemtime(public_path('css/master/template-laporan/edit.css')) : '1' }}">
 @endpush
 @push('scripts')
     <script>

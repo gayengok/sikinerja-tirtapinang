@@ -130,5 +130,5 @@
 @endsection
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/jenis-potongan/create.css') }}?v={{ filemtime(public_path('css/master/jenis-potongan/create.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/master/jenis-potongan/create.css') }}?v={{ file_exists(public_path('css/master/jenis-potongan/create.css')) ? filemtime(public_path('css/master/jenis-potongan/create.css')) : '1' }}">
 @endpush

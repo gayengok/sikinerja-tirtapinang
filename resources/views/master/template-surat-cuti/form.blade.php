@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Template Surat Cuti')
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/master/cuti-category.css') }}?v={{ filemtime(public_path('css/master/cuti-category.css')) }}">
+<link rel="stylesheet" href="{{ asset('css/master/cuti-category.css') }}?v={{ file_exists(public_path('css/master/cuti-category.css')) ? filemtime(public_path('css/master/cuti-category.css')) : '1' }}">
 @endpush
 
 @section('content')

@@ -198,5 +198,5 @@
 @endsection
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/periode-penilaian/index.css') }}?v={{ filemtime(public_path('css/master/periode-penilaian/index.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/master/periode-penilaian/index.css') }}?v={{ file_exists(public_path('css/master/periode-penilaian/index.css')) ? filemtime(public_path('css/master/periode-penilaian/index.css')) : '1' }}">
 @endpush

@@ -4,7 +4,7 @@
 
 @push('styles')
     <link rel="stylesheet"
-        href="{{ asset('css/pegawai/jadwal-shift-saya.css') }}?v={{ filemtime(public_path('css/pegawai/jadwal-shift-saya.css')) }}">
+        href="{{ asset('css/pegawai/jadwal-shift-saya.css') }}?v={{ file_exists(public_path('css/pegawai/jadwal-shift-saya.css')) ? filemtime(public_path('css/pegawai/jadwal-shift-saya.css')) : '1' }}">
 @endpush
 
 @section('content')

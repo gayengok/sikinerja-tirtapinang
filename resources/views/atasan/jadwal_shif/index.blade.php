@@ -4,7 +4,7 @@
 
 @push('styles')
     <link rel="stylesheet"
-        href="{{ asset('css/atasan/jadwal-shift.css') }}?v={{ filemtime(public_path('css/atasan/jadwal-shift.css')) }}">
+        href="{{ asset('css/atasan/jadwal-shift.css') }}?v={{ file_exists(public_path('css/atasan/jadwal-shift.css')) ? filemtime(public_path('css/atasan/jadwal-shift.css')) : '1' }}">
 @endpush
 
 @section('content')
@@ -367,6 +367,6 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('js/atasan/jadwal-shift.js') }}?v={{ filemtime(public_path('js/atasan/jadwal-shift.js')) }}">
+    <script src="{{ asset('js/atasan/jadwal-shift.js') }}?v={{ file_exists(public_path('js/atasan/jadwal-shift.js')) ? filemtime(public_path('js/atasan/jadwal-shift.js')) : '1' }}">
     </script>
 @endpush

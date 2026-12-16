@@ -403,7 +403,7 @@
 @endsection
 
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/pegawai/dashboard.css') }}?v={{ filemtime(public_path('css/pegawai/dashboard.css')) }}">
+<link rel="stylesheet" href="{{ asset('css/pegawai/dashboard.css') }}?v={{ file_exists(public_path('css/pegawai/dashboard.css')) ? filemtime(public_path('css/pegawai/dashboard.css')) : '1' }}">
 @endpush
 
 @push('scripts')

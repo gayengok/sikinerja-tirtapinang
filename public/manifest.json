@@ -1,0 +1,24 @@
+{
+    "name": "SIKINERJA Tirta Pinang",
+    "short_name": "SIKINERJA",
+    "description": "Akses SIKINERJA Tirta Pinang dari layar utama perangkat Anda.",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "background_color": "#ffffff",
+    "theme_color": "#0875ad",
+    "icons": [
+        {
+            "src": "/img/sikinerja-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "/img/sikinerja-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        }
+    ]
+}

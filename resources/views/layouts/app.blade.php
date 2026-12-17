@@ -11,6 +11,9 @@
     <title>@yield('title', 'Dashboard') - {{ config('app.name', 'SIKINERJA') }}</title>
 
     <link rel="icon" type="image/png" href="{{ asset('img/logo.png') }}">
+    <link rel="manifest" href="{{ asset('manifest.json') }}">
+    <link rel="apple-touch-icon" href="{{ asset('img/sikinerja-192.png') }}">
+    <link rel="stylesheet" href="{{ asset('css/pwa-install.css') }}">
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
@@ -122,6 +125,7 @@
     <div class="sidebar-overlay" id="sidebarOverlay"></div>
 
     @include('components.notification-modal')
+    @include('components.pwa-install')
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
@@ -137,6 +141,7 @@
     <script
         src="{{ asset('js/components/notification-modal.js') }}?v={{ file_exists(public_path('js/components/notification-modal.js')) ? filemtime(public_path('js/components/notification-modal.js')) : '1' }}">
     </script>
+    <script src="{{ asset('js/pwa-install.js') }}" defer></script>
 
     @stack('scripts')
 

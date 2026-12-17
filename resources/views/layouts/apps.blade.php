@@ -10,6 +10,9 @@
     <title>@yield('title', 'Dashboard') - {{ config('app.name', 'SIKINERJA') }}</title>
 
     <link rel="icon" type="image/png" href="{{ asset('img/logo.png') }}">
+    <link rel="manifest" href="{{ asset('manifest.json') }}">
+    <link rel="apple-touch-icon" href="{{ asset('img/sikinerja-192.png') }}">
+    <link rel="stylesheet" href="{{ asset('css/pwa-install.css') }}">
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
@@ -468,6 +471,9 @@
         });
     </script>
 
+    @include('components.pwa-install')
+
     @stack('scripts')
+    <script src="{{ asset('js/pwa-install.js') }}" defer></script>
 </body>
 </html>

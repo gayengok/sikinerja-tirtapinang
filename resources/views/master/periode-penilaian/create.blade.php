@@ -68,5 +68,5 @@
 
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/periode-penilaian/create.css') }}?v={{ file_exists(public_path('css/master/periode-penilaian/create.css')) ? filemtime(public_path('css/master/periode-penilaian/create.css')) : '1' }}">
+    <link rel="stylesheet" href="{{ asset('css/master/periode-penilaian/create.css') }}?v={{ file_exists(public_path('css/master/periode-penilaian/create.css')) ? filemtime(public_path('css/master/periode-penilaian/create.css')) : now()->timestamp }}">
 @endpush

@@ -12,5 +12,5 @@
 </div>
 @endsection
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/divisi-unified.css') }}?v={{ file_exists(public_path('css/master/divisi-unified.css')) ? filemtime(public_path('css/master/divisi-unified.css')) : '1' }}">
+    <link rel="stylesheet" href="{{ asset('css/master/divisi-unified.css') }}?v={{ file_exists(public_path('css/master/divisi-unified.css')) ? filemtime(public_path('css/master/divisi-unified.css')) : now()->timestamp }}">
 @endpush

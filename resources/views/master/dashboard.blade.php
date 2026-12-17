@@ -269,7 +269,7 @@
     </div>
 @endsection
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/dashboard-page.css') }}?v={{ file_exists(public_path('css/master/dashboard-page.css')) ? filemtime(public_path('css/master/dashboard-page.css')) : '1' }}">
+    <link rel="stylesheet" href="{{ asset('css/master/dashboard-page.css') }}?v={{ file_exists(public_path('css/master/dashboard-page.css')) ? filemtime(public_path('css/master/dashboard-page.css')) : now()->timestamp }}">
 @endpush
 
 
@@ -277,7 +277,7 @@
 
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/dashboard-unified.css') }}?v={{ file_exists(public_path('css/master/dashboard-unified.css')) ? filemtime(public_path('css/master/dashboard-unified.css')) : '1' }}">
+    <link rel="stylesheet" href="{{ asset('css/master/dashboard-unified.css') }}?v={{ file_exists(public_path('css/master/dashboard-unified.css')) ? filemtime(public_path('css/master/dashboard-unified.css')) : now()->timestamp }}">
 @endpush
 
 @push('scripts')

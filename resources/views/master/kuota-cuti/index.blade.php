@@ -4,7 +4,7 @@
 @section('title', 'Master Kuota Cuti')
 
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/master/kuota-cuti/index.css') }}?v={{ file_exists(public_path('css/master/kuota-cuti/index.css')) ? filemtime(public_path('css/master/kuota-cuti/index.css')) : '1' }}">
+<link rel="stylesheet" href="{{ asset('css/master/kuota-cuti/index.css') }}?v={{ file_exists(public_path('css/master/kuota-cuti/index.css')) ? filemtime(public_path('css/master/kuota-cuti/index.css')) : now()->timestamp }}">
 @endpush
 
 @section('content')

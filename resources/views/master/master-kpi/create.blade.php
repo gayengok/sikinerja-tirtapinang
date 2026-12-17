@@ -135,5 +135,5 @@
 
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/master-kpi/create.css') }}?v={{ file_exists(public_path('css/master/master-kpi/create.css')) ? filemtime(public_path('css/master/master-kpi/create.css')) : '1' }}">
+    <link rel="stylesheet" href="{{ asset('css/master/master-kpi/create.css') }}?v={{ file_exists(public_path('css/master/master-kpi/create.css')) ? filemtime(public_path('css/master/master-kpi/create.css')) : now()->timestamp }}">
 @endpush

@@ -80,5 +80,5 @@
 @endsection
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/master-kpi/show.css') }}?v={{ file_exists(public_path('css/master/master-kpi/show.css')) ? filemtime(public_path('css/master/master-kpi/show.css')) : '1' }}">
+    <link rel="stylesheet" href="{{ asset('css/master/master-kpi/show.css') }}?v={{ file_exists(public_path('css/master/master-kpi/show.css')) ? filemtime(public_path('css/master/master-kpi/show.css')) : now()->timestamp }}">
 @endpush

@@ -83,5 +83,5 @@
 @endsection
 
 @push('styles')
-    <link href="{{ asset('css/master/report-rk-absensi.css') }}?v={{ file_exists(public_path('css/master/report-rk-absensi.css')) ? filemtime(public_path('css/master/report-rk-absensi.css')) : '1' }}" rel="stylesheet">
+    <link href="{{ asset('css/master/report-rk-absensi.css') }}?v={{ file_exists(public_path('css/master/report-rk-absensi.css')) ? filemtime(public_path('css/master/report-rk-absensi.css')) : now()->timestamp }}" rel="stylesheet">
 @endpush

@@ -88,5 +88,5 @@
 @endsection
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/jenis-potongan/show.css') }}?v={{ file_exists(public_path('css/master/jenis-potongan/show.css')) ? filemtime(public_path('css/master/jenis-potongan/show.css')) : '1' }}">
+    <link rel="stylesheet" href="{{ asset('css/master/jenis-potongan/show.css') }}?v={{ file_exists(public_path('css/master/jenis-potongan/show.css')) ? filemtime(public_path('css/master/jenis-potongan/show.css')) : now()->timestamp }}">
 @endpush

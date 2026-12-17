@@ -4,7 +4,7 @@
 @section('title', 'Master Riwayat Cuti')
 
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/master/riwayat-cuti/index.css') }}?v={{ file_exists(public_path('css/master/riwayat-cuti/index.css')) ? filemtime(public_path('css/master/riwayat-cuti/index.css')) : '1' }}">
+<link rel="stylesheet" href="{{ asset('css/master/riwayat-cuti/index.css') }}?v={{ file_exists(public_path('css/master/riwayat-cuti/index.css')) ? filemtime(public_path('css/master/riwayat-cuti/index.css')) : now()->timestamp }}">
 @endpush
 
 @section('content')

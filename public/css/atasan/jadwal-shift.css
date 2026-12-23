@@ -432,12 +432,6 @@
     color: #923d26;
 }
 
-.row-actions {
-    display: grid;
-    justify-items: center;
-    gap: 0.35rem;
-}
-
 .empty-schedule {
     padding: 2.2rem 1rem !important;
     color: #627587;

@@ -4,7 +4,31 @@
 
 @push('styles')
     <link rel="stylesheet"
-        href="{{ asset('css/atasan/jadwal-shift.css') }}?v={{ file_exists(public_path('css/atasan/jadwal-shift.css')) ? filemtime(public_path('css/atasan/jadwal-shift.css')) : '1' }}">
+        href="{{ asset('css/atasan/jadwal-shift.css') }}?v={{ file_exists(public_path('css/atasan/jadwal-shift.css')) ? md5_file(public_path('css/atasan/jadwal-shift.css')) : '1' }}">
+    <style>
+        .jadwal-shift-table .action-column {
+            min-width: 18rem;
+        }
+
+        .jadwal-shift-table td.row-actions {
+            display: table-cell;
+            text-align: center;
+        }
+
+        .row-actions-inner {
+            display: flex;
+            flex-flow: row nowrap;
+            align-items: center;
+            justify-content: center;
+            gap: 0.35rem;
+            white-space: nowrap;
+        }
+
+        .row-actions-inner form,
+        .row-actions-inner .jadwal-shift-button {
+            flex: 0 0 auto;
+        }
+    </style>
 @endpush
 
 @section('content')
@@ -190,30 +214,32 @@
                                     </span>
                                 </td>
                                 <td class="row-actions">
-                                    <button class="jadwal-shift-button is-small is-secondary" type="button"
-                                        data-open-replacement
-                                        data-action="{{ route('atasan.jadwal-shift.replacement.store', $schedule) }}"
-                                        data-operator="{{ $schedule->pegawai->nama }}"
-                                        data-operator-id="{{ $schedule->pegawai_id }}"
-                                        data-shift-map="{{ $schedule->detailsByShiftDate->map(fn ($details) => $details->sortBy('shift_ke')->pluck('kode_shift')->all())->toJson() }}"
-                                        data-replacement-map="{{ $schedule->pergantians->keyBy(fn ($replacement) => $replacement->tanggal->toDateString() . '|' . $replacement->shift_digantikan)->map(fn ($replacement) => ['operator_id' => $replacement->operator_pengganti_id, 'alasan' => $replacement->alasan])->toJson() }}">
-                                        <i class="fa-solid fa-right-left"></i> Ganti
-                                    </button>
-                                    <form method="POST" action="{{ route('atasan.jadwal-shift.publish', $schedule) }}">
-                                        @csrf
-                                        <button class="jadwal-shift-button is-small is-publish" type="submit">
-                                            <i class="fa-solid fa-paper-plane"></i> Terbitkan
+                                    <div class="row-actions-inner">
+                                        <button class="jadwal-shift-button is-small is-secondary" type="button"
+                                            data-open-replacement
+                                            data-action="{{ route('atasan.jadwal-shift.replacement.store', $schedule) }}"
+                                            data-operator="{{ $schedule->pegawai->nama }}"
+                                            data-operator-id="{{ $schedule->pegawai_id }}"
+                                            data-shift-map="{{ $schedule->detailsByShiftDate->map(fn ($details) => $details->sortBy('shift_ke')->pluck('kode_shift')->all())->toJson() }}"
+                                            data-replacement-map="{{ $schedule->pergantians->keyBy(fn ($replacement) => $replacement->tanggal->toDateString() . '|' . $replacement->shift_digantikan)->map(fn ($replacement) => ['operator_id' => $replacement->operator_pengganti_id, 'alasan' => $replacement->alasan])->toJson() }}">
+                                            <i class="fa-solid fa-right-left"></i> Ganti
                                         </button>
-                                    </form>
-                                    <form method="POST"
-                                        action="{{ route('atasan.jadwal-shift.destroy', $schedule) }}"
-                                        onsubmit="return confirm('Hapus jadwal {{ $schedule->pegawai->nama }} untuk periode {{ $nama_bulan }} {{ $tahun }} beserta semua detail dan riwayatnya?')">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button class="jadwal-shift-button is-small is-danger" type="submit">
-                                            <i class="fa-solid fa-trash"></i> Hapus
-                                        </button>
-                                    </form>
+                                        <form method="POST" action="{{ route('atasan.jadwal-shift.publish', $schedule) }}">
+                                            @csrf
+                                            <button class="jadwal-shift-button is-small is-publish" type="submit">
+                                                <i class="fa-solid fa-paper-plane"></i> Terbitkan
+                                            </button>
+                                        </form>
+                                        <form method="POST"
+                                            action="{{ route('atasan.jadwal-shift.destroy', $schedule) }}"
+                                            onsubmit="return confirm('Hapus jadwal {{ $schedule->pegawai->nama }} untuk periode {{ $nama_bulan }} {{ $tahun }} beserta semua detail dan riwayatnya?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button class="jadwal-shift-button is-small is-danger" type="submit">
+                                                <i class="fa-solid fa-trash"></i> Hapus
+                                            </button>
+                                        </form>
+                                    </div>
                                 </td>
                             </tr>
                         @empty

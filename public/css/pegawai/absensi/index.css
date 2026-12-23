@@ -2433,7 +2433,6 @@ fieldset.manual-disabled {
     }
 }
 
-
 .attendance-dashboard-page .manual-types button[data-completed="true"] {
     background: #dcfce7;
     color: #166534;
@@ -2494,7 +2493,9 @@ fieldset.manual-disabled {
     font-variant-numeric: tabular-nums;
 }
 
-.attendance-dashboard-page .manual-types button[data-available="false"]:not([data-completed="true"]) {
+.attendance-dashboard-page
+    .manual-types
+    button[data-available="false"]:not([data-completed="true"]) {
     background: #edf1f5;
     color: #526174;
     box-shadow: none;
@@ -2535,7 +2536,7 @@ fieldset.manual-disabled {
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 4px 8px;
-    font-size: .7rem;
+    font-size: 0.7rem;
     font-weight: 600;
     color: #e0f2fe;
     line-height: 1.4;
@@ -2556,9 +2557,9 @@ fieldset.manual-disabled {
     gap: 2px 4px;
     min-width: 0;
     padding: 3px 4px;
-    border: 1px solid rgba(255, 255, 255, .25);
+    border: 1px solid rgba(255, 255, 255, 0.25);
     border-radius: 6px;
-    background: rgba(255, 255, 255, .14);
+    background: rgba(255, 255, 255, 0.14);
     color: #fff;
     font-size: clamp(10px, 2.65vw, 12px);
     line-height: 1.35;
@@ -2589,7 +2590,7 @@ fieldset.manual-disabled {
 .attendance-clock-schedule small {
     display: block;
     margin-top: 5px;
-    font-size: .7rem;
+    font-size: 0.7rem;
     color: #fef3c7;
 }
 
@@ -2607,26 +2608,43 @@ fieldset.manual-disabled {
     }
 }
 
-#attendanceWarningDialog:not(.attendance-record-dialog) .manual-holiday-dialog-icon { background: #fee2e2; color: #dc2626; }
-#attendanceWarningDialog.attendance-record-dialog .manual-holiday-dialog-icon { background: #dcfce7; color: #168347; }
+#attendanceWarningDialog:not(.attendance-record-dialog)
+    .manual-holiday-dialog-icon {
+    background: #fee2e2;
+    color: #dc2626;
+}
+#attendanceWarningDialog.attendance-record-dialog .manual-holiday-dialog-icon {
+    background: #dcfce7;
+    color: #168347;
+}
 
-.attendance-dashboard-page .manual-types button[data-completed="true"][data-entry-state="late"] {
+.attendance-dashboard-page
+    .manual-types
+    button[data-completed="true"][data-entry-state="late"] {
     background: #fff4d6;
     color: #805900;
     border: 1.5px solid #ce9b25;
 }
 
-.attendance-dashboard-page .manual-types button[data-completed="true"][data-entry-state="late"]:hover {
+.attendance-dashboard-page
+    .manual-types
+    button[data-completed="true"][data-entry-state="late"]:hover {
     background: #ffebbb;
 }
 
-.attendance-dashboard-page .manual-types button[data-completed="true"][data-entry-state="excused"] {
+.attendance-dashboard-page
+    .manual-types
+    button[data-completed="true"][data-entry-state="excused"] {
     background: #eef3f8;
     color: #526174;
     border-color: #b8c6d4;
 }
 
-.attendance-dashboard-page .manual-types button[data-available="false"]:not([data-completed="true"])[data-entry-state="missed"] {
+.attendance-dashboard-page
+    .manual-types
+    button[data-available="false"]:not(
+        [data-completed="true"]
+    )[data-entry-state="missed"] {
     background: #fce8e8;
     color: #a33136;
     border: 1.5px solid #d96b6b;
@@ -2635,7 +2653,48 @@ fieldset.manual-disabled {
 
 .attendance-dashboard-page .manual-types button[data-entry-state="late"] small {
     color: inherit;
-    font-size: clamp(.65rem, 2.5vw, .8rem);
+    font-size: clamp(0.65rem, 2.5vw, 0.8rem);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
+}
+
+.attendance-range-badge,
+.attendance-range-badge small,
+.attendance-range-badge span {
+    color: #ffffff !important;
+}
+
+.attendance-clock-schedule .attendance-range-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.attendance-clock-schedule .attendance-range-badge {
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 3px;
+    min-width: 0;
+    text-align: center;
+}
+
+.attendance-range-badge b,
+.attendance-range-badge strong {
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.attendance-range-badge b::after,
+.attendance-range-badge strong::after {
+    content: none;
+}
+
+.attendance-clock-schedule .attendance-range-badge span {
+    font-size: clamp(9px, 2.8vw, 12px);
+    white-space: nowrap;
+    font-weight: 600;
 }

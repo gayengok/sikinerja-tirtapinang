@@ -34,10 +34,17 @@
                             <span>Shift {{ $tanggalPresensi->copy()->locale('id')->translatedFormat('d F Y') }}</span>
                         @endif
                     </div>
-                    <div class="attendance-range-grid">
-                        <span class="attendance-range-badge"><b>Masuk</b><span id="attendanceEntryRange">{{ $rentangAbsenMasuk ? $rentangAbsenMasuk[0]->format('H:i') . ' - ' . $rentangAbsenMasuk[1]->format('H:i') . ' WIB' : 'Belum diatur' }}</span></span>
-                        <span class="attendance-range-badge"><b>Pulang</b><span id="attendanceExitRange">{{ $rentangAbsenPulang ? $rentangAbsenPulang[0]->format('H:i') . ' - ' . $rentangAbsenPulang[1]->format('H:i') . ' WIB' : 'Belum diatur' }}</span></span>
-                    </div>
+                       <div class="attendance-range-grid">
+    <span class="attendance-range-badge">
+        <b>Masuk</b>
+        <span id="attendanceEntryRange">{{ $rentangAbsenMasuk ? $rentangAbsenMasuk[0]->format('H:i') . ' - ' . $rentangAbsenMasuk[1]->format('H:i') . ' WIB' : 'Belum diatur' }}</span>
+    </span>
+
+    <span class="attendance-range-badge">
+        <b>Pulang</b>
+        <span id="attendanceExitRange">{{ $rentangAbsenPulang ? $rentangAbsenPulang[0]->format('H:i') . ' - ' . $rentangAbsenPulang[1]->format('H:i') . ' WIB' : 'Belum diatur' }}</span>
+    </span>
+</div>
                     <small id="attendanceScheduleHelp" @if ($jadwalKerjaHariIni) hidden @endif>Hubungi admin untuk mengatur jadwal status ini.</small>
                 </div>
             </div>

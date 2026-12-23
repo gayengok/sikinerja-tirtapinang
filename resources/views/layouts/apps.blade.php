@@ -22,6 +22,7 @@
     <link href="{{ asset('css/pegawai/navigation.css') }}" rel="stylesheet">
     <link href="{{ asset('css/pegawai/theme.css') }}" rel="stylesheet">
 
+    <link rel="stylesheet" href="{{ asset('css/components/web-push-settings.css') }}?v={{ filemtime(public_path('css/components/web-push-settings.css')) }}">
     @stack('styles')
 </head>
 
@@ -471,6 +472,8 @@
 
     @include('components.pwa-install')
 
+    @include('components.web-push-prompt')
+    <script src="{{ asset('js/web-push-settings.js') }}?v={{ filemtime(public_path('js/web-push-settings.js')) }}" defer></script>
     @stack('scripts')
     <script src="{{ asset('js/pwa-install.js') }}" defer></script>
 </body>

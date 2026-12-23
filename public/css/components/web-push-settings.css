@@ -76,3 +76,72 @@
     outline: 2px solid #0e7490;
     outline-offset: 3px;
 }
+
+.web-push-prompt {
+    width: min(340px, calc(100% - 28px));
+    max-height: calc(100dvh - 28px);
+    margin: auto;
+    padding: 24px 20px 18px;
+    border: 0;
+    border-radius: 20px;
+    background: #fff;
+    color: #17283a;
+    box-shadow: 0 20px 60px rgba(15, 35, 52, .24);
+    text-align: center;
+    overflow-y: auto;
+}
+.web-push-prompt:not([open]) { display: none; }
+.web-push-prompt::backdrop {
+    background: rgba(15, 35, 52, .48);
+    backdrop-filter: blur(2px);
+}
+.web-push-prompt-icon {
+    display: grid;
+    place-items: center;
+    margin: 0 auto 12px;
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    background: #e8f5fa;
+    color: #0875ad;
+    font-size: 25px;
+}
+.web-push-prompt h2 {
+    margin: 0 0 8px;
+    font-size: 1.15rem;
+    font-weight: 800;
+}
+.web-push-prompt p {
+    margin: 0;
+    color: #64748b;
+    font-size: .85rem;
+    line-height: 1.55;
+}
+.web-push-prompt .web-push-prompt-status {
+    margin-top: 12px;
+    color: #334155;
+    overflow-wrap: anywhere;
+}
+.web-push-prompt-actions {
+    display: grid;
+    gap: 6px;
+    margin-top: 18px;
+}
+.web-push-prompt-actions button {
+    min-height: 44px;
+    padding: 10px 14px;
+    border: 0;
+    border-radius: 10px;
+    font: inherit;
+    font-size: .85rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.web-push-prompt-primary { background: #0875ad; color: #fff; }
+.web-push-prompt-secondary { background: transparent; color: #526174; }
+.web-push-prompt-actions button:disabled { opacity: .6; cursor: wait; }
+.web-push-prompt [hidden] { display: none !important; }
+.web-push-prompt-actions button:focus-visible {
+    outline: 2px solid #0e7490;
+    outline-offset: 2px;
+}

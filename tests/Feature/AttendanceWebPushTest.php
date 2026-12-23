@@ -105,6 +105,34 @@ class AttendanceWebPushTest extends TestCase
         );
     }
 
+    public function test_device_permission_prompt_is_available_to_all_eligible_roles_without_exposing_the_private_key(): void
+    {
+        config([
+            'webpush.enabled' => true,
+            'webpush.subject' => 'mailto:push@example.test',
+            'webpush.public_key' => 'test-public-key',
+            'webpush.private_key' => 'private-key-never-rendered',
+        ]);
+
+        [$user, $employee] = $this->employee();
+        $employee->update(['status' => 'aktif']);
+
+        foreach (['pegawai', 'atasan', 'kepala_bagian', 'direktur', 'master'] as $role) {
+            $user->update(['role' => $role]);
+            $this->actingAs($user->fresh());
+            $html = \Illuminate\Support\Facades\Blade::render("@include('components.web-push-prompt')");
+            $this->assertStringContainsString('id="webPushPrompt"', $html);
+            $this->assertStringContainsString('data-public-key="test-public-key"', $html);
+            $this->assertStringNotContainsString('private-key-never-rendered', $html);
+            $this->assertStringContainsString('Izinkan Notifikasi', $html);
+        }
+
+        config(['webpush.enabled' => false]);
+
+        $html = \Illuminate\Support\Facades\Blade::render("@include('components.web-push-prompt')");
+        $this->assertStringNotContainsString('id="webPushPrompt"', $html);
+    }
+
     public function test_untrusted_endpoints_are_rejected(): void
     {
         $this->assertTrue(WebPushService::allowedEndpoint('https://fcm.googleapis.com/fcm/send/test'));

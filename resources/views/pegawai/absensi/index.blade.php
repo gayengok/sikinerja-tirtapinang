@@ -80,6 +80,22 @@
             </div>
         </dialog>
 
+        @if (session('success'))
+            <dialog class="manual-holiday-dialog attendance-record-dialog"
+                id="attendanceSuccessDialog"
+                aria-labelledby="attendanceSuccessDialogTitle"
+                aria-describedby="attendanceSuccessDialogMessage">
+                <div class="manual-holiday-dialog-content">
+                    <span class="manual-holiday-dialog-icon" aria-hidden="true">
+                        <i class="fa-solid fa-circle-check"></i>
+                    </span>
+                    <h2 id="attendanceSuccessDialogTitle">Presensi Berhasil!</h2>
+                    <p id="attendanceSuccessDialogMessage">{{ session('success') }}</p>
+                    <button type="button" id="closeAttendanceSuccessDialog" autofocus>Mengerti</button>
+                </div>
+            </dialog>
+        @endif
+
         <div class="manual-body">
             <div class="manual-card manual-banner manual-banner-info manual-system-notice">
                 <i class="fa-solid fa-circle-info"></i>
@@ -128,10 +144,10 @@
                         </div>
                     @endif
 
-                    @if (session('success') || session('error'))
+                    @if (session('error'))
                         <div class="manual-card manual-banner manual-banner-info" role="status">
                             <i class="fa-solid fa-circle-info"></i>
-                            <div>{{ session('success') ?: session('error') }}</div>
+                            <div>{{ session('error') }}</div>
                         </div>
                     @endif
 
@@ -278,14 +294,19 @@
                                     <button type="button"
                                         class="{{ $jenisPresensiAwal === 'masuk' ? 'selected' : '' }}"
                                         data-presensi="masuk"
+                                        data-entry-state="{{ $entryButton['state'] }}"
+                                        data-entry-duration="{{ $entryButton['duration'] ?? '' }}"
+                                        data-missing-after="{{ $entryButton['missing_after'] ?? '' }}"
                                         data-record-date="{{ $detailPresensiHariIni['masuk']['tanggal'] ?? '' }}"
                                         data-record-time="{{ $detailPresensiHariIni['masuk']['jam'] ?? '' }}"
-                                        aria-label="{{ $absensiMasukHariIni ? 'Masuk: Sudah tercatat. Lihat detail presensi' : 'Masuk' }}"
+                                        aria-label="{{ $entryButton['label'] }}{{ $entryButton['duration'] ? ': '.$entryButton['duration'] : '' }}{{ $absensiMasukHariIni ? '. Lihat detail presensi' : '' }}"
                                         data-completed="{{ $absensiMasukHariIni ? 'true' : 'false' }}"
                                         data-available="{{ $rentangAbsenMasukAktif ? 'true' : 'false' }}">
-                                        <i class="fa-solid {{ $absensiMasukHariIni ? 'fa-check' : 'fa-arrow-right-to-bracket' }}" aria-hidden="true"></i>
-                                        Masuk
-                                        @if (!$absensiMasukHariIni && !$bisaAbsenMasuk)
+                                        <i class="fa-solid {{ match($entryButton['state']) { 'late' => 'fa-clock', 'present', 'excused' => 'fa-check', 'missed' => 'fa-circle-xmark', default => $bisaAbsenMasuk ? 'fa-arrow-right-to-bracket' : 'fa-lock' } }}" aria-hidden="true"></i>
+                                        <span data-entry-label>{{ $entryButton['label'] }}</span>
+                                        @if ($entryButton['duration'])
+                                            <small>{{ $entryButton['duration'] }}</small>
+                                        @elseif ($entryButton['state'] === 'waiting' && !$bisaAbsenMasuk)
                                             <small>Di luar rentang</small>
                                         @endif
                                     </button>
@@ -428,9 +449,32 @@
                     button.dataset.range = schedule?.['rentang_' + type]?.join(' - ') || '';
                     button.dataset.windowState = !bounds ? 'missing' : current < bounds[0] ? 'early' : 'closed';
                     const locked = !available && button.dataset.completed !== 'true';
-                    button.querySelector('i').className = 'fa-solid ' + (button.dataset.completed === 'true' ? 'fa-check' : locked ? 'fa-lock' : type === 'masuk' ? 'fa-arrow-right-to-bracket' : 'fa-arrow-right-from-bracket');
+                    let icon = button.dataset.completed === 'true' ? 'fa-check' : locked ? 'fa-lock' : type === 'masuk' ? 'fa-arrow-right-to-bracket' : 'fa-arrow-right-from-bracket';
+                    let missed = false;
+                    let duration = '';
+                    if (type === 'masuk') {
+                        const label = button.querySelector('[data-entry-label]');
+                        if (button.dataset.completed === 'true') {
+                            if (button.dataset.entryState === 'late') {
+                                icon = 'fa-clock';
+                                duration = button.dataset.entryDuration;
+                            }
+                        } else {
+                            missed = locked && hasSchedule && !!button.dataset.missingAfter
+                                && Number.isFinite(current) && current > Number(button.dataset.missingAfter);
+                            button.dataset.entryState = missed ? 'missed' : 'waiting';
+                            label.textContent = missed ? 'Tidak absen' : 'Masuk';
+                            button.setAttribute('aria-label', label.textContent);
+                            if (missed) icon = 'fa-circle-xmark';
+                        }
+                    }
+                    button.querySelector('i').className = 'fa-solid ' + icon;
                     button.querySelector('small')?.remove();
-                    if (locked) {
+                    if (duration) {
+                        const note = document.createElement('small');
+                        note.textContent = duration;
+                        button.append(note);
+                    } else if (locked && !missed) {
                         const note = document.createElement('small');
                         note.textContent = button.dataset.windowState === 'early' ? 'Belum dibuka' : button.dataset.windowState === 'missing' ? 'Jadwal belum tersedia' : 'Di luar rentang';
                         button.append(note);
@@ -512,8 +556,12 @@
 
             const holidayDialog = document.getElementById('holidayDialog');
             const warningDialog = document.getElementById('attendanceWarningDialog');
+            const successDialog = document.getElementById('attendanceSuccessDialog');
 
-            openDialog(holidayDialog);
+            openDialog(successDialog || holidayDialog);
+
+            document.getElementById('closeAttendanceSuccessDialog')
+                ?.addEventListener('click', () => closeDialog(successDialog));
 
             const showAttendanceRecord = (button) => {
                 if (!warningDialog || !button || button.dataset.completed !== 'true') return;

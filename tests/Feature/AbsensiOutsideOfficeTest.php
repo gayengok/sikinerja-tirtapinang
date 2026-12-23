@@ -474,7 +474,7 @@ class AbsensiOutsideOfficeTest extends TestCase
 
         try {
             foreach (['06:00:00', '07:30:00', '10:30:00'] as $time) {
-                Carbon::setTestNow(Carbon::parse('2026-09-28 '.$time, 'Asia/Jakarta'));
+                Carbon::setTestNow(Carbon::parse('2026-09-28 ' . $time, 'Asia/Jakarta'));
                 $this->actingAs($user)->get(route('pegawai.absensi.index'))
                     ->assertOk()
                     ->assertSee('data-entry-state="waiting"', false);
@@ -516,7 +516,7 @@ class AbsensiOutsideOfficeTest extends TestCase
                 ->assertOk()
                 ->assertSee('data-entry-state="late"', false)
                 ->assertSee('data-entry-duration="15 menit 32 detik"', false)
-                ->assertSee('<span data-entry-label>Kamu terlambat</span>', false)
+                ->assertSee('<span data-entry-label>Hadir telat</span>', false)
                 ->assertSee('data-record-time="08:00:32 WIB"', false)
                 ->assertSee('data-record-date="28 September 2026"', false);
 

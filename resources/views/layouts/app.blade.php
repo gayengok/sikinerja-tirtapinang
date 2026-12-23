@@ -35,6 +35,7 @@
         href="{{ asset('css/components/bottom-nav-glass.css') }}?v={{ file_exists(public_path('css/components/bottom-nav-glass.css')) ? filemtime(public_path('css/components/bottom-nav-glass.css')) : now()->timestamp }}"
         rel="stylesheet">
 
+    <link rel="stylesheet" href="{{ asset('css/components/web-push-settings.css') }}?v={{ filemtime(public_path('css/components/web-push-settings.css')) }}">
     @stack('styles')
 
     <link
@@ -143,6 +144,8 @@
     </script>
     <script src="{{ asset('js/pwa-install.js') }}" defer></script>
 
+    @include('components.web-push-prompt')
+    <script src="{{ asset('js/web-push-settings.js') }}?v={{ filemtime(public_path('js/web-push-settings.js')) }}" defer></script>
     @stack('scripts')
 
 </body>

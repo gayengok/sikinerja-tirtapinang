@@ -32,13 +32,22 @@
             return;
         }
 
-        const code = replacementShiftMap[replacementDate.value];
-        const validShift = ['I', 'II', 'III'].includes(code);
+        const mapped = replacementShiftMap[replacementDate.value];
+        const codes = Array.isArray(mapped) ? mapped : (mapped ? [mapped] : []);
+        const validCodes = codes.filter((code) => ['I', 'II', 'III'].includes(code));
+        Array.from(replacementShift.options).forEach((option) => {
+            option.disabled = option.value !== '' && !validCodes.includes(option.value);
+        });
+        if (!validCodes.includes(replacementShift.value)) {
+            replacementShift.value = validCodes[0] || '';
+        }
+        const code = replacementShift.value;
+        const validShift = validCodes.includes(code);
         const existing = validShift
             ? existingReplacements[`${replacementDate.value}|${code}`]
             : null;
         replacementShift.value = validShift ? code : '';
-        replacementShift.disabled = !validShift;
+        replacementShift.disabled = validCodes.length === 0;
         replacementSubmit.disabled = !validShift;
         replacementReason.value = existing?.alasan || '';
         replacementHint.textContent = existing
@@ -91,6 +100,8 @@
             const date = document.getElementById('cellDate');
             const dateLabel = document.getElementById('cellDateLabel');
             const code = document.getElementById('cellCode');
+            const codeTwo = document.getElementById('cellCodeTwo');
+            const secondShiftField = document.getElementById('secondShiftField');
             const note = document.getElementById('cellNote');
 
             if (
@@ -99,6 +110,8 @@
                 && date instanceof HTMLInputElement
                 && dateLabel instanceof HTMLElement
                 && code instanceof HTMLSelectElement
+                && codeTwo instanceof HTMLSelectElement
+                && secondShiftField instanceof HTMLElement
                 && note instanceof HTMLTextAreaElement
             ) {
                 form.action = cellButton.dataset.action || '';
@@ -106,6 +119,12 @@
                 date.value = cellButton.dataset.date || '';
                 dateLabel.textContent = cellButton.dataset.dateLabel || '';
                 code.value = cellButton.dataset.code || 'L';
+                codeTwo.value = cellButton.dataset.codeTwo || '';
+                const selectedDate = new Date(`${date.value}T00:00:00`);
+                const endOfMonth = new Date(selectedDate.getFullYear(), selectedDate.getMonth() + 1, 0);
+                const isClosingDay = selectedDate.getDate() === endOfMonth.getDate();
+                secondShiftField.hidden = !isClosingDay;
+                if (!isClosingDay) codeTwo.value = '';
                 note.value = cellButton.dataset.note || '';
                 cellDialog.showModal();
             }

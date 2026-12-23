@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
             TemplateLaporanSeeder::class,
             JamKerjaSeeder::class,
             JenisPotonganSeeder::class,
+            JadwalOperatorSeeder::class,
         ]);
 
         Pegawai::where('status', 'aktif')

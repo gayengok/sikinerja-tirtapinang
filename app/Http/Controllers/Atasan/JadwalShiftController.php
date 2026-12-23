@@ -166,6 +166,24 @@ class JadwalShiftController extends Controller
             ->with('success', 'Draft dan jumlah lembur berhasil disimpan.');
     }
 
+    public function destroy(Request $request, JadwalOperator $jadwalOperator)
+    {
+        $atasan = $this->authorizedAtasan($request);
+        $schedule = $this->accessibleSchedule($atasan, $jadwalOperator->id);
+        $period = [
+            'lokasi_ipa' => $schedule->lokasi_ipa,
+            'bulan' => $schedule->bulan,
+            'tahun' => $schedule->tahun,
+        ];
+
+        DB::transaction(function () use ($schedule) {
+            $schedule->delete();
+        });
+
+        return $this->redirectToPeriod($period)
+            ->with('success', 'Jadwal operator berhasil dihapus.');
+    }
+
     public function updateCell(Request $request, JadwalOperator $jadwalOperator)
     {
         $atasan = $this->authorizedAtasan($request);
@@ -173,6 +191,7 @@ class JadwalShiftController extends Controller
         $data = $request->validate([
             'tanggal' => ['required', 'date_format:Y-m-d'],
             'kode_shift' => ['required', Rule::in(self::KODE_SHIFT)],
+            'kode_shift_2' => ['nullable', Rule::in(['I', 'II', 'III'])],
             'keterangan' => ['nullable', 'string', 'max:1000'],
         ]);
         $tanggal = Carbon::createFromFormat('Y-m-d', $data['tanggal']);
@@ -183,15 +202,44 @@ class JadwalShiftController extends Controller
             ]);
         }
 
-        $detailSaatIni = $schedule->details()->whereDate('tanggal', $tanggal)->first();
+        $isClosingDay = $tanggal->isSameDay($tanggal->copy()->endOfMonth());
+        $secondShift = $data['kode_shift_2'] ?? null;
+
+        if (! $isClosingDay && $secondShift) {
+            throw ValidationException::withMessages([
+                'kode_shift_2' => 'Shift kedua hanya diperbolehkan pada hari terakhir bulan.',
+            ]);
+        }
+
+        if ($isClosingDay && $secondShift && $secondShift === $data['kode_shift']) {
+            throw ValidationException::withMessages([
+                'kode_shift_2' => 'Shift kedua harus berbeda dari shift pertama.',
+            ]);
+        }
+
+        if ($isClosingDay && $data['kode_shift'] === 'L' && $secondShift) {
+            throw ValidationException::withMessages([
+                'kode_shift' => 'Shift pertama harus berupa shift kerja sebelum menambah shift kedua.',
+            ]);
+        }
+
+        $detailsSaatIni = $schedule->details()->whereDate('tanggal', $tanggal)->orderBy('shift_ke')->get();
+        $detailSaatIni = $detailsSaatIni->first();
         $adaPergantian = $schedule->pergantians()
             ->whereDate('tanggal', $tanggal)
             ->exists();
 
-        if ($adaPergantian && $detailSaatIni?->kode_shift !== $data['kode_shift']) {
+        if ($adaPergantian) {
+            $codesSaatIni = $detailsSaatIni->pluck('kode_shift')->all();
+            $codesBaru = $secondShift
+                ? [$data['kode_shift'], $secondShift]
+                : [$data['kode_shift']];
+
+            if ($codesSaatIni !== $codesBaru) {
             throw ValidationException::withMessages([
                 'kode_shift' => 'Shift tidak dapat diubah karena sudah ada operator pengganti pada tanggal tersebut.',
             ]);
+            }
         }
 
         if (
@@ -207,22 +255,43 @@ class JadwalShiftController extends Controller
             ]);
         }
 
-        DB::transaction(function () use ($schedule, $atasan, $data, $tanggal) {
-            $detail = $schedule->details()->whereDate('tanggal', $tanggal)->first();
+        if (
+            $secondShift
+            && ! $this->jadwalShiftService->hasMasterShift(
+                $schedule->pegawai,
+                $tanggal,
+                $secondShift
+            )
+        ) {
+            throw ValidationException::withMessages([
+                'kode_shift_2' => 'Master Jam Kerja untuk shift kedua pada hari ini belum tersedia.',
+            ]);
+        }
+
+        DB::transaction(function () use ($schedule, $atasan, $data, $tanggal, $secondShift, $detailsSaatIni) {
             $before = [
                 'tanggal' => $tanggal->toDateString(),
-                'kode_shift' => $detail?->kode_shift,
-                'keterangan' => $detail?->keterangan,
+                'kode_shift' => $detailsSaatIni->pluck('kode_shift')->all(),
+                'keterangan' => $detailsSaatIni->pluck('keterangan')->all(),
                 'status' => $schedule->status,
             ];
 
-            $schedule->details()->updateOrCreate(
-                ['tanggal' => $tanggal->toDateString()],
-                [
-                    'kode_shift' => $data['kode_shift'],
+            $schedule->details()->whereDate('tanggal', $tanggal)->delete();
+            $schedule->details()->create([
+                'tanggal' => $tanggal->toDateString(),
+                'kode_shift' => $data['kode_shift'],
+                'shift_ke' => 1,
+                'keterangan' => $data['keterangan'] ?? null,
+            ]);
+
+            if ($secondShift) {
+                $schedule->details()->create([
+                    'tanggal' => $tanggal->toDateString(),
+                    'kode_shift' => $secondShift,
+                    'shift_ke' => 2,
                     'keterangan' => $data['keterangan'] ?? null,
-                ]
-            );
+                ]);
+            }
 
             $schedule->update([
                 'status' => in_array($schedule->status, ['published', 'revised'], true)
@@ -237,7 +306,9 @@ class JadwalShiftController extends Controller
                 $before,
                 [
                     'tanggal' => $tanggal->toDateString(),
-                    'kode_shift' => $data['kode_shift'],
+                    'kode_shift' => $secondShift
+                        ? [$data['kode_shift'], $secondShift]
+                        : [$data['kode_shift']],
                     'keterangan' => $data['keterangan'] ?? null,
                     'status' => $schedule->fresh()->status,
                 ]
@@ -345,8 +416,23 @@ class JadwalShiftController extends Controller
                     $schedule->details()->create([
                         'tanggal' => $periode->copy()->day($day)->toDateString(),
                         'kode_shift' => $sourceDetail?->kode_shift ?? 'L',
+                        'shift_ke' => 1,
                         'keterangan' => $sourceDetail?->keterangan,
                     ]);
+
+                    $sourceSecondDetail = $source->details
+                        ->where(fn ($detail) => $detail->tanggal->day === $day)
+                        ->sortBy('shift_ke')
+                        ->values()
+                        ->get(1);
+                    if ($sourceSecondDetail) {
+                        $schedule->details()->create([
+                            'tanggal' => $periode->copy()->day($day)->toDateString(),
+                            'kode_shift' => $sourceSecondDetail->kode_shift,
+                            'shift_ke' => 2,
+                            'keterangan' => $sourceSecondDetail->keterangan,
+                        ]);
+                    }
                 }
 
                 $this->jadwalShiftService->recordHistory(
@@ -418,9 +504,12 @@ class JadwalShiftController extends Controller
             ]);
         }
 
-        $detail = $schedule->details()->whereDate('tanggal', $tanggal)->first();
+        $detailCodes = $schedule->details()
+            ->whereDate('tanggal', $tanggal)
+            ->pluck('kode_shift')
+            ->all();
 
-        if ($detail?->kode_shift !== $data['shift_digantikan']) {
+        if (! in_array($data['shift_digantikan'], $detailCodes, true)) {
             throw ValidationException::withMessages([
                 'shift_digantikan' => 'Shift yang digantikan harus sesuai dengan jadwal asli operator pada tanggal tersebut.',
             ]);
@@ -576,9 +665,15 @@ class JadwalShiftController extends Controller
                 $sheet->setCellValueExplicit("A{$row}", (string) $schedule->pegawai->nama, DataType::TYPE_STRING);
                 foreach ($data['days'] as $index => $day) {
                     $column = Coordinate::stringFromColumnIndex($index + 2);
-                    $code = $schedule->detailsByDate->get($day['date'])?->kode_shift ?? 'L';
+                    $codes = $schedule->detailsByShiftDate
+                        ->get($day['date'])
+                        ?->sortBy('shift_ke')
+                        ->pluck('kode_shift')
+                        ->all() ?? [];
+                    $code = $codes === [] ? 'L' : implode('/', $codes);
                     $sheet->setCellValue("{$column}{$row}", $code);
-                    $color = match ($code) {
+                    $primaryCode = $codes[0] ?? 'L';
+                    $color = match ($primaryCode) {
                         'I' => 'DDF3E4',
                         'II' => 'DCEBFA',
                         'III' => 'FCE2D7',
@@ -679,6 +774,9 @@ class JadwalShiftController extends Controller
             $schedule->setRelation('detailsByDate', $schedule->details->keyBy(
                 fn ($detail) => $detail->tanggal->toDateString()
             ));
+            $schedule->setRelation('detailsByShiftDate', $schedule->details
+                ->sortBy('shift_ke')
+                ->groupBy(fn ($detail) => $detail->tanggal->toDateString()));
         }
 
         $existingOperatorIds = $schedules->pluck('pegawai_id')->all();

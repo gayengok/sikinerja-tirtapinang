@@ -56,13 +56,14 @@ class JadwalShiftOperatorService
             ->get();
 
         foreach ($jadwalPengganti as $pergantian) {
-            $detailAsli = $pergantian->jadwalOperator->details->first(
+            $detailAsliAda = $pergantian->jadwalOperator->details->contains(
                 fn (JadwalOperatorDetail $detail) => $detail->tanggal->toDateString() === $tanggalKey
+                    && $detail->kode_shift === $pergantian->shift_digantikan
             );
 
             if (
                 (int) $pergantian->operator_asli_id !== (int) $pergantian->jadwalOperator->pegawai_id
-                || $detailAsli?->kode_shift !== $pergantian->shift_digantikan
+                || ! $detailAsliAda
             ) {
                 continue;
             }

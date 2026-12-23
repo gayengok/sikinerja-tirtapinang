@@ -127,13 +127,21 @@
                                 </td>
                                 <td data-label="Kode Shift">
                                     @if ($item['kode_shift'])
-                                        <span
-                                            class="operator-shift-code {{ $kelasShift }}">{{ $item['kode_shift'] }}</span>
+                                        <span class="operator-shift-code {{ $kelasShift }}">{{ $item['kode_shift'] }}</span>
+                                        @if ($item['kode_shift_2'])
+                                            <span>+</span>
+                                            <span class="operator-shift-code {{ 'shift-' . strtolower($item['kode_shift_2']) }}">
+                                                {{ $item['kode_shift_2'] }}
+                                            </span>
+                                        @endif
                                     @else
                                         <span class="operator-shift-code is-empty">-</span>
                                     @endif
                                 </td>
-                                <td data-label="Jam Masuk">{{ $item['jam_masuk'] ?? '-' }}</td>
+                                <td data-label="Jam Masuk">
+                                    {{ $item['jam_masuk'] ?? '-' }}
+                                    @if ($item['jam_masuk_2'])<br><small>Shift 2: {{ $item['jam_masuk_2'] }}</small>@endif
+                                </td>
                                 <td data-label="Jam Pulang">
                                     @if ($item['jam_pulang'])
                                         {{ $item['jam_pulang'] }}@if ($item['melewati_tengah_malam'])
@@ -141,6 +149,9 @@
                                         @endif
                                     @else
                                         -
+                                    @endif
+                                    @if ($item['jam_pulang_2'])
+                                        <br><small>Shift 2: {{ $item['jam_pulang_2'] }}@if ($item['melewati_tengah_malam_2']) (+1 hari) @endif</small>
                                     @endif
                                 </td>
                                 <td data-label="Lokasi">{{ $item['lokasi'] ?? '-' }}</td>

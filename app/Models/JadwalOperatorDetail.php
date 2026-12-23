@@ -12,6 +12,7 @@ class JadwalOperatorDetail extends Model
         'jadwal_operator_id',
         'tanggal',
         'kode_shift',
+        'shift_ke',
         'keterangan',
     ];
 
@@ -19,6 +20,7 @@ class JadwalOperatorDetail extends Model
     {
         return [
             'tanggal' => 'date',
+            'shift_ke' => 'integer',
         ];
     }
 

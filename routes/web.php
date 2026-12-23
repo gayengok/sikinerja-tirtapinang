@@ -54,6 +54,14 @@ Route::get('/', [AuthenticatedSessionController::class, 'create'])->name('login'
 Route::post('/login', [AuthenticatedSessionController::class, 'store'])->name('login.store');
 
 Route::middleware('auth')->group(function () {
+    Route::prefix('web-push')->name('web-push.')->middleware('throttle:30,1,web-push')->group(function () {
+        Route::post('/status', [\App\Http\Controllers\WebPushController::class, 'status'])->name('status');
+        Route::post('/subscribe', [\App\Http\Controllers\WebPushController::class, 'subscribe'])->name('subscribe');
+        Route::patch('/preference', [\App\Http\Controllers\WebPushController::class, 'preference'])->name('preference');
+        Route::delete('/unsubscribe', [\App\Http\Controllers\WebPushController::class, 'unsubscribe'])->name('unsubscribe');
+        Route::post('/test', [\App\Http\Controllers\WebPushController::class, 'test'])->name('test')->middleware('throttle:3,1,web-push-test');;
+    });
+
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 });
 

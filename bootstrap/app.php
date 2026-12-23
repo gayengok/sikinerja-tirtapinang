@@ -21,6 +21,17 @@ return Application::configure(basePath: dirname(__DIR__))
             ->name('finalize-expired-assessment-periods')
             ->withoutOverlapping();
 
+        $schedule->command('web-push:dispatch --reminders-only')
+            ->everyMinute()
+            ->timezone('Asia/Jakarta')
+            ->withoutOverlapping(15);
+
+        $schedule->command('web-push:dispatch --deliver-only')
+            ->everyTenSeconds()
+            ->timezone('Asia/Jakarta')
+            ->withoutOverlapping(15)
+            ->runInBackground();
+
         $schedule->command('cuti:sinkronisasi')
             ->dailyAt('00:10')
             ->timezone('Asia/Jakarta')

@@ -186,7 +186,25 @@ body.pegawai-app-body {
 }
 
 .hero-status-pill i {
-    color: #d9ffec;
+    color: inherit;
+}
+
+.hero-status-pill--missing {
+    background: rgba(248, 113, 113, .32);
+    border-color: rgba(252, 165, 165, .9);
+    color: #fee2e2;
+}
+
+.hero-status-pill--partial {
+    background: rgba(251, 191, 36, .32);
+    border-color: rgba(253, 230, 138, .9);
+    color: #fef3c7;
+}
+
+.hero-status-pill--complete {
+    background: rgba(74, 222, 128, .32);
+    border-color: rgba(134, 239, 172, .9);
+    color: #dcfce7;
 }
 
 .hero-timer {

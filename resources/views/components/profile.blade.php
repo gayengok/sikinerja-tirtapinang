@@ -792,6 +792,8 @@
             </div>
         @enderror
 
+        @include('components.web-push-settings')
+
     </div>
 @endsection
 

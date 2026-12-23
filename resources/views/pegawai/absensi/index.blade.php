@@ -4,7 +4,7 @@
 
 @push('styles')
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-    <link rel="stylesheet" href="{{ asset('css/pegawai/absensi/index.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/pegawai/absensi/index.css') }}?v={{ file_exists(public_path('css/pegawai/absensi/index.css')) ? filemtime(public_path('css/pegawai/absensi/index.css')) : '1' }}">
 @endpush
 
 @section('content')
@@ -27,6 +27,19 @@
                     <small id="attendanceClockDate">{{ $waktuSekarang->translatedFormat('l, d F Y') }}</small>
                     <strong><span id="attendanceClockTime">{{ $waktuSekarang->format('H:i:s') }}</span> <em>WIB</em></strong>
                 </div>
+                <div class="attendance-clock-schedule{{ $jadwalKerjaHariIni ? '' : ' is-unavailable' }}" id="attendanceScheduleBanner">
+                    <div class="attendance-schedule-heading">
+                        <span id="attendanceScheduleMessage">{{ $jadwalKerjaHariIni ? 'Jadwal presensi hari ini' : 'Jadwal presensi belum tersedia' }}</span>
+                        @if ($tanggalPresensi->toDateString() !== $waktuSekarang->toDateString())
+                            <span>Shift {{ $tanggalPresensi->copy()->locale('id')->translatedFormat('d F Y') }}</span>
+                        @endif
+                    </div>
+                    <div class="attendance-range-grid">
+                        <span class="attendance-range-badge"><b>Masuk</b><span id="attendanceEntryRange">{{ $rentangAbsenMasuk ? $rentangAbsenMasuk[0]->format('H:i') . ' - ' . $rentangAbsenMasuk[1]->format('H:i') . ' WIB' : 'Belum diatur' }}</span></span>
+                        <span class="attendance-range-badge"><b>Pulang</b><span id="attendanceExitRange">{{ $rentangAbsenPulang ? $rentangAbsenPulang[0]->format('H:i') . ' - ' . $rentangAbsenPulang[1]->format('H:i') . ' WIB' : 'Belum diatur' }}</span></span>
+                    </div>
+                    <small id="attendanceScheduleHelp" @if ($jadwalKerjaHariIni) hidden @endif>Hubungi admin untuk mengatur jadwal status ini.</small>
+                </div>
             </div>
         </header>
 
@@ -45,13 +58,24 @@
 
         <dialog class="manual-holiday-dialog" id="attendanceWarningDialog"
             data-show-on-load="{{ session('attendance_warning') ? 'true' : 'false' }}"
+            data-warning-type="{{ session('attendance_warning_type') }}"
             aria-labelledby="attendanceWarningDialogTitle">
             <div class="manual-holiday-dialog-content">
                 <span class="manual-holiday-dialog-icon">
                     <i class="fa-solid fa-circle-exclamation"></i>
                 </span>
                 <h2 id="attendanceWarningDialogTitle">Presensi Sudah Tercatat</h2>
-                <p>{{ session('attendance_warning', 'Setiap jenis presensi hanya dapat dilakukan satu kali sehari.') }}</p>
+                <p id="attendanceWarningMessage">{{ session('attendance_warning', 'Setiap jenis presensi hanya dapat dilakukan satu kali sehari.') }}</p>
+                <dl class="attendance-record-detail" id="attendanceRecordDetail" hidden>
+                    <div>
+                        <dt>Tanggal</dt>
+                        <dd id="attendanceRecordDate"></dd>
+                    </div>
+                    <div>
+                        <dt>Jam</dt>
+                        <dd id="attendanceRecordTime"></dd>
+                    </div>
+                </dl>
                 <button type="button" class="close-attendance-warning">Mengerti</button>
             </div>
         </dialog>
@@ -61,28 +85,7 @@
                 <i class="fa-solid fa-circle-info"></i>
                 <div>
                     <strong>Perhatian Sistem</strong>
-                    Presensi hanya diterima ketika koordinat perangkat berada di dalam area kantor.
-                    Aktifkan izin lokasi dan kamera. Untuk presensi normal, batas akurasi GPS maksimal 25 meter;
-                    status Bekerja Di Luar dapat dicatat meskipun akurasi laptop terbatas.
-                </div>
-            </div>
-
-            <div
-                class="manual-card manual-banner {{ $jadwalKerjaHariIni ? 'manual-banner-info' : 'manual-banner-warning' }}"
-                id="attendanceScheduleBanner"
-                role="status">
-                <i class="{{ $jadwalKerjaHariIni ? 'fa-regular fa-clock' : 'fa-solid fa-triangle-exclamation' }}"></i>
-                <div>
-                    <strong id="attendanceScheduleMessage">{{ $jadwalKerjaHariIni ? 'Rentang presensi hari ini' : 'Jadwal presensi belum tersedia' }}</strong>
-                    <span id="attendanceScheduleHelp">
-                        @if ($jadwalKerjaHariIni)
-                            Presensi hanya dapat dikirim dalam rentang jadwal yang dipilih.
-                        @else
-                            Hubungi admin untuk mengatur jam operasional hari ini.
-                        @endif
-                    </span>
-                    Masuk: <span id="attendanceEntryRange">{{ $rentangAbsenMasuk ? $rentangAbsenMasuk[0]->format('H:i') . '–' . $rentangAbsenMasuk[1]->format('H:i') : 'belum diatur' }}</span>.
-                    Pulang: <span id="attendanceExitRange">{{ $rentangAbsenPulang ? $rentangAbsenPulang[0]->format('H:i') . '–' . $rentangAbsenPulang[1]->format('H:i') : 'belum diatur' }}</span>.
+                    <p class="attendance-notice-copy">Presensi normal hanya diterima di <b>area kantor</b> dengan izin lokasi dan kamera aktif serta akurasi GPS maksimal <b>25 meter</b>. Untuk tugas di luar kantor, pilih <b>Bekerja Di Luar</b>; presensi tetap dapat dicatat meskipun akurasi GPS laptop terbatas.</p>
                 </div>
             </div>
 
@@ -275,13 +278,14 @@
                                     <button type="button"
                                         class="{{ $jenisPresensiAwal === 'masuk' ? 'selected' : '' }}"
                                         data-presensi="masuk"
+                                        data-record-date="{{ $detailPresensiHariIni['masuk']['tanggal'] ?? '' }}"
+                                        data-record-time="{{ $detailPresensiHariIni['masuk']['jam'] ?? '' }}"
+                                        aria-label="{{ $absensiMasukHariIni ? 'Masuk: Sudah tercatat. Lihat detail presensi' : 'Masuk' }}"
                                         data-completed="{{ $absensiMasukHariIni ? 'true' : 'false' }}"
                                         data-available="{{ $rentangAbsenMasukAktif ? 'true' : 'false' }}">
-                                        <i class="fa-solid fa-arrow-right-to-bracket"></i>
+                                        <i class="fa-solid {{ $absensiMasukHariIni ? 'fa-check' : 'fa-arrow-right-to-bracket' }}" aria-hidden="true"></i>
                                         Masuk
-                                        @if ($absensiMasukHariIni)
-                                            <small>Sudah tercatat</small>
-                                        @elseif (!$bisaAbsenMasuk)
+                                        @if (!$absensiMasukHariIni && !$bisaAbsenMasuk)
                                             <small>Di luar rentang</small>
                                         @endif
                                     </button>
@@ -289,15 +293,16 @@
                                     <button type="button"
                                         class="{{ $jenisPresensiAwal === 'pulang' ? 'selected' : '' }}"
                                         data-presensi="pulang"
+                                        data-record-date="{{ $detailPresensiHariIni['pulang']['tanggal'] ?? '' }}"
+                                        data-record-time="{{ $detailPresensiHariIni['pulang']['jam'] ?? '' }}"
+                                        aria-label="{{ $absensiPulangHariIni ? 'Pulang: Sudah tercatat. Lihat detail presensi' : 'Pulang' }}"
                                         data-completed="{{ $absensiPulangHariIni ? 'true' : 'false' }}"
                                         data-available="{{ $rentangAbsenPulangAktif ? 'true' : 'false' }}">
-                                        <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                                        <i class="fa-solid {{ $absensiPulangHariIni ? 'fa-check' : 'fa-arrow-right-from-bracket' }}" aria-hidden="true"></i>
                                         Pulang
-                                        @if ($absensiPulangHariIni)
-                                            <small>Sudah tercatat</small>
-                                        @elseif (!$rentangAbsenPulangAktif)
+                                        @if (!$absensiPulangHariIni && !$rentangAbsenPulangAktif)
                                             <small>Di luar rentang</small>
-                                        @elseif (!$absensiMasukHariIni)
+                                        @elseif (!$absensiPulangHariIni && !$absensiMasukHariIni)
                                             <small>Absen masuk tidak tercatat</small>
                                         @endif
                                     </button>
@@ -382,41 +387,54 @@
             const scheduleMessage = document.getElementById('attendanceScheduleMessage');
             const scheduleHelp = document.getElementById('attendanceScheduleHelp');
             const scheduleBanner = document.getElementById('attendanceScheduleBanner');
-            const scheduleIcon = scheduleBanner?.querySelector(':scope > i');
+
+            const clock = document.getElementById('attendanceClock');
+            const serverStart = Number(clock?.dataset.serverTimestamp) * 1000;
+            const openedAt = performance.now();
 
             function updateSchedule() {
                 const schedule = schedules[statusInput.value];
                 const hasSchedule = schedule?.tersedia === true;
 
                 entryRange.textContent = schedule?.rentang_masuk
-                    ? schedule.rentang_masuk.join('–')
-                    : 'belum diatur';
+                    ? schedule.rentang_masuk.join(' - ') + ' WIB'
+                    : 'Belum diatur';
                 exitRange.textContent = schedule?.rentang_pulang
-                    ? schedule.rentang_pulang.join('–')
-                    : 'belum diatur';
+                    ? schedule.rentang_pulang.join(' - ') + ' WIB'
+                    : 'Belum diatur';
 
                 if (scheduleMessage && scheduleHelp) {
                     scheduleMessage.textContent = hasSchedule
                         ? 'Jadwal presensi hari ini'
                         : 'Jadwal presensi belum tersedia';
-                    scheduleHelp.textContent = hasSchedule
-                        ? 'Jam presensi mengikuti status yang dipilih.'
-                        : 'Hubungi admin untuk mengatur jadwal status ini.';
+                    scheduleHelp.hidden = hasSchedule;
                 }
 
-                scheduleBanner?.classList.toggle('manual-banner-info', hasSchedule);
-                scheduleBanner?.classList.toggle('manual-banner-warning', !hasSchedule);
-                if (scheduleIcon) {
-                    scheduleIcon.className = hasSchedule
-                        ? 'fa-regular fa-clock'
-                        : 'fa-solid fa-triangle-exclamation';
-                }
+                scheduleBanner?.classList.toggle('is-unavailable', !hasSchedule);
 
                 typeButtons.forEach((button) => {
-                    button.dataset.available = hasSchedule
-                        && schedule['bisa_' + button.dataset.presensi]
-                        ? 'true'
-                        : 'false';
+                    const type = button.dataset.presensi;
+                    const rawBounds = schedule?.['rentang_' + type + '_timestamp'];
+                    const bounds = rawBounds ? [...rawBounds] : null;
+                    const current = (serverStart + performance.now() - openedAt) / 1000;
+                    if (bounds && bounds[1] < bounds[0]) {
+                        if (current <= bounds[1]) bounds[0] -= 86400;
+                        else bounds[1] += 86400;
+                    }
+                    const available = hasSchedule && button.dataset.completed !== 'true' && (bounds && Number.isFinite(current)
+                        ? current >= bounds[0] && current <= bounds[1]
+                        : schedule['bisa_' + type]);
+                    button.dataset.available = available ? 'true' : 'false';
+                    button.dataset.range = schedule?.['rentang_' + type]?.join(' - ') || '';
+                    button.dataset.windowState = !bounds ? 'missing' : current < bounds[0] ? 'early' : 'closed';
+                    const locked = !available && button.dataset.completed !== 'true';
+                    button.querySelector('i').className = 'fa-solid ' + (button.dataset.completed === 'true' ? 'fa-check' : locked ? 'fa-lock' : type === 'masuk' ? 'fa-arrow-right-to-bracket' : 'fa-arrow-right-from-bracket');
+                    button.querySelector('small')?.remove();
+                    if (locked) {
+                        const note = document.createElement('small');
+                        note.textContent = button.dataset.windowState === 'early' ? 'Belum dibuka' : button.dataset.windowState === 'missing' ? 'Jadwal belum tersedia' : 'Di luar rentang';
+                        button.append(note);
+                    }
                 });
 
                 const selectedButton = document.querySelector(
@@ -428,6 +446,7 @@
 
             statusInput.addEventListener('change', updateSchedule);
             updateSchedule();
+            window.setInterval(updateSchedule, 1000);
         })();
 
         (() => {
@@ -496,8 +515,52 @@
 
             openDialog(holidayDialog);
 
-            if (warningDialog?.dataset.showOnLoad === 'true') {
+            const showAttendanceRecord = (button) => {
+                if (!warningDialog || !button || button.dataset.completed !== 'true') return;
+
+                const jenis = button.dataset.presensi === 'masuk' ? 'Masuk' : 'Pulang';
+                const title = document.getElementById('attendanceWarningDialogTitle');
+                const message = document.getElementById('attendanceWarningMessage');
+                const record = document.getElementById('attendanceRecordDetail');
+
+                title.textContent = 'Sudah Absen ' + jenis;
+                message.textContent = 'Presensi ' + jenis.toLowerCase() + ' Anda sudah tercatat.';
+                document.getElementById('attendanceRecordDate').textContent = button.dataset.recordDate;
+                document.getElementById('attendanceRecordTime').textContent = button.dataset.recordTime;
+                record.hidden = !button.dataset.recordDate || !button.dataset.recordTime;
+                warningDialog.classList.add('attendance-record-dialog');
+                warningDialog.querySelector('.manual-holiday-dialog-icon i').className = 'fa-solid fa-circle-check';
                 openDialog(warningDialog);
+            };
+
+            document.querySelectorAll('[data-presensi]').forEach((button) => {
+                button.addEventListener('click', () => {
+                    if (button.dataset.completed === 'true') {
+                        showAttendanceRecord(button);
+                        return;
+                    }
+                    if (button.dataset.available === 'true' || !warningDialog) return;
+                    const jenis = button.dataset.presensi === 'masuk' ? 'Masuk' : 'Pulang';
+                    const state = button.dataset.windowState;
+                    document.getElementById('attendanceWarningDialogTitle').textContent = state === 'early' ? 'Belum Waktu Absen ' + jenis : state === 'missing' ? 'Jadwal Belum Tersedia' : 'Rentang Absen ' + jenis + ' Ditutup';
+                    document.getElementById('attendanceWarningMessage').textContent = button.dataset.range ? 'Rentang presensi ' + jenis.toLowerCase() + ': ' + button.dataset.range + ' WIB.' : 'Hubungi admin untuk mengatur jadwal presensi.';
+                    document.getElementById('attendanceRecordDetail').hidden = true;
+                    warningDialog.classList.remove('attendance-record-dialog');
+                    warningDialog.querySelector('.manual-holiday-dialog-icon i').className = 'fa-solid fa-lock';
+                    openDialog(warningDialog);
+                });
+            });
+
+            if (warningDialog?.dataset.showOnLoad === 'true') {
+                const button = Array.from(document.querySelectorAll('[data-presensi]')).find(
+                    (item) => item.dataset.presensi === warningDialog.dataset.warningType
+                        && item.dataset.completed === 'true'
+                );
+                if (button) {
+                    showAttendanceRecord(button);
+                } else {
+                    openDialog(warningDialog);
+                }
             }
 
             document.getElementById('closeHolidayDialog')
@@ -522,25 +585,7 @@
 
             typeButtons.forEach((button) => {
                 button.addEventListener('click', () => {
-                    if (button.dataset.completed === 'true') {
-                        const dialog = document.getElementById('attendanceWarningDialog');
-                        const message = document.querySelector('#attendanceWarningDialog p');
-
-                        if (message) {
-                            message.textContent =
-                                `Presensi ${button.dataset.presensi} hari ini sudah tercatat.`;
-                        }
-
-                        if (dialog && !dialog.open) {
-                            if (typeof dialog.showModal === 'function') {
-                                dialog.showModal();
-                            } else {
-                                dialog.setAttribute('open', '');
-                            }
-                        }
-
-                        return;
-                    }
+                    if (button.dataset.completed === 'true' || button.dataset.available !== 'true') return;
 
                     typeButtons.forEach((item) => item.classList.remove('selected'));
                     button.classList.add('selected');

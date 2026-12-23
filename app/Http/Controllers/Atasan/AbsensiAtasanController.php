@@ -372,7 +372,6 @@ class AbsensiAtasanController extends Controller
             'Catatan verifikasi maksimal 1000 karakter.',
         ]);
 
-        $statusVerifikasiSebelumnya = $dataAbsensi->status_verifikasi;
         $reviewerLabel = match ($request->user()->role) {
             'direktur' => 'Direktur',
             'kepala_bagian' => 'Kepala Bagian',
@@ -384,9 +383,10 @@ class AbsensiAtasanController extends Controller
             $validated,
             $atasan,
             $reviewerLabel,
-            $statusVerifikasiSebelumnya,
             $notifications
         ) {
+            $dataAbsensi = Absensi::query()->whereKey($dataAbsensi->id)->lockForUpdate()->firstOrFail();
+            $statusVerifikasiSebelumnya = $dataAbsensi->status_verifikasi;
             $dataAbsensi->forceFill([
                 'status_verifikasi' => $validated['keputusan'],
                 'catatan_verifikasi' => $validated['catatan_verifikasi'] ?? null,
@@ -398,10 +398,11 @@ class AbsensiAtasanController extends Controller
                 return;
             }
 
-            $tanggal = $dataAbsensi->tanggal->translatedFormat('d F Y');
+            $tanggal = $dataAbsensi->tanggal->copy()->locale('id')->translatedFormat('d F Y');
+            $jamVerifikasi = $dataAbsensi->diverifikasi_pada->copy()->timezone('Asia/Jakarta')->format('H:i:s');
             $terverifikasi = $validated['keputusan'] === 'terverifikasi';
             $pesan = $terverifikasi
-                ? "Absensi tanggal {$tanggal} telah diverifikasi {$reviewerLabel}."
+                ? "Absensi tanggal {$tanggal} telah diverifikasi {$reviewerLabel} pukul {$jamVerifikasi} WIB."
                 : "Absensi tanggal {$tanggal} perlu klarifikasi dari {$reviewerLabel}. Catatan: {$validated['catatan_verifikasi']}";
             $dataAbsensi->loadMissing('pegawai.user');
             $routeAbsensiPenerima = match ($dataAbsensi->pegawai->user?->role) {
@@ -417,6 +418,10 @@ class AbsensiAtasanController extends Controller
                 $pesan,
                 route($routeAbsensiPenerima, $dataAbsensi, false)
             );
+
+            if ($terverifikasi) {
+                app(\App\Services\WebPushService::class)->verified($dataAbsensi);
+            }
         });
 
         $pesan = $validated['keputusan'] === 'terverifikasi'

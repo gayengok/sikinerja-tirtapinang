@@ -206,7 +206,7 @@
         }
 
         $fotoProfil = $pegawai->foto_profil
-            ? '/storage/' . $pegawai->foto_profil
+            ? '/storage/' . ltrim($pegawai->foto_profil, '/')
             : null;
     @endphp
 
@@ -220,7 +220,7 @@
 
                     <img
                         id="profile-photo-preview"
-                        src="{{ $fotoProfil ?: '' }}"
+                        @if ($fotoProfil) src="{{ $fotoProfil }}" @endif
                         alt=""
                         class="profile-avatar-image"
                         @if (!$fotoProfil) hidden @endif
@@ -618,6 +618,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (!input || !preview || !status) return;
 
+    let pendingPhotoUrl = null;
+
     function showStatus(message, type = 'success') {
         status.textContent = message;
         status.hidden = false;
@@ -704,21 +706,17 @@ document.addEventListener('DOMContentLoaded', function () {
                 ? '&'
                 : '?';
 
-            preview.src = result.foto_url
+            const photoUrl = result.foto_url
                 + separator
                 + 'v='
                 + Date.now();
 
-            preview.hidden = false;
-
-            if (initial) {
-                initial.hidden = true;
-            }
-
-            showStatus(
-                'Foto profil berhasil disimpan.',
-                'success'
-            );
+            pendingPhotoUrl = photoUrl;
+            showStatus('Foto tersimpan. Memuat gambar...', 'loading');
+            preview.src = photoUrl;
+            document.querySelectorAll('[data-account-avatar-image]').forEach(function (avatar) {
+                avatar.src = photoUrl;
+            });
 
         } catch (error) {
             showStatus(
@@ -732,18 +730,36 @@ document.addEventListener('DOMContentLoaded', function () {
 
     });
 
-    preview.addEventListener('error', function () {
-        preview.hidden = true;
+    function photoLoaded() {
+        if (!preview.getAttribute('src') || !preview.naturalWidth) return;
+        preview.hidden = false;
+        if (initial) initial.hidden = true;
 
-        if (initial) {
-            initial.hidden = false;
+        if (pendingPhotoUrl && preview.getAttribute('src') === pendingPhotoUrl) {
+            pendingPhotoUrl = null;
+            showStatus('Foto profil berhasil disimpan.', 'success');
         }
+    }
+
+    function photoFailed() {
+        if (!preview.getAttribute('src')) return;
+        preview.hidden = true;
+        if (initial) initial.hidden = false;
+        pendingPhotoUrl = null;
 
         showStatus(
-            'Foto tersimpan, tetapi gambar tidak dapat ditampilkan. Periksa Storage Laravel.',
+            'Foto profil tidak dapat dimuat. Coba muat ulang halaman atau hubungi admin.',
             'error'
         );
-    });
+    }
+
+    preview.addEventListener('load', photoLoaded);
+    preview.addEventListener('error', photoFailed);
+
+    if (preview.getAttribute('src') && preview.complete) {
+        if (preview.naturalWidth) photoLoaded();
+        else photoFailed();
+    }
 
 
     document.querySelectorAll('[data-signature-confirm]').forEach(function (form) {

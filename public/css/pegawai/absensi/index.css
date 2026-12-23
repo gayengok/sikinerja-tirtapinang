@@ -2609,3 +2609,33 @@ fieldset.manual-disabled {
 
 #attendanceWarningDialog:not(.attendance-record-dialog) .manual-holiday-dialog-icon { background: #fee2e2; color: #dc2626; }
 #attendanceWarningDialog.attendance-record-dialog .manual-holiday-dialog-icon { background: #dcfce7; color: #168347; }
+
+.attendance-dashboard-page .manual-types button[data-completed="true"][data-entry-state="late"] {
+    background: #fff4d6;
+    color: #805900;
+    border: 1.5px solid #ce9b25;
+}
+
+.attendance-dashboard-page .manual-types button[data-completed="true"][data-entry-state="late"]:hover {
+    background: #ffebbb;
+}
+
+.attendance-dashboard-page .manual-types button[data-completed="true"][data-entry-state="excused"] {
+    background: #eef3f8;
+    color: #526174;
+    border-color: #b8c6d4;
+}
+
+.attendance-dashboard-page .manual-types button[data-available="false"]:not([data-completed="true"])[data-entry-state="missed"] {
+    background: #fce8e8;
+    color: #a33136;
+    border: 1.5px solid #d96b6b;
+    font-weight: 700;
+}
+
+.attendance-dashboard-page .manual-types button[data-entry-state="late"] small {
+    color: inherit;
+    font-size: clamp(.65rem, 2.5vw, .8rem);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}

@@ -133,6 +133,14 @@ class AbsensiController extends Controller
             'hariLiburHariIni' => $hariLiburHariIni,
             'absensiMasukHariIni' => $absensiMasukHariIni,
             'detailPresensiHariIni' => $this->presensiHarianService->detail($absensiHariIni),
+            'entryButton' => $this->entryButtonPresentation(
+                $absensiHariIni,
+                $jadwalKerjaHariIni,
+                $tanggalPresensi,
+                $waktuSekarang,
+                $cutiHariIni || $hariLiburHariIni !== null,
+                $rentangAbsenMasukAktif
+            ),
             'tanggalPresensi' => $tanggalPresensi,
             'absensiPulangHariIni' => $absensiPulangHariIni,
             'jadwalKerjaHariIni' => $jadwalKerjaHariIni,
@@ -376,7 +384,10 @@ class AbsensiController extends Controller
             }
 
             app(\App\Services\TeamAttendancePushService::class)->recorded(
-                $savedAttendance, $jenisPresensi, $waktuSekarang, $diLuarKantor
+                $savedAttendance,
+                $jenisPresensi,
+                $waktuSekarang,
+                $diLuarKantor
             );
 
             return [
@@ -537,6 +548,68 @@ class AbsensiController extends Controller
         }
 
         return $options;
+    }
+
+    private function entryButtonPresentation(
+        ?Absensi $absensi,
+        ?MasterJamKerja $jadwal,
+        Carbon $tanggal,
+        Carbon $sekarang,
+        bool $locked,
+        bool $rentangAktif
+    ): array {
+        $status = $absensi?->status;
+        $entry = ['state' => 'waiting', 'label' => 'Masuk', 'duration' => null, 'missing_after' => null];
+        $baseDate = Carbon::parse($tanggal->toDateString(), 'Asia/Jakarta');
+
+        if (filled($absensi?->jam_masuk)) {
+            if (in_array($status, ['izin', 'sakit', 'cuti'], true)) {
+                return array_replace($entry, ['state' => 'excused', 'label' => ucfirst($status)]);
+            }
+
+            $entry = array_replace($entry, ['state' => 'present', 'label' => 'Hadir']);
+
+            if ($jadwal && in_array($status, ['hadir', 'shift_1', 'shift_2', 'shift_3'], true)) {
+                $batas = $baseDate->copy()->setTimeFromTimeString($jadwal->jam_masuk)
+                    ->addMinutes((int) $jadwal->toleransi_menit);
+                $aktual = $baseDate->copy()->setTimeFromTimeString($absensi->jam_masuk);
+                $detik = $aktual->timestamp - $batas->timestamp;
+
+                if ($detik > 0) {
+                    return array_replace($entry, [
+                        'state' => 'late',
+                        'label' => 'Hadir telat',
+                        'duration' => ($detik >= 3600 ? intdiv($detik, 3600) . ' jam ' : '')
+                            . intdiv($detik % 3600, 60) . ' menit '
+                            . ($detik % 60) . ' detik',
+                    ]);
+                }
+            }
+
+            return $entry;
+        }
+
+        if ($locked || ! $jadwal || in_array($status, ['izin', 'sakit', 'cuti'], true)) {
+            return $entry;
+        }
+
+        [$buka, $tutup] = $jadwal->rentangAbsenMasuk();
+        $batasTutup = $baseDate->copy()->setTimeFromTimeString($tutup->format('H:i:s'));
+        if (
+            $tutup->format('H:i:s') < $buka->format('H:i:s')
+            && $jadwal->jam_masuk >= $buka->format('H:i:s')
+        ) {
+            $batasTutup->addDay();
+        }
+
+        $entry['missing_after'] = $batasTutup->timestamp;
+
+        if (! $rentangAktif && $sekarang->timestamp > $entry['missing_after']) {
+            $entry['state'] = 'missed';
+            $entry['label'] = 'Tidak absen';
+        }
+
+        return $entry;
     }
 
     private function waktuDalamRentang(Carbon $waktuSekarang, array $rentang): bool

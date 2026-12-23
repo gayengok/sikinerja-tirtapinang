@@ -426,6 +426,142 @@ class AbsensiOutsideOfficeTest extends TestCase
         }
     }
 
+    public function test_successful_attendance_is_displayed_once_in_a_dialog(): void
+    {
+        [$user] = $this->createPegawai();
+
+        $response = $this->actingAs($user)
+            ->withSession(['success' => 'Presensi berhasil disimpan.'])
+            ->get(route('pegawai.absensi.index'));
+
+        $response->assertOk()
+            ->assertSee('id="attendanceSuccessDialog"', false)
+            ->assertSee('Presensi Berhasil!')
+            ->assertSee('Presensi berhasil disimpan.');
+
+        $this->assertSame(1, substr_count($response->getContent(), 'Presensi berhasil disimpan.'));
+
+        $this->app['session']->forget('success');
+
+        $this->get(route('pegawai.absensi.index'))
+            ->assertOk()
+            ->assertDontSee('id="attendanceSuccessDialog"', false);
+    }
+
+    public function test_employee_profile_dropdown_contains_the_saved_photo_url(): void
+    {
+        [$user, $pegawai] = $this->createPegawai();
+
+        $this->actingAs($user)->get(route('pegawai.absensi.index'))
+            ->assertOk()
+            ->assertSee('data-account-avatar-image', false)
+            ->assertDontSee('src="/storage/foto-profil/avatar-uji.webp"', false);
+
+        $pegawai->update(['foto_profil' => 'foto-profil/avatar-uji.webp']);
+
+        $this->get(route('pegawai.absensi.index'))
+            ->assertOk()
+            ->assertSee('src="/storage/foto-profil/avatar-uji.webp"', false);
+    }
+
+    public function test_entry_button_remains_waiting_until_the_entry_window_has_closed(): void
+    {
+        [$user] = $this->createPegawai();
+        $this->setAttendanceWindows([
+            'jam_buka_absen_masuk' => '06:30:00',
+            'batas_absen_masuk' => '10:30:00',
+        ]);
+
+        try {
+            foreach (['06:00:00', '07:30:00', '10:30:00'] as $time) {
+                Carbon::setTestNow(Carbon::parse('2026-09-28 '.$time, 'Asia/Jakarta'));
+                $this->actingAs($user)->get(route('pegawai.absensi.index'))
+                    ->assertOk()
+                    ->assertSee('data-entry-state="waiting"', false);
+            }
+
+            Carbon::setTestNow(Carbon::parse('2026-09-28 10:30:01', 'Asia/Jakarta'));
+            $this->get(route('pegawai.absensi.index'))
+                ->assertOk()
+                ->assertSee('data-entry-state="missed"', false)
+                ->assertSee('<span data-entry-label>Tidak absen</span>', false)
+                ->assertSee('data-completed="false"', false);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_entry_button_displays_fixed_lateness_in_minutes_and_seconds_after_tolerance(): void
+    {
+        [$user, $pegawai] = $this->createPegawai();
+        Carbon::setTestNow(Carbon::parse('2026-09-28 11:00:00', 'Asia/Jakarta'));
+
+        try {
+            $absensi = $pegawai->absensis()->create([
+                'tanggal' => '2026-09-28',
+                'jenis_presensi' => 'masuk',
+                'jam_masuk' => '07:45:00',
+                'status' => 'hadir',
+                'sumber' => 'manual',
+            ]);
+
+            $this->actingAs($user)->get(route('pegawai.absensi.index'))
+                ->assertOk()
+                ->assertSee('data-entry-state="present"', false)
+                ->assertSee('<span data-entry-label>Hadir</span>', false)
+                ->assertSee('data-record-time="07:45:00 WIB"', false);
+
+            $absensi->update(['jam_masuk' => '08:00:32']);
+            $this->get(route('pegawai.absensi.index'))
+                ->assertOk()
+                ->assertSee('data-entry-state="late"', false)
+                ->assertSee('data-entry-duration="15 menit 32 detik"', false)
+                ->assertSee('<span data-entry-label>Kamu terlambat</span>', false)
+                ->assertSee('data-record-time="08:00:32 WIB"', false)
+                ->assertSee('data-record-date="28 September 2026"', false);
+
+            $absensi->update(['jam_masuk' => '07:45:01']);
+            $this->get(route('pegawai.absensi.index'))
+                ->assertOk()
+                ->assertSee('data-entry-duration="0 menit 1 detik"', false);
+
+            $absensi->update(['status' => 'dinas_luar', 'jam_masuk' => '08:00:32']);
+            $this->get(route('pegawai.absensi.index'))
+                ->assertOk()
+                ->assertSee('data-entry-state="present"', false);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_entry_button_does_not_mark_authorized_leave_or_holiday_as_missed(): void
+    {
+        [$user, $pegawai] = $this->createPegawai();
+        $this->setAttendanceWindows(['batas_absen_masuk' => '10:30:00']);
+
+        try {
+            Carbon::setTestNow(Carbon::parse('2026-09-28 12:00:00', 'Asia/Jakarta'));
+            $pegawai->absensis()->create([
+                'tanggal' => '2026-09-28',
+                'status' => 'cuti',
+                'sumber' => 'manual',
+            ]);
+
+            $this->actingAs($user)->get(route('pegawai.absensi.index'))
+                ->assertOk()
+                ->assertSee('data-missing-after=""', false)
+                ->assertDontSee('data-entry-state="missed"', false);
+
+            Carbon::setTestNow(Carbon::parse('2026-09-26 12:00:00', 'Asia/Jakarta'));
+            $this->get(route('pegawai.absensi.index'))
+                ->assertOk()
+                ->assertSee('data-missing-after=""', false)
+                ->assertDontSee('data-entry-state="missed"', false);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
     public function test_attendance_type_buttons_are_selectable_outside_their_time_windows(): void
     {
         [$user] = $this->createPegawai();

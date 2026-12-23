@@ -169,9 +169,7 @@
                         hidden
                     >
                         <div class="pegawai-profile-dropdown-header">
-                            <span class="pegawai-profile-avatar">
-                                {{ mb_strtoupper(mb_substr($user?->name ?? 'P', 0, 1)) }}
-                            </span>
+                            <x-account-avatar :user="$user" avatar-class="pegawai-profile-avatar" />
 
                             <div>
                                 <strong>{{ $user?->name ?? 'Pegawai' }}</strong>

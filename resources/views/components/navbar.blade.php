@@ -152,9 +152,7 @@
                 aria-expanded="false"
                 aria-label="Menu profil"
             >
-                <span class="user-avatar">
-                    {{ mb_strtoupper(mb_substr($user?->name ?? '?', 0, 1)) }}
-                </span>
+                <x-account-avatar :user="$user" avatar-class="user-avatar" />
                 <i class="fa-solid fa-chevron-down profile-chevron"></i>
             </button>
 
@@ -163,9 +161,7 @@
                 aria-labelledby="navbarProfileTrigger"
             >
                 <div class="sikinerja-profile-header">
-                    <span class="sikinerja-profile-avatar">
-                        {{ mb_strtoupper(mb_substr($user?->name ?? '?', 0, 1)) }}
-                    </span>
+                    <x-account-avatar :user="$user" avatar-class="sikinerja-profile-avatar" />
 
                     <div class="sikinerja-profile-info">
                         <strong>{{ $user?->name ?? 'Pengguna' }}</strong>

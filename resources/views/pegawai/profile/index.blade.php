@@ -600,31 +600,7 @@
 
         </section>
 
-        <section class="profile-options-card">
-
-            <a href="#">
-                <i class="fa-regular fa-bell"></i>
-
-                <span>
-                    <strong>Notifikasi & Preferensi Presensi</strong>
-                    <small>Pengingat check-in & batas waktu laporan</small>
-                </span>
-
-                <i class="fa-solid fa-chevron-right"></i>
-            </a>
-
-            <a href="#">
-                <i class="fa-regular fa-file-lines"></i>
-
-                <span>
-                    <strong>Dokumen & SK Kepegawaian (PDF)</strong>
-                    <small>Arsip digital SK & Riwayat Golongan</small>
-                </span>
-
-                <i class="fa-solid fa-chevron-right"></i>
-            </a>
-
-        </section>
+        @include('components.web-push-settings')
 
     </div>
 @endsection

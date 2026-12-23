@@ -10,7 +10,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0875ad">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <title>{{ $loginTitle }} — {{ config('app.name', 'SIKINERJA') }}</title>
+    <link rel="manifest" href="{{ asset('manifest.json') }}">
+    <link rel="apple-touch-icon" href="{{ asset('img/sikinerja-192.png') }}">
+    <link rel="stylesheet" href="{{ asset('css/pwa-install.css') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
@@ -1343,6 +1349,8 @@
         });
     </script>
 
+    @include('components.pwa-install')
+    <script src="{{ asset('js/pwa-install.js') }}" defer></script>
 </body>
 
 </html>

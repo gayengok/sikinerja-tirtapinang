@@ -4,7 +4,7 @@
 @section('title', 'Jenis Cuti')
 
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/master/jenis-cuti/index.css') }}?v={{ file_exists(public_path('css/master/jenis-cuti/index.css')) ? filemtime(public_path('css/master/jenis-cuti/index.css')) : '1' }}">
+<link rel="stylesheet" href="{{ asset('css/master/jenis-cuti/index.css') }}?v={{ file_exists(public_path('css/master/jenis-cuti/index.css')) ? filemtime(public_path('css/master/jenis-cuti/index.css')) : now()->timestamp }}">
 @endpush
 
 @section('content')

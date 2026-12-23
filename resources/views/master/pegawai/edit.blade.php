@@ -279,7 +279,7 @@
 @endsection
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/pegawai/edit.css') }}?v={{ file_exists(public_path('css/master/pegawai/edit.css')) ? filemtime(public_path('css/master/pegawai/edit.css')) : '1' }}">
+    <link rel="stylesheet" href="{{ asset('css/master/pegawai/edit.css') }}?v={{ file_exists(public_path('css/master/pegawai/edit.css')) ? filemtime(public_path('css/master/pegawai/edit.css')) : now()->timestamp }}">
 @endpush
 
 @push('scripts')

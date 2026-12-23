@@ -12,7 +12,8 @@
                 <i class="fa-solid fa-chevron-right"></i>
                 <span>Tambah</span>
             </nav>
-            <h1><i class="fa-regular fa-clock" aria-hidden="true"></i> Tambah Jam {{ $jenisJadwal === 'shift' ? 'Shift' : 'Normal' }}</h1>
+            <h1><i class="fa-regular fa-clock" aria-hidden="true"></i> Tambah Jam
+                {{ $jenisJadwal === 'shift' ? 'Shift' : 'Normal' }}</h1>
             <p class="master-jam-create-subtitle">Atur jam kerja dan lihat pratinjau rentang absen untuk jadwal ini.
             </p>
         </div>
@@ -25,14 +26,16 @@
             <b>Mode Tambah</b>
         </div>
         <div class="card-body">
-            <form id="masterJamKerjaForm" action="{{ route('master.jam-kerja.store') }}" method="POST" class="master-jam-create-form">
+            <form id="masterJamKerjaForm" action="{{ route('master.jam-kerja.store') }}" method="POST"
+                class="master-jam-create-form">
                 @csrf
                 <input type="hidden" name="jenis_jadwal" value="{{ $jenisJadwal }}">
 
                 @if ($jenisJadwal === 'shift')
                     <div class="mb-3">
                         <label for="nomor_shift" class="form-label">Shift</label>
-                        <select name="nomor_shift" id="nomor_shift" class="form-select @error('nomor_shift') is-invalid @enderror" required>
+                        <select name="nomor_shift" id="nomor_shift"
+                            class="form-select @error('nomor_shift') is-invalid @enderror" required>
                             <option value="">-- Pilih Shift --</option>
                             @foreach ($shiftOptions as $nomorShift)
                                 <option value="{{ $nomorShift }}" @selected((int) old('nomor_shift') === $nomorShift)>
@@ -100,7 +103,8 @@
                         @error('toleransi_menit')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
-                        <div class="form-text">Digunakan untuk perhitungan keterlambatan; batas absen masuk diatur terpisah.</div>
+                        <div class="form-text">Digunakan untuk perhitungan keterlambatan; batas absen masuk diatur terpisah.
+                        </div>
                     </div>
                 </div>
 
@@ -108,18 +112,21 @@
                 @include('master.jam-kerja.partials.window-preview')
 
                 @if ($jenisJadwal === 'shift')
-                    <p class="form-text">Jadwal shift dapat melewati tengah malam, misalnya masuk pukul 23.00 dan pulang pukul 07.00.</p>
+                    <p class="form-text">Jadwal shift dapat melewati tengah malam, misalnya masuk pukul 23.00 dan pulang
+                        pukul 07.00.</p>
                 @endif
 
                 <button type="submit" class="btn btn-primary">
                     <i class="fa-solid fa-floppy-disk me-1"></i> Simpan
                 </button>
-                <a href="{{ route('master.jam-kerja.index', ['jenis_jadwal' => $jenisJadwal]) }}" class="btn btn-outline-secondary">Batal</a>
+                <a href="{{ route('master.jam-kerja.index', ['jenis_jadwal' => $jenisJadwal]) }}"
+                    class="btn btn-outline-secondary">Batal</a>
             </form>
         </div>
     </div>
 @endsection
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/jam-kerja/create.css') }}?v={{ file_exists(public_path('css/master/jam-kerja/create.css')) ? filemtime(public_path('css/master/jam-kerja/create.css')) : '1' }}">
+    <link rel="stylesheet"
+        href="{{ asset('css/master/jam-kerja/create.css') }}?v={{ file_exists(public_path('css/master/jam-kerja/create.css')) ? filemtime(public_path('css/master/jam-kerja/create.css')) : now()->timestamp }}">
 @endpush

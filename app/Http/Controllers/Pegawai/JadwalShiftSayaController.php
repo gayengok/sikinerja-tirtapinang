@@ -84,10 +84,17 @@ class JadwalShiftSayaController extends Controller
         $penugasanPerTanggal = [];
 
         foreach ($jadwalOperator as $jadwal) {
-            foreach ($jadwal->details as $detail) {
+            $detailsByDate = $jadwal->details
+                ->sortBy('shift_ke')
+                ->groupBy(fn ($detail) => $detail->tanggal->toDateString());
+
+            foreach ($detailsByDate as $tanggal => $details) {
+                $detail = $details->sortBy('shift_ke')->first();
+                $secondDetail = $details->sortBy('shift_ke')->values()->get(1);
                 $tanggal = $detail->tanggal->toDateString();
                 $penugasanPerTanggal[$tanggal] = [
                     'kode_shift' => $detail->kode_shift,
+                    'kode_shift_2' => $secondDetail?->kode_shift,
                     'lokasi' => self::LOKASI[$jadwal->lokasi_ipa] ?? $jadwal->lokasi_ipa,
                     'keterangan' => $detail->keterangan,
                     'is_pengganti' => false,
@@ -133,11 +140,17 @@ class JadwalShiftSayaController extends Controller
             $tanggalKey = $tanggal->toDateString();
             $penugasan = $penugasanPerTanggal[$tanggalKey] ?? null;
             $kodeShift = $penugasan['kode_shift'] ?? null;
+            $kodeShift2 = $penugasan['kode_shift_2'] ?? null;
             $jamKerja = null;
             $durasiMenit = null;
+            $jamKerja2 = null;
+            $durasiMenit2 = null;
 
             if (isset($jumlahShift[$kodeShift])) {
                 $jumlahShift[$kodeShift]++;
+            }
+            if (isset($jumlahShift[$kodeShift2])) {
+                $jumlahShift[$kodeShift2]++;
             }
 
             if (isset(self::NOMOR_SHIFT[$kodeShift])) {
@@ -160,10 +173,29 @@ class JadwalShiftSayaController extends Controller
                     $totalMenitKerja += $durasiMenit;
                 }
             }
+            if (isset(self::NOMOR_SHIFT[$kodeShift2])) {
+                $jamKerja2 = MasterJamKerja::pilihUntukPegawai(
+                    $masterSchedules,
+                    $pegawai,
+                    self::HARI[$tanggal->dayOfWeek],
+                    'shift_' . self::NOMOR_SHIFT[$kodeShift2]
+                );
+
+                if ($jamKerja2) {
+                    $mulai = Carbon::parse('2000-01-01 ' . $jamKerja2->jam_masuk);
+                    $selesai = Carbon::parse('2000-01-01 ' . $jamKerja2->jam_pulang);
+                    if ($jamKerja2->isOvernight()) {
+                        $selesai->addDay();
+                    }
+                    $durasiMenit2 = (int) $mulai->diffInMinutes($selesai);
+                    $totalMenitKerja += $durasiMenit2;
+                }
+            }
 
             $hari[] = [
                 'tanggal' => $tanggal,
                 'kode_shift' => $kodeShift,
+                'kode_shift_2' => $kodeShift2,
                 'lokasi' => $penugasan['lokasi'] ?? null,
                 'keterangan' => $penugasan['keterangan'] ?? null,
                 'is_pengganti' => $penugasan['is_pengganti'] ?? false,
@@ -172,6 +204,9 @@ class JadwalShiftSayaController extends Controller
                 'jam_masuk' => $jamKerja?->jam_masuk ? substr((string) $jamKerja->jam_masuk, 0, 5) : null,
                 'jam_pulang' => $jamKerja?->jam_pulang ? substr((string) $jamKerja->jam_pulang, 0, 5) : null,
                 'melewati_tengah_malam' => $jamKerja?->isOvernight() ?? false,
+                'jam_masuk_2' => $jamKerja2?->jam_masuk ? substr((string) $jamKerja2->jam_masuk, 0, 5) : null,
+                'jam_pulang_2' => $jamKerja2?->jam_pulang ? substr((string) $jamKerja2->jam_pulang, 0, 5) : null,
+                'melewati_tengah_malam_2' => $jamKerja2?->isOvernight() ?? false,
             ];
         }
 

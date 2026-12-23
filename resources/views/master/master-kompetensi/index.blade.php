@@ -116,10 +116,10 @@
 @endsection
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/master-kompetensi/index.css') }}?v={{ file_exists(public_path('css/master/master-kompetensi/index.css')) ? filemtime(public_path('css/master/master-kompetensi/index.css')) : '1' }}">
+    <link rel="stylesheet" href="{{ asset('css/master/master-kompetensi/index.css') }}?v={{ file_exists(public_path('css/master/master-kompetensi/index.css')) ? filemtime(public_path('css/master/master-kompetensi/index.css')) : now()->timestamp }}">
 @endpush
 
 @push('styles')
     <link rel="stylesheet"
-        href="{{ asset('css/master/master-kompetensi.css') }}?v={{ file_exists(public_path('css/master/master-kompetensi.css')) ? filemtime(public_path('css/master/master-kompetensi.css')) : '1' }}">
+        href="{{ asset('css/master/master-kompetensi.css') }}?v={{ file_exists(public_path('css/master/master-kompetensi.css')) ? filemtime(public_path('css/master/master-kompetensi.css')) : now()->timestamp }}">
 @endpush

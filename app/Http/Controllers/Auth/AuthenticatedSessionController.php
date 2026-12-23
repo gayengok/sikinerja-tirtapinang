@@ -56,6 +56,7 @@ class AuthenticatedSessionController extends Controller
 
         // Wajib untuk mencegah session fixation.
         $request->session()->regenerate();
+        \App\Http\Controllers\WebPushController::detachDevice($request, true);
 
         return $this->redirectByRole($request->user());
     }
@@ -65,6 +66,7 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
+        \App\Http\Controllers\WebPushController::detachDevice($request);
         Auth::guard('web')->logout();
 
         $request->session()->invalidate();

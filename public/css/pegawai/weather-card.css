@@ -1,0 +1,32 @@
+.pegawai-hero-panel.weather-card {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background: #0875ad;
+}
+.weather-card--morning { --sky: linear-gradient(120deg,#07537c,#2386ac 65%,#d9a86b); }
+.weather-card--day { --sky: linear-gradient(120deg,#064c80,#258ac1 70%,#8bc7e7); }
+.weather-card--evening { --sky: linear-gradient(120deg,#343b72,#805d91 65%,#d99470); }
+.weather-card--night { --sky: linear-gradient(120deg,#091a36,#263d70); }
+.weather-card--cloud,.weather-card--fog { --sky: linear-gradient(120deg,#344d65,#748da0); }
+.weather-card--rain,.weather-card--heavy-rain,.weather-card--storm { --sky: linear-gradient(120deg,#142e48,#526b82); }
+.weather-card--unknown { --sky: linear-gradient(120deg,#07527e,#0875ad); }
+.weather-scene { position:absolute; inset:0; z-index:-1; pointer-events:none; overflow:hidden; background:var(--sky); }
+.weather-scene::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg,rgba(5,20,42,.45),rgba(5,20,42,.12)); }
+.weather-orb { display:none; position:absolute; right:12%; top:15%; width:76px; height:76px; border-radius:50%; background:#fff1bc; box-shadow:0 0 65px 20px #ffe3a266; }
+.weather-card--clear .weather-orb { display:block; }
+.weather-card--night .weather-orb { background:#e7edff; box-shadow:0 0 35px #dce9ff66; }
+.weather-cloud { position:absolute; width:230px; height:80px; border-radius:50%; background:radial-gradient(ellipse,#ffffff55,transparent 70%); filter:blur(12px); animation:weather-drift 24s ease-in-out infinite alternate; }
+.weather-cloud--one { top:10%; right:8%; }
+.weather-cloud--two { top:38%; right:25%; animation-delay:-12s; }
+.weather-card--unknown .weather-cloud,.weather-card--night.weather-card--clear .weather-cloud { display:none; }
+.weather-drop { position:absolute; left:var(--x); top:-24px; width:1px; height:23px; background:linear-gradient(transparent,#d5ecff99); animation:weather-fall var(--speed) linear infinite; animation-delay:var(--delay); }
+.weather-card--heavy-rain .weather-drop,.weather-card--storm .weather-drop { width:2px; height:38px; }
+.weather-star { position:absolute; left:var(--x); top:var(--y); width:3px; height:3px; border-radius:50%; background:#fff; animation:weather-twinkle 4s ease-in-out infinite alternate; animation-delay:var(--delay); }
+.weather-reading { max-width:100%; white-space:normal; }
+@keyframes weather-drift { to { transform:translateX(-65px); } }
+@keyframes weather-fall { to { transform:translate(-45px,550px); } }
+@keyframes weather-twinkle { from { opacity:.25; } to { opacity:.9; } }
+@media (prefers-reduced-motion:reduce) { .weather-scene * { animation:none !important; } }
+
+.weather-office { display:flex; align-items:center; gap:6px; margin:0 0 12px; color:#e2e8f0; font-size:.8rem; overflow-wrap:anywhere; }

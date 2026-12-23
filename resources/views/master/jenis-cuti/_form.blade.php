@@ -128,7 +128,7 @@
 @endphp
 
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/master/jenis-cuti/form.css') }}?v={{ file_exists(public_path('css/master/jenis-cuti/form.css')) ? filemtime(public_path('css/master/jenis-cuti/form.css')) : '1' }}">
+<link rel="stylesheet" href="{{ asset('css/master/jenis-cuti/form.css') }}?v={{ file_exists(public_path('css/master/jenis-cuti/form.css')) ? filemtime(public_path('css/master/jenis-cuti/form.css')) : now()->timestamp }}">
 @endpush
 
 <div class="jenis-cuti-form" id="jenisCutiFormPage">

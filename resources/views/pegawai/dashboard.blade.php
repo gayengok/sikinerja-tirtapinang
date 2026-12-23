@@ -7,34 +7,8 @@
     $pegawaiName = $user?->name ?? 'Pegawai Demo';
     $periodeNama = $periodeAktif?->nama_periode ?? 'Belum ada periode penilaian';
 
-    $statusAbsensi = $statusAbsensiHariIni ?? 'belum';
-
-    $labelAbsen = match ($statusAbsensi) {
-        'hadir' => 'Hadir',
-        'izin' => 'Izin',
-        'sakit' => 'Sakit',
-        'alpa' => 'Alpa',
-        'cuti' => 'Cuti',
-        'dinas_luar' => 'Dinas Luar',
-        'shift_1' => 'Shift 1 (Operator)',
-        'shift_2' => 'Shift 2 (Operator)',
-        'shift_3' => 'Shift 3 (Operator)',
-        default => 'Belum Absen',
-    };
-
-    $waktuAbsensi = $waktuAbsensiHariIni ?? null;
-
-    if ($waktuAbsensi instanceof \DateTimeInterface) {
-        $waktuAbsensi = $waktuAbsensi->format('H:i') . ' WIB';
-    }
-
-    if (is_string($waktuAbsensi)) {
-        $waktuAbsensi = trim($waktuAbsensi);
-    }
-
-    if (in_array($waktuAbsensi, ['', '-', '(-)'], true)) {
-        $waktuAbsensi = null;
-    }
+    $labelAbsen = $ringkasanAbsensiHariIni['label'];
+    $warnaAbsen = $ringkasanAbsensiHariIni['warna'];
 
     $awalBulan = now()->startOfMonth();
     $akhirBulan = now()->endOfMonth();
@@ -74,35 +48,35 @@
 @section('content')
 <div class="pegawai-dashboard-shell">
 
-    <section class="pegawai-hero-panel">
+    <section class="pegawai-hero-panel weather-card weather-card--{{ $weatherCard['period'] }} weather-card--{{ $weatherCard['condition'] }}">
+        @include('pegawai.partials.weather-scene')
         <div class="hero-topline">
             <span class="hero-chip">
                 Tahun Buku {{ now()->year }}
             </span>
+            @if ($weatherCard['temperature'] !== null)
+                <span class="hero-chip weather-reading">{{ $weatherCard['temperature'] }}°C · {{ $weatherCard['label'] }}</span>
+            @endif
         </div>
 
-        <h1>Selamat Datang, {{ $pegawaiName }}</h1>
+        <div class="weather-office"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> {{ $weatherCard['location'] }}</div>
+
+        <h1>{{ ucwords($greeting) }}, {{ $pegawaiName }}</h1>
 
         <p>
-            Ringkasan aktivitas laporan harian &amp; evaluasi kinerja Anda hari ini.
+            {{ $weatherCard['message'] }}
         </p>
 
         <div class="hero-bottom-row">
             <span class="hero-status-label">Absensi Hari Ini:</span>
 
-            <span class="hero-status-pill">
-                @if (in_array($statusAbsensi, ['hadir', 'shift_1', 'shift_2', 'shift_3'], true))
-                    <i class="fa-solid fa-circle-check"></i>
-                @else
-                    <i class="fa-regular fa-clock"></i>
-                @endif
-
+            <span class="hero-status-pill hero-status-pill--{{ $warnaAbsen }}">
+                <i class="{{ $warnaAbsen === 'complete' ? 'fa-solid fa-circle-check' : ($warnaAbsen === 'partial' ? 'fa-solid fa-check' : 'fa-regular fa-clock') }}" aria-hidden="true"></i>
                 <span>{{ $labelAbsen }}</span>
-
-                @if (in_array($statusAbsensi, ['hadir', 'shift_1', 'shift_2', 'shift_3'], true) && $waktuAbsensi)
-                    <span class="hero-timer">({{ $waktuAbsensi }})</span>
-                @endif
             </span>
+            @if ($tanggalAbsensiAktif && $tanggalAbsensiAktif !== $tanggalHariIni)
+                <span class="hero-status-label">Shift {{ \Carbon\Carbon::parse($tanggalAbsensiAktif)->locale('id')->translatedFormat('d F Y') }}</span>
+            @endif
         </div>
     </section>
 
@@ -403,6 +377,7 @@
 @endsection
 
 @push('styles')
+<link rel="stylesheet" href="{{ asset('css/pegawai/weather-card.css') }}?v={{ filemtime(public_path('css/pegawai/weather-card.css')) }}">
 <link rel="stylesheet" href="{{ asset('css/pegawai/dashboard.css') }}?v={{ file_exists(public_path('css/pegawai/dashboard.css')) ? filemtime(public_path('css/pegawai/dashboard.css')) : '1' }}">
 @endpush
 

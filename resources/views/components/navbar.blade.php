@@ -50,6 +50,16 @@
         }
     }
 
+    $cutiRoute = match ($role) {
+        'atasan' => 'atasan.cuti.index',
+        'kepala_bagian' => 'kepala_bagian.cuti.index',
+        default => null,
+    };
+
+    if ($cutiRoute && !Route::has($cutiRoute)) {
+        $cutiRoute = null;
+    }
+
     $profileActive = $role === 'pegawai'
         ? request()->routeIs(
             'pegawai.profil.*',
@@ -175,6 +185,18 @@
                             <i class="fa-regular fa-user"></i>
                         </span>
                         <span>Lihat Profil</span>
+                        <i class="fa-solid fa-chevron-right ms-auto"></i>
+                    </a>
+                @endif
+
+                @if ($cutiRoute)
+                    <a href="{{ route($cutiRoute) }}"
+                       class="sikinerja-profile-item d-md-none {{ request()->routeIs($role . '.cuti.*') ? 'is-active' : '' }}"
+                       @if (request()->routeIs($role . '.cuti.*')) aria-current="page" @endif>
+                        <span class="sikinerja-profile-item-icon">
+                            <i class="fa-regular fa-calendar-days"></i>
+                        </span>
+                        <span>Cuti Saya</span>
                         <i class="fa-solid fa-chevron-right ms-auto"></i>
                     </a>
                 @endif

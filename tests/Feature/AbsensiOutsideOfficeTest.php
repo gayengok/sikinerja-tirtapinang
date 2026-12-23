@@ -588,6 +588,10 @@ class AbsensiOutsideOfficeTest extends TestCase
                 ->exists());
 
             Carbon::setTestNow('2026-09-29 07:00:00');
+            $this->get(route('pegawai.dashboard'))
+                ->assertOk()
+                ->assertViewHas('ringkasanAbsensiHariIni', ['label' => 'Sudah Absen Masuk', 'warna' => 'partial']);
+
             $this->actingAs($user)
                 ->get(route('pegawai.absensi.index'))
                 ->assertOk()
@@ -609,8 +613,93 @@ class AbsensiOutsideOfficeTest extends TestCase
                 ->where('status', 'shift_3')
                 ->where('jam_pulang', '07:00:00')
                 ->exists());
+
+            $this->get(route('pegawai.absensi.index'))
+                ->assertOk()
+                ->assertViewHas('absensiMasukHariIni', true)
+                ->assertViewHas('absensiPulangHariIni', true)
+                ->assertViewHas('detailPresensiHariIni', [
+                    'masuk' => ['tanggal' => '28 September 2026', 'jam' => '23:10:00 WIB'],
+                    'pulang' => ['tanggal' => '29 September 2026', 'jam' => '07:00:00 WIB'],
+                ]);
+
+            $this->get(route('pegawai.dashboard'))
+                ->assertOk()
+                ->assertViewHas('ringkasanAbsensiHariIni', ['label' => 'Sudah Absen', 'warna' => 'complete']);
         } finally {
             Carbon::setTestNow();
+        }
+    }
+
+    public function test_dashboard_shows_wib_greeting_and_daily_attendance_progress(): void
+    {
+        [$user, $pegawai] = $this->createPegawai();
+        $originalTimezone = date_default_timezone_get();
+        date_default_timezone_set('UTC');
+        Carbon::setTestNow(Carbon::create(2026, 9, 28, 0, 28, 35, 'UTC'));
+
+        try {
+            $this->actingAs($user)
+                ->get(route('pegawai.dashboard'))
+                ->assertOk()
+                ->assertSee('Selamat Pagi, Pegawai Uji')
+                ->assertSee('hero-status-pill--missing', false)
+                ->assertSee('Belum Absen');
+
+            $absensi = $pegawai->absensis()->create([
+                'tanggal' => '2026-09-28',
+                'jenis_presensi' => 'masuk',
+                'jam_masuk' => '07:28:35',
+                'status' => 'hadir',
+                'sumber' => 'manual',
+            ]);
+
+            Carbon::setTestNow(Carbon::create(2026, 9, 28, 5, 0, 0, 'UTC'));
+            $this->get(route('pegawai.dashboard'))
+                ->assertOk()
+                ->assertSee('Selamat Siang, Pegawai Uji')
+                ->assertSee('hero-status-pill--partial', false)
+                ->assertSee('Sudah Absen Pagi');
+
+            $this->get(route('pegawai.absensi.index'))
+                ->assertOk()
+                ->assertViewHas('absensiMasukHariIni', true)
+                ->assertViewHas('absensiPulangHariIni', false)
+                ->assertSee('data-record-date="28 September 2026"', false)
+                ->assertSee('data-record-time="07:28:35 WIB"', false);
+
+            $absensi->update(['jenis_presensi' => 'pulang', 'jam_pulang' => '16:02:48']);
+
+            Carbon::setTestNow(Carbon::create(2026, 9, 28, 9, 2, 48, 'UTC'));
+            $this->get(route('pegawai.dashboard'))
+                ->assertOk()
+                ->assertSee('Selamat Sore, Pegawai Uji')
+                ->assertSee('hero-status-pill--complete', false)
+                ->assertViewHas('ringkasanAbsensiHariIni', ['label' => 'Sudah Absen', 'warna' => 'complete']);
+
+            $this->get(route('pegawai.absensi.index'))
+                ->assertOk()
+                ->assertViewHas('absensiMasukHariIni', true)
+                ->assertViewHas('absensiPulangHariIni', true)
+                ->assertSee('data-record-time="16:02:48 WIB"', false);
+
+            Carbon::setTestNow(Carbon::create(2026, 9, 28, 12, 0, 0, 'UTC'));
+            $this->get(route('pegawai.dashboard'))
+                ->assertOk()
+                ->assertSee('Selamat Malam, Pegawai Uji');
+
+            $absensi->update(['jam_masuk' => null]);
+            $this->get(route('pegawai.dashboard'))
+                ->assertOk()
+                ->assertViewHas('ringkasanAbsensiHariIni', ['label' => 'Sudah Absen Pulang', 'warna' => 'partial']);
+
+            $absensi->update(['status' => 'izin']);
+            $this->get(route('pegawai.dashboard'))
+                ->assertOk()
+                ->assertViewHas('ringkasanAbsensiHariIni', ['label' => 'Izin', 'warna' => 'neutral']);
+        } finally {
+            Carbon::setTestNow();
+            date_default_timezone_set($originalTimezone);
         }
     }
 
@@ -624,7 +713,7 @@ class AbsensiOutsideOfficeTest extends TestCase
             $this->actingAs($user)
                 ->post(route('pegawai.absensi.store'), $this->attendancePayload('masuk'))
                 ->assertRedirect(route('pegawai.absensi.index'))
-                ->assertSessionHas('success', 'Data absensi hari ini berhasil disimpan.');
+                ->assertSessionHas('success', 'Presensi berhasil disimpan.');
 
             $this->actingAs($user)
                 ->get(route('pegawai.absensi.index'))
@@ -635,7 +724,8 @@ class AbsensiOutsideOfficeTest extends TestCase
             $duplicateMasuk = $this->actingAs($user)
                 ->post(route('pegawai.absensi.store'), $this->attendancePayload('masuk'));
             $duplicateMasuk->assertRedirect(route('pegawai.absensi.index'))
-                ->assertSessionHas('attendance_warning');
+                ->assertSessionHas('attendance_warning')
+                ->assertSessionHas('attendance_warning_type', 'masuk');
 
             $this->actingAs($user)
                 ->get(route('pegawai.absensi.index'))
@@ -646,7 +736,7 @@ class AbsensiOutsideOfficeTest extends TestCase
             $this->actingAs($user)
                 ->post(route('pegawai.absensi.store'), $this->attendancePayload('pulang'))
                 ->assertRedirect(route('pegawai.absensi.index'))
-                ->assertSessionHas('success', 'Data absensi hari ini berhasil disimpan.');
+                ->assertSessionHas('success', 'Presensi berhasil disimpan.');
 
             $duplicatePulang = $this->actingAs($user)
                 ->post(route('pegawai.absensi.store'), $this->attendancePayload('pulang'));
@@ -695,7 +785,7 @@ class AbsensiOutsideOfficeTest extends TestCase
             $this->actingAs($user)
                 ->post(route('atasan.absensi-saya.store'), $this->attendancePayload('masuk'))
                 ->assertRedirect(route('atasan.absensi-saya.index'))
-                ->assertSessionHas('success', 'Data absensi hari ini berhasil disimpan.');
+                ->assertSessionHas('success', 'Presensi berhasil disimpan.');
 
             $this->actingAs($user)
                 ->get(route('atasan.dashboard'))
@@ -707,7 +797,7 @@ class AbsensiOutsideOfficeTest extends TestCase
             $this->actingAs($user)
                 ->post(route('atasan.absensi-saya.store'), $this->attendancePayload('pulang'))
                 ->assertRedirect(route('atasan.absensi-saya.index'))
-                ->assertSessionHas('success', 'Data absensi hari ini berhasil disimpan.');
+                ->assertSessionHas('success', 'Presensi berhasil disimpan.');
 
             $this->actingAs($user)
                 ->get(route('atasan.absensi-saya.index'))

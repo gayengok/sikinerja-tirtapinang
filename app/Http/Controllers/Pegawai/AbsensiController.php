@@ -7,6 +7,7 @@ use App\Models\Absensi;
 use App\Models\MasterJamKerja;
 use App\Models\Pegawai;
 use App\Services\JadwalShiftOperatorService;
+use App\Services\PresensiHarianService;
 use App\Support\HariLibur;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -19,7 +20,8 @@ class AbsensiController extends Controller
     private const MAX_GPS_ACCURACY = 25;
 
     public function __construct(
-        private readonly JadwalShiftOperatorService $jadwalShiftOperatorService
+        private readonly JadwalShiftOperatorService $jadwalShiftOperatorService,
+        private readonly PresensiHarianService $presensiHarianService
     ) {}
 
     public function index(Request $request)
@@ -56,14 +58,7 @@ class AbsensiController extends Controller
             'dinas_luar' => (clone $ringkasanQuery)->where('status', 'dinas_luar')->count(),
         ];
 
-        $tanggalHariIni = $waktuSekarang->toDateString();
-        $absensiHariIni = $pegawai->absensis()
-            ->whereDate('tanggal', $tanggalHariIni)
-            ->first();
-
-        if (! $absensiHariIni) {
-            $absensiHariIni = $this->absensiShiftMalamYangBisaPulang($pegawai, $waktuSekarang);
-        }
+        $absensiHariIni = $this->presensiHarianService->untukTampilan($pegawai, $waktuSekarang);
 
         $tanggalPresensi = $absensiHariIni
             ? Carbon::parse($absensiHariIni->tanggal)
@@ -137,6 +132,8 @@ class AbsensiController extends Controller
             'attendanceScheduleOptions' => $attendanceScheduleOptions,
             'hariLiburHariIni' => $hariLiburHariIni,
             'absensiMasukHariIni' => $absensiMasukHariIni,
+            'detailPresensiHariIni' => $this->presensiHarianService->detail($absensiHariIni),
+            'tanggalPresensi' => $tanggalPresensi,
             'absensiPulangHariIni' => $absensiPulangHariIni,
             'jadwalKerjaHariIni' => $jadwalKerjaHariIni,
             'waktuSekarang' => $waktuSekarang,
@@ -371,11 +368,16 @@ class AbsensiController extends Controller
 
             if ($absensiHariIni) {
                 $absensiHariIni->update($dataAbsensi);
+                $savedAttendance = $absensiHariIni;
             } else {
-                $pegawai->absensis()->create(
+                $savedAttendance = $pegawai->absensis()->create(
                     array_merge(['tanggal' => $tanggal], $dataAbsensi)
                 );
             }
+
+            app(\App\Services\TeamAttendancePushService::class)->recorded(
+                $savedAttendance, $jenisPresensi, $waktuSekarang, $diLuarKantor
+            );
 
             return [
                 'foto_path' => $fotoPath,
@@ -389,7 +391,8 @@ class AbsensiController extends Controller
 
         if (isset($result['warning'])) {
             return to_route($this->attendanceRoute($request) . '.index')
-                ->with('attendance_warning', $result['warning']);
+                ->with('attendance_warning', $result['warning'])
+                ->with('attendance_warning_type', $jenisPresensi);
         }
 
         if (
@@ -486,25 +489,7 @@ class AbsensiController extends Controller
 
     private function absensiShiftMalamYangBisaPulang(Pegawai $pegawai, Carbon $waktuSekarang): ?Absensi
     {
-        $tanggalKemarin = $waktuSekarang->copy()->subDay();
-        $absensi = $pegawai->absensis()
-            ->whereDate('tanggal', $tanggalKemarin->toDateString())
-            ->where('status', 'shift_3')
-            ->whereNotNull('jam_masuk')
-            ->whereNull('jam_pulang')
-            ->first();
-
-        if (! $absensi) {
-            return null;
-        }
-
-        $jadwal = $this->jadwalKerjaUntukTanggal($pegawai, $tanggalKemarin, 'shift_3');
-
-        return $jadwal
-            && $jadwal->isOvernight()
-            && $this->waktuDalamRentang($waktuSekarang, $jadwal->rentangAbsenPulang())
-            ? $absensi
-            : null;
+        return $this->presensiHarianService->shiftMalamYangBisaPulang($pegawai, $waktuSekarang);
     }
 
     private function attendanceScheduleOptions(
@@ -540,6 +525,8 @@ class AbsensiController extends Controller
                 'rentang_pulang' => $rentangPulang
                     ? array_map(fn(Carbon $waktu) => $waktu->format('H:i'), $rentangPulang)
                     : null,
+                'rentang_masuk_timestamp' => $rentangMasuk ? array_map(fn(Carbon $waktu) => $waktuSekarang->copy()->setTimeFromTimeString($waktu->format('H:i:s'))->timestamp, $rentangMasuk) : null,
+                'rentang_pulang_timestamp' => $rentangPulang ? array_map(fn(Carbon $waktu) => $waktuSekarang->copy()->setTimeFromTimeString($waktu->format('H:i:s'))->timestamp, $rentangPulang) : null,
                 'bisa_masuk' => $rentangMasuk !== null
                     && $this->waktuDalamRentang($waktuSekarang, $rentangMasuk)
                     && ! $absensiMasukHariIni,
@@ -554,20 +541,7 @@ class AbsensiController extends Controller
 
     private function waktuDalamRentang(Carbon $waktuSekarang, array $rentang): bool
     {
-        [$waktuBuka, $waktuTutup] = $rentang;
-        $batasBuka = $waktuSekarang->copy()->setTimeFromTimeString($waktuBuka->format('H:i:s'));
-        $batasTutup = $waktuSekarang->copy()->setTimeFromTimeString($waktuTutup->format('H:i:s'));
-
-        if ($batasTutup->lt($batasBuka)) {
-            if ($waktuSekarang->lte($batasTutup)) {
-                $batasBuka->subDay();
-            } else {
-                $batasTutup->addDay();
-            }
-        }
-
-        return $waktuSekarang->greaterThanOrEqualTo($batasBuka)
-            && $waktuSekarang->lessThanOrEqualTo($batasTutup);
+        return $this->presensiHarianService->waktuDalamRentang($waktuSekarang, $rentang);
     }
 
     private function waktuJakarta(): Carbon

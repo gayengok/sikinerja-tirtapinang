@@ -5,12 +5,13 @@ namespace App\Http\Controllers\Pegawai;
 use App\Http\Controllers\Controller;
 use App\Models\HasilPenilaian;
 use App\Models\PeriodePenilaian;
+use App\Services\PresensiHarianService;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
 
 class DashboardPegawaiController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, PresensiHarianService $presensiHarianService)
     {
         $pegawai = $request->user()->pegawai;
 
@@ -18,9 +19,10 @@ class DashboardPegawaiController extends Controller
 
         $pegawai->loadMissing(['jabatan.divisi', 'jabatan.masterKpis', 'atasan.jabatan', 'user']);
 
-        $hariIni = now()->toDateString();
-        $bulanIni = now()->month;
-        $tahunIni = now()->year;
+        $waktuSekarang = Carbon::now('Asia/Jakarta');
+        $hariIni = $waktuSekarang->toDateString();
+        $bulanIni = $waktuSekarang->month;
+        $tahunIni = $waktuSekarang->year;
 
         // Data Laporan Hari Ini & Terakhir
         $laporanHariIni = $pegawai->laporanHarians()
@@ -44,9 +46,8 @@ class DashboardPegawaiController extends Controller
             ->whereIn('status', ['hadir', 'shift_1', 'shift_2', 'shift_3'])
             ->count();
 
-        $absensiHariIni = $pegawai->absensis()
-            ->whereDate('tanggal', $hariIni)
-            ->first();
+        $absensiHariIni = $presensiHarianService->untukTampilan($pegawai, $waktuSekarang);
+        $ringkasanAbsensiHariIni = $presensiHarianService->ringkasan($pegawai, $waktuSekarang, $absensiHariIni);
 
         // Periode Aktif
         PeriodePenilaian::finalizeExpired();
@@ -106,7 +107,7 @@ class DashboardPegawaiController extends Controller
         }
 
         // Ucapan berdasarkan jam (WIB)
-        $hour = (int) now()->format('H');
+        $hour = $waktuSekarang->hour;
         $greeting = match (true) {
             $hour >= 4 && $hour < 11 => 'Selamat pagi',
             $hour >= 11 && $hour < 15 => 'Selamat siang',
@@ -146,6 +147,7 @@ class DashboardPegawaiController extends Controller
         return view('pegawai.dashboard', [
             'pegawai' => $pegawai,
             'greeting' => $greeting,
+            'weatherCard' => app(\App\Services\WeatherService::class)->card($pegawai->lokasi_kantor, $greeting),
             'namaPanggilan' => $namaPanggilan,
             'namaLengkap' => $namaLengkap,
             'statusLaporanHariIni' => $statusLaporanHariIni,
@@ -161,6 +163,9 @@ class DashboardPegawaiController extends Controller
             'periodeProgress' => $periodeProgress,
             'periodeStatusLabel' => $periodeStatusLabel,
             'statusAbsensiHariIni' => $statusAbsensiHariIni,
+            'ringkasanAbsensiHariIni' => $ringkasanAbsensiHariIni,
+            'tanggalAbsensiAktif' => $absensiHariIni?->tanggal->toDateString(),
+            'tanggalHariIni' => $hariIni,
             'absensiHariIni' => $absensiHariIni,
             'nilaiAkhirTerakhir' => $nilaiAkhirTerakhir,
             'predikatTerakhir' => $predikatTerakhir,

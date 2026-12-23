@@ -116,5 +116,5 @@
 @endsection
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/pegawai/show.css') }}?v={{ file_exists(public_path('css/master/pegawai/show.css')) ? filemtime(public_path('css/master/pegawai/show.css')) : '1' }}">
+    <link rel="stylesheet" href="{{ asset('css/master/pegawai/show.css') }}?v={{ file_exists(public_path('css/master/pegawai/show.css')) ? filemtime(public_path('css/master/pegawai/show.css')) : now()->timestamp }}">
 @endpush

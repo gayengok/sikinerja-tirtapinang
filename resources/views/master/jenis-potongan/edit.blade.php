@@ -131,5 +131,5 @@
 
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/jenis-potongan/edit.css') }}?v={{ file_exists(public_path('css/master/jenis-potongan/edit.css')) ? filemtime(public_path('css/master/jenis-potongan/edit.css')) : '1' }}">
+    <link rel="stylesheet" href="{{ asset('css/master/jenis-potongan/edit.css') }}?v={{ file_exists(public_path('css/master/jenis-potongan/edit.css')) ? filemtime(public_path('css/master/jenis-potongan/edit.css')) : now()->timestamp }}">
 @endpush

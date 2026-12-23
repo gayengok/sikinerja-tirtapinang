@@ -136,7 +136,7 @@
 @endsection
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/template-laporan/create.css') }}?v={{ file_exists(public_path('css/master/template-laporan/create.css')) ? filemtime(public_path('css/master/template-laporan/create.css')) : '1' }}">
+    <link rel="stylesheet" href="{{ asset('css/master/template-laporan/create.css') }}?v={{ file_exists(public_path('css/master/template-laporan/create.css')) ? filemtime(public_path('css/master/template-laporan/create.css')) : now()->timestamp }}">
 @endpush
 @push('scripts')
     <script>

@@ -4,7 +4,31 @@
 
 @push('styles')
     <link rel="stylesheet"
-        href="{{ asset('css/atasan/jadwal-shift.css') }}?v={{ file_exists(public_path('css/atasan/jadwal-shift.css')) ? filemtime(public_path('css/atasan/jadwal-shift.css')) : '1' }}">
+        href="{{ asset('css/atasan/jadwal-shift.css') }}?v={{ file_exists(public_path('css/atasan/jadwal-shift.css')) ? md5_file(public_path('css/atasan/jadwal-shift.css')) : '1' }}">
+    <style>
+        .jadwal-shift-table .action-column {
+            min-width: 18rem;
+        }
+
+        .jadwal-shift-table td.row-actions {
+            display: table-cell;
+            text-align: center;
+        }
+
+        .row-actions-inner {
+            display: flex;
+            flex-flow: row nowrap;
+            align-items: center;
+            justify-content: center;
+            gap: 0.35rem;
+            white-space: nowrap;
+        }
+
+        .row-actions-inner form,
+        .row-actions-inner .jadwal-shift-button {
+            flex: 0 0 auto;
+        }
+    </style>
 @endpush
 
 @section('content')
@@ -138,8 +162,11 @@
                                 </th>
                                 @foreach ($days as $day)
                                     @php
-                                        $detail = $schedule->detailsByDate->get($day['date']);
-                                        $code = $detail?->kode_shift ?? 'L';
+                                        $details = $schedule->detailsByShiftDate->get($day['date']);
+                                        $firstDetail = $details?->first();
+                                        $secondDetail = $details?->sortBy('shift_ke')->values()->get(1);
+                                        $code = $firstDetail?->kode_shift ?? 'L';
+                                        $secondCode = $secondDetail?->kode_shift;
                                         $shiftClass = match ($code) {
                                             'I' => 'is-shift-one',
                                             'II' => 'is-shift-two',
@@ -152,8 +179,15 @@
                                             data-action="{{ route('atasan.jadwal-shift.cell', $schedule) }}"
                                             data-operator="{{ $schedule->pegawai->nama }}" data-date="{{ $day['date'] }}"
                                             data-date-label="{{ \Carbon\Carbon::parse($day['date'])->locale('id')->translatedFormat('d M Y') }}"
-                                            data-code="{{ $code }}" data-note="{{ $detail?->keterangan }}"
-                                            aria-label="Ubah {{ $schedule->pegawai->nama }} tanggal {{ $day['tanggal'] }}: {{ $shift_labels[$code] ?? $code }}">{{ $code }}</button>
+                                            data-code="{{ $code }}" data-code-two="{{ $secondCode ?? '' }}"
+                                            data-note="{{ $firstDetail?->keterangan }}"
+                                            aria-label="Ubah {{ $schedule->pegawai->nama }} tanggal {{ $day['tanggal'] }}: {{ $secondCode ? $code.' dan '.$secondCode : ($shift_labels[$code] ?? $code) }}">
+                                            @if ($secondCode)
+                                                <span>{{ $code }}</span><small>+</small><span>{{ $secondCode }}</span>
+                                            @else
+                                                {{ $code }}
+                                            @endif
+                                        </button>
                                     </td>
                                 @endforeach
                                 <td class="hours-value">
@@ -180,21 +214,32 @@
                                     </span>
                                 </td>
                                 <td class="row-actions">
-                                    <button class="jadwal-shift-button is-small is-secondary" type="button"
-                                        data-open-replacement
-                                        data-action="{{ route('atasan.jadwal-shift.replacement.store', $schedule) }}"
-                                        data-operator="{{ $schedule->pegawai->nama }}"
-                                        data-operator-id="{{ $schedule->pegawai_id }}"
-                                        data-shift-map="{{ $schedule->detailsByDate->map(fn ($detail) => $detail->kode_shift)->toJson() }}"
-                                        data-replacement-map="{{ $schedule->pergantians->keyBy(fn ($replacement) => $replacement->tanggal->toDateString() . '|' . $replacement->shift_digantikan)->map(fn ($replacement) => ['operator_id' => $replacement->operator_pengganti_id, 'alasan' => $replacement->alasan])->toJson() }}">
-                                        <i class="fa-solid fa-right-left"></i> Ganti
-                                    </button>
-                                    <form method="POST" action="{{ route('atasan.jadwal-shift.publish', $schedule) }}">
-                                        @csrf
-                                        <button class="jadwal-shift-button is-small is-publish" type="submit">
-                                            <i class="fa-solid fa-paper-plane"></i> Terbitkan
+                                    <div class="row-actions-inner">
+                                        <button class="jadwal-shift-button is-small is-secondary" type="button"
+                                            data-open-replacement
+                                            data-action="{{ route('atasan.jadwal-shift.replacement.store', $schedule) }}"
+                                            data-operator="{{ $schedule->pegawai->nama }}"
+                                            data-operator-id="{{ $schedule->pegawai_id }}"
+                                            data-shift-map="{{ $schedule->detailsByShiftDate->map(fn ($details) => $details->sortBy('shift_ke')->pluck('kode_shift')->all())->toJson() }}"
+                                            data-replacement-map="{{ $schedule->pergantians->keyBy(fn ($replacement) => $replacement->tanggal->toDateString() . '|' . $replacement->shift_digantikan)->map(fn ($replacement) => ['operator_id' => $replacement->operator_pengganti_id, 'alasan' => $replacement->alasan])->toJson() }}">
+                                            <i class="fa-solid fa-right-left"></i> Ganti
                                         </button>
-                                    </form>
+                                        <form method="POST" action="{{ route('atasan.jadwal-shift.publish', $schedule) }}">
+                                            @csrf
+                                            <button class="jadwal-shift-button is-small is-publish" type="submit">
+                                                <i class="fa-solid fa-paper-plane"></i> Terbitkan
+                                            </button>
+                                        </form>
+                                        <form method="POST"
+                                            action="{{ route('atasan.jadwal-shift.destroy', $schedule) }}"
+                                            onsubmit="return confirm('Hapus jadwal {{ $schedule->pegawai->nama }} untuk periode {{ $nama_bulan }} {{ $tahun }} beserta semua detail dan riwayatnya?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button class="jadwal-shift-button is-small is-danger" type="submit">
+                                                <i class="fa-solid fa-trash"></i> Hapus
+                                            </button>
+                                        </form>
+                                    </div>
                                 </td>
                             </tr>
                         @empty
@@ -307,6 +352,16 @@
                     <option value="III">Shift 3 (III)</option>
                     <option value="L">Libur (L)</option>
                 </select>
+            </label>
+            <label class="dialog-field" id="secondShiftField">
+                <span>Shift kedua (hari tutup buku)</span>
+                <select name="kode_shift_2" id="cellCodeTwo">
+                    <option value="">Tidak ada shift kedua</option>
+                    <option value="I">Shift 1 (I)</option>
+                    <option value="II">Shift 2 (II)</option>
+                    <option value="III">Shift 3 (III)</option>
+                </select>
+                <small>Hanya tersedia pada hari terakhir bulan dan kedua shift boleh bertumpang tindih.</small>
             </label>
             <label class="dialog-field">
                 <span>Keterangan</span>

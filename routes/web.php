@@ -54,6 +54,14 @@ Route::get('/', [AuthenticatedSessionController::class, 'create'])->name('login'
 Route::post('/login', [AuthenticatedSessionController::class, 'store'])->name('login.store');
 
 Route::middleware('auth')->group(function () {
+    Route::prefix('web-push')->name('web-push.')->middleware('throttle:30,1,web-push')->group(function () {
+        Route::post('/status', [\App\Http\Controllers\WebPushController::class, 'status'])->name('status');
+        Route::post('/subscribe', [\App\Http\Controllers\WebPushController::class, 'subscribe'])->name('subscribe');
+        Route::patch('/preference', [\App\Http\Controllers\WebPushController::class, 'preference'])->name('preference');
+        Route::delete('/unsubscribe', [\App\Http\Controllers\WebPushController::class, 'unsubscribe'])->name('unsubscribe');
+        Route::post('/test', [\App\Http\Controllers\WebPushController::class, 'test'])->name('test')->middleware('throttle:3,1,web-push-test');;
+    });
+
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 });
 
@@ -90,6 +98,7 @@ Route::middleware(['auth', 'role:atasan'])
             Route::get('/cetak/pdf', [JadwalShiftController::class, 'downloadPdf'])->name('pdf');
             Route::get('/ekspor/excel', [JadwalShiftController::class, 'downloadExcel'])->name('excel');
             Route::put('/{jadwalOperator}', [JadwalShiftController::class, 'saveDraft'])->name('save-draft');
+            Route::delete('/{jadwalOperator}', [JadwalShiftController::class, 'destroy'])->name('destroy');
             Route::put('/{jadwalOperator}/tanggal', [JadwalShiftController::class, 'updateCell'])->name('cell');
             Route::post('/{jadwalOperator}/terbitkan', [JadwalShiftController::class, 'publish'])->name('publish');
             Route::post('/{jadwalOperator}/pergantian', [JadwalShiftController::class, 'storeReplacement'])->name('replacement.store');

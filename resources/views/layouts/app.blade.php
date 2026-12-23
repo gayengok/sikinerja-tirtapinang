@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="id">
 
@@ -12,111 +11,80 @@
     <title>@yield('title', 'Dashboard') - {{ config('app.name', 'SIKINERJA') }}</title>
 
     <link rel="icon" type="image/png" href="{{ asset('img/logo.png') }}">
+    <link rel="manifest" href="{{ asset('manifest.json') }}">
+    <link rel="apple-touch-icon" href="{{ asset('img/sikinerja-192.png') }}">
+    <link rel="stylesheet" href="{{ asset('css/pwa-install.css') }}">
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <link
-        href="{{ asset('css/sikinerja.css') }}?v={{ file_exists(public_path('css/sikinerja.css')) ? filemtime(public_path('css/sikinerja.css')) : '1' }}"
-        rel="stylesheet"
-    >
+        href="{{ asset('css/sikinerja.css') }}?v={{ file_exists(public_path('css/sikinerja.css')) ? md5_file(public_path('css/sikinerja.css')) : now()->timestamp }}"
+        rel="stylesheet">
 
     <link
-        href="{{ asset('css/components/notification-modal.css') }}?v={{ file_exists(public_path('css/components/notification-modal.css')) ? filemtime(public_path('css/components/notification-modal.css')) : '1' }}"
-        rel="stylesheet"
-    >
+        href="{{ asset('css/components/notification-modal.css') }}?v={{ file_exists(public_path('css/components/notification-modal.css')) ? filemtime(public_path('css/components/notification-modal.css')) : now()->timestamp }}"
+        rel="stylesheet">
 
     <link
-        href="{{ asset('css/components/navbar-capsule.css') }}?v={{ file_exists(public_path('css/components/navbar-capsule.css')) ? filemtime(public_path('css/components/navbar-capsule.css')) : '1' }}"
-        rel="stylesheet"
-    >
+        href="{{ asset('css/components/navbar-capsule.css') }}?v={{ file_exists(public_path('css/components/navbar-capsule.css')) ? md5_file(public_path('css/components/navbar-capsule.css')) : now()->timestamp }}"
+        rel="stylesheet">
 
     <link
-        href="{{ asset('css/components/bottom-nav-glass.css') }}?v={{ file_exists(public_path('css/components/bottom-nav-glass.css')) ? filemtime(public_path('css/components/bottom-nav-glass.css')) : '1' }}"
-        rel="stylesheet"
-    >
+        href="{{ asset('css/components/bottom-nav-glass.css') }}?v={{ file_exists(public_path('css/components/bottom-nav-glass.css')) ? filemtime(public_path('css/components/bottom-nav-glass.css')) : now()->timestamp }}"
+        rel="stylesheet">
 
     @stack('styles')
 
-    @if (file_exists(public_path('css/master/pegawai-form-show-responsive.css')))
-        <link
-            href="{{ asset('css/master/pegawai-form-show-responsive.css') }}?v={{ filemtime(public_path('css/master/pegawai-form-show-responsive.css')) }}"
-            rel="stylesheet"
-        >
-    @endif
+    <link
+        href="{{ asset('css/master/pegawai-form-show-responsive.css') }}?v={{ file_exists(public_path('css/master/pegawai-form-show-responsive.css')) ? filemtime(public_path('css/master/pegawai-form-show-responsive.css')) : now()->timestamp }}"
+        rel="stylesheet">
 
-    @if (file_exists(public_path('css/master/periode-penilaian.css')))
-        <link
-            href="{{ asset('css/master/periode-penilaian.css') }}?v={{ filemtime(public_path('css/master/periode-penilaian.css')) }}"
-            rel="stylesheet"
-        >
-    @endif
+    <link
+        href="{{ asset('css/master/periode-penilaian.css') }}?v={{ file_exists(public_path('css/master/periode-penilaian.css')) ? filemtime(public_path('css/master/periode-penilaian.css')) : now()->timestamp }}"
+        rel="stylesheet">
 
-    @if (file_exists(public_path('css/master/master-kpi.css')))
-        <link
-            href="{{ asset('css/master/master-kpi.css') }}?v={{ filemtime(public_path('css/master/master-kpi.css')) }}"
-            rel="stylesheet"
-        >
-    @endif
+    <link
+        href="{{ asset('css/master/master-kpi.css') }}?v={{ file_exists(public_path('css/master/master-kpi.css')) ? filemtime(public_path('css/master/master-kpi.css')) : now()->timestamp }}"
+        rel="stylesheet">
 
-    @if (file_exists(public_path('css/master/master-kompetensi.css')))
-        <link
-            href="{{ asset('css/master/master-kompetensi.css') }}?v={{ filemtime(public_path('css/master/master-kompetensi.css')) }}"
-            rel="stylesheet"
-        >
-    @endif
+    <link
+        href="{{ asset('css/master/master-kompetensi.css') }}?v={{ file_exists(public_path('css/master/master-kompetensi.css')) ? filemtime(public_path('css/master/master-kompetensi.css')) : now()->timestamp }}"
+        rel="stylesheet">
 
-    @if (file_exists(public_path('css/master/template-laporan.css')))
-        <link
-            href="{{ asset('css/master/template-laporan.css') }}?v={{ filemtime(public_path('css/master/template-laporan.css')) }}"
-            rel="stylesheet"
-        >
-    @endif
+    <link
+        href="{{ asset('css/master/template-laporan.css') }}?v={{ file_exists(public_path('css/master/template-laporan.css')) ? filemtime(public_path('css/master/template-laporan.css')) : now()->timestamp }}"
+        rel="stylesheet">
 
-    @if (file_exists(public_path('css/master/jam-kerja.css')))
-        <link
-            href="{{ asset('css/master/jam-kerja.css') }}?v={{ filemtime(public_path('css/master/jam-kerja.css')) }}"
-            rel="stylesheet"
-        >
-    @endif
+    <link
+        href="{{ asset('css/master/jam-kerja.css') }}?v={{ file_exists(public_path('css/master/jam-kerja.css')) ? filemtime(public_path('css/master/jam-kerja.css')) : now()->timestamp }}"
+        rel="stylesheet">
 
-    @if (file_exists(public_path('css/master/jenis-potongan.css')))
-        <link
-            href="{{ asset('css/master/jenis-potongan.css') }}?v={{ filemtime(public_path('css/master/jenis-potongan.css')) }}"
-            rel="stylesheet"
-        >
-    @endif
+    <link
+        href="{{ asset('css/master/jenis-potongan.css') }}?v={{ file_exists(public_path('css/master/jenis-potongan.css')) ? filemtime(public_path('css/master/jenis-potongan.css')) : now()->timestamp }}"
+        rel="stylesheet">
 
-    @if (file_exists(public_path('css/master/jenis-potongan-form.css')))
-        <link
-            href="{{ asset('css/master/jenis-potongan-form.css') }}?v={{ filemtime(public_path('css/master/jenis-potongan-form.css')) }}"
-            rel="stylesheet"
-        >
-    @endif
+    <link
+        href="{{ asset('css/master/jenis-potongan-form.css') }}?v={{ file_exists(public_path('css/master/jenis-potongan-form.css')) ? filemtime(public_path('css/master/jenis-potongan-form.css')) : now()->timestamp }}"
+        rel="stylesheet">
 
-    @if (file_exists(public_path('css/master/navbar-admin.css')))
-        <link
-            href="{{ asset('css/master/navbar-admin.css') }}?v={{ filemtime(public_path('css/master/navbar-admin.css')) }}"
-            rel="stylesheet"
-        >
-    @endif
+    <link
+        href="{{ asset('css/master/navbar-admin.css') }}?v={{ file_exists(public_path('css/master/navbar-admin.css')) ? filemtime(public_path('css/master/navbar-admin.css')) : now()->timestamp }}"
+        rel="stylesheet">
 
-    @if (auth()->user()?->role === 'master' && file_exists(public_path('css/admin-desktop-layout.css')))
+    @if (auth()->user()?->role === 'master')
         <link
-            href="{{ asset('css/admin-desktop-layout.css') }}?v={{ filemtime(public_path('css/admin-desktop-layout.css')) }}"
-            rel="stylesheet"
-        >
+            href="{{ asset('css/admin-desktop-layout.css') }}?v={{ file_exists(public_path('css/admin-desktop-layout.css')) ? md5_file(public_path('css/admin-desktop-layout.css')) : now()->timestamp }}"
+            rel="stylesheet">
     @endif
 </head>
 
-<body
-    data-role="{{ auth()->user()->role ?? 'guest' }}"
-    class="mobile-only-mode role-{{ auth()->user()->role ?? 'guest' }} {{ in_array(auth()->user()?->role, ['kepala_bagian', 'direktur'], true) ? 'role-atasan' : '' }} {{ request()->routeIs('atasan.absensi.*', 'atasan.absensi-saya.*', 'kepala_bagian.absensi.*') ? 'desktop-atasan-attendance' : '' }}"
->
+<body data-role="{{ auth()->user()->role ?? 'guest' }}"
+    class="mobile-only-mode role-{{ auth()->user()->role ?? 'guest' }} {{ in_array(auth()->user()?->role, ['kepala_bagian', 'direktur'], true) ? 'role-atasan' : '' }} {{ request()->routeIs('atasan.absensi.*', 'atasan.absensi-saya.*', 'kepala_bagian.absensi.*') ? 'desktop-atasan-attendance' : '' }}">
 
     <script>
-        (function () {
+        (function() {
             try {
                 const body = document.body;
                 const role = body.dataset.role || 'guest';
@@ -157,6 +125,7 @@
     <div class="sidebar-overlay" id="sidebarOverlay"></div>
 
     @include('components.notification-modal')
+    @include('components.pwa-install')
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
@@ -165,16 +134,17 @@
     </script>
 
     @if (auth()->user()?->role === 'master' && file_exists(public_path('js/admin-navbar-fixed.js')))
-        <script
-            src="{{ asset('js/admin-navbar-fixed.js') }}?v={{ filemtime(public_path('js/admin-navbar-fixed.js')) }}">
+        <script src="{{ asset('js/admin-navbar-fixed.js') }}?v={{ filemtime(public_path('js/admin-navbar-fixed.js')) }}">
         </script>
     @endif
 
     <script
         src="{{ asset('js/components/notification-modal.js') }}?v={{ file_exists(public_path('js/components/notification-modal.js')) ? filemtime(public_path('js/components/notification-modal.js')) : '1' }}">
     </script>
+    <script src="{{ asset('js/pwa-install.js') }}" defer></script>
 
     @stack('scripts')
 
 </body>
+
 </html>

@@ -2432,3 +2432,180 @@ fieldset.manual-disabled {
         border-radius: 11px;
     }
 }
+
+
+.attendance-dashboard-page .manual-types button[data-completed="true"] {
+    background: #dcfce7;
+    color: #166534;
+    border: 1.5px solid #168347;
+    font-weight: 700;
+    box-shadow: none;
+    min-height: 44px;
+}
+
+.attendance-dashboard-page .manual-types button[data-completed="true"]:hover {
+    background: #bbf7d0;
+}
+
+.attendance-dashboard-page .manual-types button:focus-visible {
+    outline: 2px solid var(--pr-primary);
+    outline-offset: 2px;
+}
+
+.attendance-record-dialog .manual-holiday-dialog-icon {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.attendance-record-detail {
+    margin: 1rem 0 0;
+    padding: 0.25rem 0.75rem;
+    background: #f1f5f9;
+    border-radius: var(--pr-radius-sm);
+}
+
+.attendance-record-detail[hidden] {
+    display: none;
+}
+
+.attendance-record-detail > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    padding: 0.65rem 0;
+    text-align: left;
+    font-size: 0.8rem;
+}
+
+.attendance-record-detail > div + div {
+    border-top: 1px solid #dbe3ec;
+}
+
+.attendance-record-detail dt {
+    color: var(--pr-ink-soft);
+    font-weight: 600;
+}
+
+.attendance-record-detail dd {
+    margin: 0;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.attendance-dashboard-page .manual-types button[data-available="false"]:not([data-completed="true"]) {
+    background: #edf1f5;
+    color: #526174;
+    box-shadow: none;
+    border: 1px solid #dce3ea;
+}
+.attendance-notice-copy {
+    margin: 4px 0 0;
+    line-height: 1.5;
+}
+
+.attendance-dashboard-page .manual-system-notice {
+    padding: 12px 14px;
+    gap: 10px;
+}
+
+.attendance-dashboard-page .manual-system-notice > div {
+    min-width: 0;
+}
+
+.attendance-dashboard-page .attendance-header-clock {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 12px;
+    row-gap: 9px;
+    min-width: 0;
+    max-width: 390px;
+}
+
+.attendance-clock-schedule {
+    grid-column: 1 / -1;
+    min-width: 0;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.attendance-schedule-heading {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 8px;
+    font-size: .7rem;
+    font-weight: 600;
+    color: #e0f2fe;
+    line-height: 1.4;
+}
+
+.attendance-range-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    margin-top: 5px;
+}
+
+.attendance-range-badge {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: center;
+    gap: 2px 4px;
+    min-width: 0;
+    padding: 3px 4px;
+    border: 1px solid rgba(255, 255, 255, .25);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, .14);
+    color: #fff;
+    font-size: clamp(10px, 2.65vw, 12px);
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+}
+
+.attendance-range-badge b::after {
+    content: " ·";
+}
+
+.attendance-range-badge span {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+@media (max-width: 380px) {
+    .attendance-range-badge {
+        flex-direction: column;
+        align-items: center;
+        gap: 1px;
+    }
+
+    .attendance-range-badge b::after {
+        content: none;
+    }
+}
+
+.attendance-clock-schedule small {
+    display: block;
+    margin-top: 5px;
+    font-size: .7rem;
+    color: #fef3c7;
+}
+
+.attendance-clock-schedule small[hidden] {
+    display: none;
+}
+
+.attendance-clock-schedule.is-unavailable .attendance-schedule-heading {
+    color: #fef3c7;
+}
+
+@media (max-width: 1199.98px) {
+    .attendance-dashboard-page .attendance-header-clock {
+        max-width: none;
+    }
+}
+
+#attendanceWarningDialog:not(.attendance-record-dialog) .manual-holiday-dialog-icon { background: #fee2e2; color: #dc2626; }
+#attendanceWarningDialog.attendance-record-dialog .manual-holiday-dialog-icon { background: #dcfce7; color: #168347; }

@@ -148,5 +148,5 @@
 @endsection
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/jam-kerja/index.css') }}?v={{ file_exists(public_path('css/master/jam-kerja/index.css')) ? filemtime(public_path('css/master/jam-kerja/index.css')) : '1' }}">
+    <link rel="stylesheet" href="{{ asset('css/master/jam-kerja/index.css') }}?v={{ file_exists(public_path('css/master/jam-kerja/index.css')) ? filemtime(public_path('css/master/jam-kerja/index.css')) : now()->timestamp }}">
 @endpush

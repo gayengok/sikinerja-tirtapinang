@@ -210,6 +210,58 @@ class AtasanJadwalShiftTest extends TestCase
         ]);
     }
 
+    public function test_closing_day_allows_two_different_shifts_but_other_dates_do_not(): void
+    {
+        [$atasanUser, $atasan, $operator] = $this->createAtasanWithOperator('dua-shift');
+        $this->createMasterShifts($operator->jabatan_id);
+
+        $this->actingAs($atasanUser)
+            ->post(route('atasan.jadwal-shift.store'), [
+                'pegawai_id' => $operator->id,
+                'lokasi_ipa' => 'bacang',
+                'bulan' => 12,
+                'tahun' => 2026,
+            ])
+            ->assertRedirect();
+
+        $schedule = JadwalOperator::firstOrFail();
+
+        $this->put(route('atasan.jadwal-shift.cell', $schedule), [
+            'tanggal' => '2026-12-31',
+            'kode_shift' => 'I',
+            'kode_shift_2' => 'II',
+        ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('jadwal_operator_detail', [
+            'jadwal_operator_id' => $schedule->id,
+            'tanggal' => '2026-12-31',
+            'kode_shift' => 'I',
+            'shift_ke' => 1,
+        ]);
+        $this->assertDatabaseHas('jadwal_operator_detail', [
+            'jadwal_operator_id' => $schedule->id,
+            'tanggal' => '2026-12-31',
+            'kode_shift' => 'II',
+            'shift_ke' => 2,
+        ]);
+
+        $this->from(route('atasan.jadwal-shift.index'))
+            ->put(route('atasan.jadwal-shift.cell', $schedule), [
+                'tanggal' => '2026-12-30',
+                'kode_shift' => 'I',
+                'kode_shift_2' => 'II',
+            ])
+            ->assertRedirect(route('atasan.jadwal-shift.index'))
+            ->assertSessionHasErrors('kode_shift_2');
+
+        $this->assertDatabaseMissing('jadwal_operator_detail', [
+            'jadwal_operator_id' => $schedule->id,
+            'tanggal' => '2026-12-30',
+            'shift_ke' => 2,
+        ]);
+    }
+
     public function test_replacement_is_recorded_without_overwriting_original_assignment(): void
     {
         [$atasanUser, $atasan, $operator] = $this->createAtasanWithOperator('pengganti');
@@ -379,6 +431,43 @@ class AtasanJadwalShiftTest extends TestCase
             ->assertSessionHasErrors('kode_shift');
 
         $this->assertSame('I', $schedule->details()->whereDate('tanggal', '2026-12-01')->value('kode_shift'));
+    }
+
+    public function test_atasan_can_delete_owned_schedule_and_its_details(): void
+    {
+        [$atasanUser, $atasan, $operator] = $this->createAtasanWithOperator('hapus-jadwal');
+        $schedule = JadwalOperator::create([
+            'atasan_id' => $atasan->id,
+            'pegawai_id' => $operator->id,
+            'lokasi_ipa' => 'bacang',
+            'bulan' => 12,
+            'tahun' => 2026,
+            'status' => 'published',
+            'jam_lembur' => 0,
+        ]);
+        JadwalOperatorDetail::create([
+            'jadwal_operator_id' => $schedule->id,
+            'tanggal' => '2026-12-31',
+            'kode_shift' => 'I',
+            'shift_ke' => 1,
+        ]);
+        JadwalOperatorDetail::create([
+            'jadwal_operator_id' => $schedule->id,
+            'tanggal' => '2026-12-31',
+            'kode_shift' => 'II',
+            'shift_ke' => 2,
+        ]);
+
+        $this->actingAs($atasanUser)
+            ->delete(route('atasan.jadwal-shift.destroy', $schedule))
+            ->assertRedirect(route('atasan.jadwal-shift.index', [
+                'lokasi_ipa' => 'bacang',
+                'bulan' => 12,
+                'tahun' => 2026,
+            ]));
+
+        $this->assertDatabaseMissing('jadwal_operator', ['id' => $schedule->id]);
+        $this->assertDatabaseMissing('jadwal_operator_detail', ['jadwal_operator_id' => $schedule->id]);
     }
 
     public function test_pdf_and_excel_exports_are_available_only_for_authorized_operator_team(): void

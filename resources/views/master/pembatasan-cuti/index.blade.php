@@ -4,7 +4,7 @@
 @section('title', 'Master Aturan Pembatasan Cuti')
 
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/master/pembatasan-cuti/index.css') }}?v={{ file_exists(public_path('css/master/pembatasan-cuti/index.css')) ? filemtime(public_path('css/master/pembatasan-cuti/index.css')) : '1' }}">
+<link rel="stylesheet" href="{{ asset('css/master/pembatasan-cuti/index.css') }}?v={{ file_exists(public_path('css/master/pembatasan-cuti/index.css')) ? filemtime(public_path('css/master/pembatasan-cuti/index.css')) : now()->timestamp }}">
 @endpush
 
 @section('content')

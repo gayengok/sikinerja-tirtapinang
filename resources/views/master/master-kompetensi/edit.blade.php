@@ -73,7 +73,7 @@
     </div>
 @endsection
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/master/master-kompetensi/edit.css') }}?v={{ file_exists(public_path('css/master/master-kompetensi/edit.css')) ? filemtime(public_path('css/master/master-kompetensi/edit.css')) : '1' }}">
+    <link rel="stylesheet" href="{{ asset('css/master/master-kompetensi/edit.css') }}?v={{ file_exists(public_path('css/master/master-kompetensi/edit.css')) ? filemtime(public_path('css/master/master-kompetensi/edit.css')) : now()->timestamp }}">
 @endpush
 @push('scripts')
     <script>
@@ -89,5 +89,5 @@
 
 @push('styles')
     <link rel="stylesheet"
-        href="{{ asset('css/master/master-kompetensi.css') }}?v={{ file_exists(public_path('css/master/master-kompetensi.css')) ? filemtime(public_path('css/master/master-kompetensi.css')) : '1' }}">
+        href="{{ asset('css/master/master-kompetensi.css') }}?v={{ file_exists(public_path('css/master/master-kompetensi.css')) ? filemtime(public_path('css/master/master-kompetensi.css')) : now()->timestamp }}">
 @endpush

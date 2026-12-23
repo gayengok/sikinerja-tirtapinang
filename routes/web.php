@@ -90,6 +90,7 @@ Route::middleware(['auth', 'role:atasan'])
             Route::get('/cetak/pdf', [JadwalShiftController::class, 'downloadPdf'])->name('pdf');
             Route::get('/ekspor/excel', [JadwalShiftController::class, 'downloadExcel'])->name('excel');
             Route::put('/{jadwalOperator}', [JadwalShiftController::class, 'saveDraft'])->name('save-draft');
+            Route::delete('/{jadwalOperator}', [JadwalShiftController::class, 'destroy'])->name('destroy');
             Route::put('/{jadwalOperator}/tanggal', [JadwalShiftController::class, 'updateCell'])->name('cell');
             Route::post('/{jadwalOperator}/terbitkan', [JadwalShiftController::class, 'publish'])->name('publish');
             Route::post('/{jadwalOperator}/pergantian', [JadwalShiftController::class, 'storeReplacement'])->name('replacement.store');

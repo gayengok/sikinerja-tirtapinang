@@ -265,11 +265,14 @@
 
                     @foreach ($days as $day)
                         @php
-                            $detail = $schedule->detailsByDate->get($day['date']);
+                            $details = $schedule->detailsByShiftDate
+                                ->get($day['date'])
+                                ?->sortBy('shift_ke');
+                            $codes = $details?->pluck('kode_shift')->all() ?? [];
+                            $code = $codes === [] ? 'L' : implode('/', $codes);
+                            $primaryCode = $codes[0] ?? 'L';
 
-                            $code = $detail?->kode_shift ?? 'L';
-
-                            $class = match ($code) {
+                            $class = match ($primaryCode) {
                                 'I' => 'code-I',
                                 'II' => 'code-II',
                                 'III' => 'code-III',

@@ -35,7 +35,7 @@ class PegawaiAtasanController extends Controller
             ->count();
 
         $periodeAktif = PeriodePenilaian::query()
-            ->where('status', 'berjalan')
+            ->aktif()
             ->orderByDesc('tanggal_mulai')
             ->first();
 

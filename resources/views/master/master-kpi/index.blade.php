@@ -14,7 +14,7 @@
                     <i class="fa-solid fa-bullseye"></i>
                     Master KPI
                 </h1>
-                <p>Total bobot KPI maksimal 60% per jabatan</p>
+                <p>Total bobot KPI harus tepat 100% per jabatan saat dihitung</p>
             </div>
 
             <a href="{{ route('master.master-kpi.create') }}">

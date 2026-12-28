@@ -40,7 +40,7 @@ class DashboardKepalaBagianController extends Controller
             ->where('status', 'ditolak')
             ->count();
 
-        $periodeAktif = PeriodePenilaian::where('status', 'berjalan')
+        $periodeAktif = PeriodePenilaian::aktif()
             ->orderByDesc('tanggal_mulai')
             ->first();
 

@@ -32,13 +32,6 @@
                 'tone' => 'violet',
             ],
             [
-                'label' => 'Kompetensi',
-                'count' => $totalKompetensi,
-                'route' => 'master.master-kompetensi.index',
-                'icon' => 'fa-star',
-                'tone' => 'orange',
-            ],
-            [
                 'label' => 'Periode penilaian',
                 'count' => $totalPeriode,
                 'route' => 'master.periode-penilaian.index',
@@ -168,9 +161,6 @@
                 <a href="{{ route('master.master-kpi.index') }}"><span class="violet"><i
                             class="fa-solid fa-bullseye"></i></span><strong>Master KPI</strong><small>{{ $totalKpi }}
                         indikator</small><i class="fa-solid fa-arrow-up-right-from-square"></i></a>
-                <a href="{{ route('master.master-kompetensi.index') }}"><span class="orange"><i
-                            class="fa-solid fa-star"></i></span><strong>Kompetensi</strong><small>{{ $totalKompetensi }}
-                        data</small><i class="fa-solid fa-arrow-up-right-from-square"></i></a>
                 <a href="{{ route('master.periode-penilaian.index') }}"><span class="mint"><i
                             class="fa-regular fa-calendar"></i></span><strong>Periode
                         Penilaian</strong><small>{{ $totalPeriode }} periode</small><i
@@ -249,9 +239,6 @@
                 <a href="{{ route('master.master-kpi.index') }}"><span class="violet"><i
                             class="fa-solid fa-bullseye"></i></span><strong>Master KPI</strong><small>{{ $totalKpi }}
                         indikator</small></a>
-                <a href="{{ route('master.master-kompetensi.index') }}"><span class="orange"><i
-                            class="fa-solid fa-star"></i></span><strong>Kompetensi</strong><small>{{ $totalKompetensi }}
-                        data</small></a>
                 <a href="{{ route('master.periode-penilaian.index') }}"><span class="mint"><i
                             class="fa-regular fa-calendar"></i></span><strong>Periode</strong><small>{{ $totalPeriode }}
                         periode</small></a>

@@ -39,7 +39,9 @@
         "Izin notifikasi diblokir. Aktifkan kembali melalui pengaturan browser atau perangkat Anda.";
 
     function alreadyShown() {
-        if (!prompt || !token || shown) return true;
+        if (!prompt) return true;
+        return false;
+        /*
 
         for (const name of ["localStorage", "sessionStorage"]) {
             try {
@@ -49,7 +51,7 @@
             } catch {}
         }
 
-        return false;
+        return false; */
     }
 
     function markShown() {
@@ -114,8 +116,8 @@
 
         promptMode = mode;
         allow.hidden = mode !== "activate";
-        later.hidden = false;
-        later.textContent = mode === "activate" ? "Nanti saja" : "Mengerti";
+        later.hidden = mode === "activate";
+        later.textContent = "Mengerti";
 
         display(text);
 
@@ -397,7 +399,7 @@
     later?.addEventListener("click", closePrompt);
 
     prompt?.addEventListener("cancel", (event) => {
-        if (busy) event.preventDefault();
+        if (busy || promptMode === "activate") event.preventDefault();
     });
 
     refresh();

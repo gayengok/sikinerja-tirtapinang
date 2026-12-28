@@ -46,7 +46,11 @@ class PeriodePenilaian extends Model
 
     public function scopeAktif($query)
     {
-        return $query->where('status', 'berjalan');
+        $tanggalHariIni = now()->toDateString();
+
+        return $query->where('status', 'berjalan')
+            ->whereDate('tanggal_mulai', '<=', $tanggalHariIni)
+            ->whereDate('tanggal_selesai', '>=', $tanggalHariIni);
     }
 
     public static function finalizeExpired(): int

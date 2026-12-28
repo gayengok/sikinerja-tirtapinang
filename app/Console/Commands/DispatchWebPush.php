@@ -30,6 +30,7 @@ class DispatchWebPush extends Command
         if (! $this->option('deliver-only')) {
             $now = now();
             $reminders->generate($now);
+            app(\App\Services\AdditionalPushReminderService::class)->generate($now);
             if ($team->configured()) {
                 $team->generate($now);
             }

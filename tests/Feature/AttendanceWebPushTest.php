@@ -95,12 +95,12 @@ class AttendanceWebPushTest extends TestCase
         $this->assertSame('2026-12-24 05:45', $open->format('Y-m-d H:i'));
         $this->assertSame('2026-12-24 06:30', $close->format('Y-m-d H:i'));
         $this->assertSame(
-            ['05:45', '06:00', '06:15', '06:25'],
+            ['05:15', '05:30', '05:45', '06:00', '06:15', '06:25', '06:30'],
             array_map(fn ($event) => $event[1]->format('H:i'), $service->events('pulang', $open, $close))
         );
         [$open, $close] = $service->window($schedule, $date, 'masuk', 'shift_3');
         $this->assertSame(
-            ['21:00', '21:15', '21:30', '22:10'],
+            ['21:00', '21:15', '21:30', '22:10', '22:15'],
             array_map(fn ($event) => $event[1]->format('H:i'), $service->events('masuk', $open, $close))
         );
     }

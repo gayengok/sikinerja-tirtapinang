@@ -14,11 +14,11 @@
                 <i class="fa-regular fa-bell"></i>
             </div>
             <h2 id="webPushPromptTitle">Aktifkan Notifikasi</h2>
-            <p id="webPushPromptDescription">Terima pemberitahuan langsung di perangkat Anda.</p>
+            <p id="webPushPromptDescription">Aktifkan pengingat absensi, informasi persetujuan, cuaca dan motivasi harian di perangkatmu.</p>
             <p class="web-push-prompt-status" data-push-feedback role="status" aria-live="polite" hidden></p>
             <div class="web-push-prompt-actions">
                 <button type="button" class="web-push-prompt-primary" data-push-allow>Izinkan Notifikasi</button>
-                <button type="button" class="web-push-prompt-secondary" data-push-later>Nanti saja</button>
+                <button type="button" class="web-push-prompt-secondary" data-push-later hidden>Mengerti</button>
             </div>
         </dialog>
     @endif

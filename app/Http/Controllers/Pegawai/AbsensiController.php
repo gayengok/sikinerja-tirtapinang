@@ -521,6 +521,12 @@ class AbsensiController extends Controller
                 $diLuarKantor
             );
 
+            if (\App\Services\WebPushService::configured()) {
+                $late = $jenisPresensi === 'masuk' && $waktuSekarang->gt(Carbon::parse($tanggal, 'Asia/Jakarta')->setTimeFromTimeString($jadwalKerja->jam_masuk)->addMinutes((int) $jadwalKerja->toleransi_menit));
+                $messages = $jenisPresensi === 'masuk' ? ($late ? ['Duh, hari ini terlambat. Besok lebih awal, ya!', 'Yuk, tingkatkan kedisiplinan besok. Tetap semangat!'] : ['Hebat! Kamu datang tepat waktu. Pertahankan, ya!', 'Awal yang baik! Semangat bekerja hari ini.']) : ($isLembur ? ['Terima kasih sudah bekerja ekstra. Hati-hati di jalan pulang!'] : ['Hati-hati di jalan pulang! Terima kasih atas kerja kerasmu.', 'Selamat beristirahat. Semoga perjalananmu aman!']);
+                app(\App\Services\WebPushService::class)->enqueue($request->user(), 'personal-punch:'.$savedAttendance->id.':'.$jenisPresensi, 'personal_punch', $savedAttendance->tanggal->toDateString(), 'Presensi berhasil', $pegawai->nama.', '.$messages[array_rand($messages)], route($this->attendanceRoute($request).'.index', [], false), now()->addHours(2));
+            }
+
             // Both photo paths are retained in detail_presensi for the reviewer.
             return ['success' => true];
         });

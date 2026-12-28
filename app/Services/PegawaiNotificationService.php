@@ -19,11 +19,14 @@ class PegawaiNotificationService
             return;
         }
 
-        $user->pegawaiNotifications()->create([
+        $notification = $user->pegawaiNotifications()->create([
             'jenis' => $jenis,
             'judul' => $judul,
             'pesan' => $pesan,
             'url' => $url,
         ]);
+        if (WebPushService::configured() && ($jenis !== 'absensi' || $judul === 'Izin lembur aktif')) {
+            app(WebPushService::class)->enqueue($user, 'pegawai-notification:'.$notification->id, 'information', now()->toDateString(), $judul, $pesan, $url, now()->addDay());
+        }
     }
 }

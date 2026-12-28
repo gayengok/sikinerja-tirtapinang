@@ -182,6 +182,15 @@
                                     : 'Belum tersedia' }}
                             </strong>
                         </div>
+                        @if (($hasilTerakhir->hari_kerja_payroll ?? 0) > 0)
+                            <div class="atasan-detail-row">
+                                <span>Prorata laporan disetujui</span>
+                                <strong>
+                                    {{ $hasilTerakhir->jumlah_laporan_disetujui }}/{{ $hasilTerakhir->hari_kerja_payroll }}
+                                    hari ({{ number_format((float) $hasilTerakhir->persentase_prorata_tukin, 2, ',', '.') }}%)
+                                </strong>
+                            </div>
+                        @endif
                     </div>
                 @else
                     <div class="atasan-detail-empty">
@@ -255,14 +264,6 @@
                 <i class="fa-solid fa-chevron-right"></i>
             </a>
 
-            <a
-                href="{{ route('atasan.kompetensi.edit', $pegawai) }}"
-                class="is-primary"
-            >
-                <i class="fa-solid fa-pen-to-square"></i>
-                <span>Beri Nilai Kompetensi</span>
-                <i class="fa-solid fa-chevron-right"></i>
-            </a>
         </div>
     </section>
 </div>

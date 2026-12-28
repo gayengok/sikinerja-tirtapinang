@@ -4,13 +4,14 @@ namespace App\Services;
 
 use App\Models\HasilPenilaian;
 use App\Models\LaporanHarian;
-use App\Models\MasterKompetensi;
 use App\Models\MasterKpi;
 use App\Models\Pegawai;
-use App\Models\PenilaianKompetensi;
 use App\Models\PenilaianKpi;
 use App\Models\PeriodePenilaian;
 use App\Models\PresensiPotongan;
+use App\Support\KpiCalculator;
+use App\Support\TukinCalculator;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -20,77 +21,137 @@ class HasilPenilaianService
     {
     }
 
+    /**
+     * @return array{result: ?HasilPenilaian, issue: ?string}
+     */
+    public function syncForDate(Pegawai $pegawai, string $date): array
+    {
+        $date = Carbon::parse($date)->toDateString();
+        $periode = PeriodePenilaian::query()
+            ->where('status', 'berjalan')
+            ->whereDate('tanggal_mulai', '<=', $date)
+            ->whereDate('tanggal_selesai', '>=', $date)
+            ->orderByDesc('tanggal_mulai')
+            ->orderByDesc('id')
+            ->first();
+
+        if (! $periode) {
+            return [
+                'result' => null,
+                'issue' => "Tidak ada periode berjalan yang mencakup tanggal {$date}.",
+            ];
+        }
+
+        $result = $this->syncForPegawai($pegawai, $periode);
+        if ($result) {
+            return ['result' => $result, 'issue' => null];
+        }
+
+        $issues = $this->calculationBlockers($pegawai, $periode);
+
+        return [
+            'result' => null,
+            'issue' => $issues !== []
+                ? implode(' ', $issues)
+                : 'Perhitungan belum berhasil disimpan.',
+        ];
+    }
+
     public function syncForPegawai(Pegawai $pegawai, ?PeriodePenilaian $periode): ?HasilPenilaian
     {
         if (! $periode) {
             return null;
         }
 
-        $pegawai->loadMissing('jabatan');
+        if ($periode->status === 'final') {
+            return HasilPenilaian::where('pegawai_id', $pegawai->id)
+                ->where('periode_id', $periode->id)
+                ->first();
+        }
 
+        $pegawai->loadMissing('jabatan');
         $masterKpis = MasterKpi::where('jabatan_id', $pegawai->jabatan_id)
             ->orderBy('urutan')
             ->get();
 
         $this->syncAutomaticKpisFromApprovedReports($pegawai, $periode, $masterKpis);
 
+        $hariKerjaPayroll = $this->presensiPotonganService
+            ->scheduledWorkdaysInPayrollMonths($pegawai, $periode);
+        $blockers = $this->calculationBlockers($pegawai, $periode, $masterKpis, $hariKerjaPayroll);
+        if ($blockers !== []) {
+            return null;
+        }
+
+        $batasCapaianDefault = 110;
         $penilaianKpis = PenilaianKpi::where('pegawai_id', $pegawai->id)
             ->where('periode_id', $periode->id)
-            ->get();
+            ->get()
+            ->keyBy('master_kpi_id');
+        $capaianPerKpi = [];
 
-        $penilaianKpiByMasterId = $penilaianKpis->keyBy('master_kpi_id');
+        foreach ($masterKpis as $masterKpi) {
+            $penilaian = $penilaianKpis->get($masterKpi->id);
+            $capaian = KpiCalculator::achievementPercentage(
+                $masterKpi->arah_capaian,
+                (float) $penilaian->target,
+                (float) $penilaian->realisasi_final,
+                (float) ($masterKpi->batas_capaian ?? $batasCapaianDefault)
+            );
+            $capaianPerKpi[] = [
+                'achievement' => $capaian,
+                'weight' => (float) $masterKpi->bobot,
+                'cap' => (float) ($masterKpi->batas_capaian ?? $batasCapaianDefault),
+            ];
 
-        $totalBobotKpi = (float) $masterKpis->sum('bobot');
+            $penilaian->update([
+                'persen_capaian' => $capaian,
+                'bobot_digunakan' => (float) $masterKpi->bobot,
+                'batas_capaian_digunakan' => (float) ($masterKpi->batas_capaian ?? $batasCapaianDefault),
+            ]);
+        }
 
-        // The weighted KPI score uses achievement percentage, not the 1-5 display score.
-        $rataSkorKpi = $totalBobotKpi > 0
-            ? round($masterKpis->sum(function (MasterKpi $masterKpi) use ($penilaianKpiByMasterId, $totalBobotKpi) {
-                $penilaian = $penilaianKpiByMasterId->get($masterKpi->id);
-                $nilaiKpi = min(100, max(0, (float) ($penilaian->persen_capaian ?? 0)));
+        $skorKpi = TukinCalculator::weightedKpiScore($capaianPerKpi);
+        $skorKpiMaksimum = round(array_sum(array_map(
+            fn (array $indicator) => (float) $indicator['weight'] * (float) $indicator['cap'] / 100,
+            $capaianPerKpi
+        )), 2);
+        $predikat = TukinCalculator::predicate($skorKpi);
 
-                return $nilaiKpi * ((float) $masterKpi->bobot / $totalBobotKpi);
-            }), 2)
-            : 0;
+        $rataSkorKompetensi = 0;
 
-        $masterKompetensiIds = MasterKompetensi::untukJabatan($pegawai->jabatan_id)->pluck('id');
-        $jumlahKompetensi = $masterKompetensiIds->count();
-        $penilaianKompetensi = PenilaianKompetensi::where('pegawai_id', $pegawai->id)
-            ->where('periode_id', $periode->id)
-            ->whereIn('master_kompetensi_id', $masterKompetensiIds)
-            ->whereNotNull('skor')
-            ->get();
-
-        $this->presensiPotonganService->syncForPegawai($pegawai, $periode);
-
-        $rataSkorKompetensi = $jumlahKompetensi > 0
-            ? round(($penilaianKompetensi->sum('skor') / ($jumlahKompetensi * 5)) * 100, 2)
-            : 0;
-        $totalSkorA = round($rataSkorKpi * 0.6, 2);
-        $totalSkorB = round($rataSkorKompetensi * 0.4, 2);
-        $nilaiAkhir = round($totalSkorA + $totalSkorB, 2);
-        $predikat = $this->tentukanPredikat($nilaiAkhir);
-
-        $totalPotonganPersen = min(100, (float) PresensiPotongan::where('pegawai_id', $pegawai->id)
-            ->where('periode_id', $periode->id)
-            ->sum('persen_potongan'));
-
+        $totalPotonganPersen = $this->presensiPotonganService->syncForPegawai($pegawai, $periode);
         $baseTukin = (float) ($pegawai->jabatan->base_tukin ?? 0);
-        $tukinBruto = round($baseTukin * $nilaiAkhir / 100, 2);
-        $potonganNominal = round($tukinBruto * $totalPotonganPersen / 100, 2);
-        $tukinNeto = round($tukinBruto - $potonganNominal, 2);
+        $persentaseKpi = 60;
+        $persentaseDisiplin = 40;
+        $allowances = TukinCalculator::calculateAllowances(
+            $baseTukin,
+            $skorKpi,
+            $persentaseKpi,
+            $persentaseDisiplin,
+            $totalPotonganPersen
+        );
+        $jumlahLaporanDisetujui = $this->approvedReportDays($pegawai, $periode);
+        $allowances = TukinCalculator::prorateAllowances(
+            $allowances,
+            $jumlahLaporanDisetujui,
+            $hariKerjaPayroll
+        );
 
         return DB::transaction(function () use (
             $pegawai,
             $periode,
-            $rataSkorKpi,
+            $skorKpi,
             $rataSkorKompetensi,
-            $totalSkorA,
-            $totalSkorB,
-            $nilaiAkhir,
+            $persentaseKpi,
+            $persentaseDisiplin,
+            $skorKpiMaksimum,
+            $baseTukin,
             $predikat,
             $totalPotonganPersen,
-            $tukinBruto,
-            $tukinNeto
+            $jumlahLaporanDisetujui,
+            $hariKerjaPayroll,
+            $allowances
         ) {
             return HasilPenilaian::updateOrCreate(
                 [
@@ -98,19 +159,79 @@ class HasilPenilaianService
                     'periode_id' => $periode->id,
                 ],
                 [
-                    'rata_skor_kpi' => $rataSkorKpi,
+                    'rata_skor_kpi' => $skorKpi,
                     'rata_skor_kompetensi' => $rataSkorKompetensi,
-                    'total_skor_a' => $totalSkorA,
-                    'total_skor_b' => $totalSkorB,
-                    'nilai_akhir' => $nilaiAkhir,
+                    'total_skor_a' => round(min($skorKpi, 100) * ($persentaseKpi / 100), 2),
+                    'total_skor_b' => 0,
+                    'nilai_akhir' => $skorKpi,
                     'predikat' => $predikat,
                     'total_potongan_presensi' => $totalPotonganPersen,
-                    'tukin_bruto' => $tukinBruto,
-                    'tukin_neto' => $tukinNeto,
+                    'persentase_kpi_digunakan' => $persentaseKpi,
+                    'persentase_disiplin_digunakan' => $persentaseDisiplin,
+                    'skor_kpi_maksimum' => $skorKpiMaksimum,
+                    'base_tukin_digunakan' => $baseTukin,
+                    'jumlah_laporan_disetujui' => $jumlahLaporanDisetujui,
+                    'hari_kerja_payroll' => $hariKerjaPayroll,
+                    ...$allowances,
                     'status' => 'draft',
                 ]
             );
         });
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function calculationBlockers(
+        Pegawai $pegawai,
+        PeriodePenilaian $periode,
+        ?Collection $masterKpis = null,
+        ?int $hariKerjaPayroll = null
+    ): array {
+        $masterKpis ??= MasterKpi::where('jabatan_id', $pegawai->jabatan_id)->orderBy('urutan')->get();
+        $issues = [];
+
+        if ($masterKpis->isEmpty()) {
+            $issues[] = 'Master KPI untuk jabatan ini belum tersedia.';
+        } elseif (round((float) $masterKpis->sum('bobot'), 2) !== 100.0) {
+            $issues[] = 'Total bobot KPI harus tepat 100%.';
+        }
+
+        $assessments = PenilaianKpi::where('pegawai_id', $pegawai->id)
+            ->where('periode_id', $periode->id)
+            ->get()
+            ->keyBy('master_kpi_id');
+        foreach ($masterKpis as $masterKpi) {
+            $assessment = $assessments->get($masterKpi->id);
+            if (! $assessment || $assessment->target === null || $assessment->realisasi_final === null) {
+                $issues[] = "Data target atau realisasi KPI '{$masterKpi->indikator}' belum lengkap.";
+            }
+        }
+
+        $issues = array_merge($issues, $this->presensiPotonganService->configurationIssues());
+        $missingSchedules = $this->presensiPotonganService->missingScheduleDates($pegawai, $periode);
+        if ($missingSchedules !== []) {
+            $issues[] = 'Master Jam Kerja belum tersedia untuk data absensi pada tanggal: '
+                . implode(', ', $missingSchedules) . '.';
+        }
+
+        $hariKerjaPayroll ??= $this->presensiPotonganService
+            ->scheduledWorkdaysInPayrollMonths($pegawai, $periode);
+        if ($hariKerjaPayroll < 1) {
+            $issues[] = 'Tidak ada hari kerja terjadwal pada bulan payroll untuk pembagi Tukin harian.';
+        }
+
+        return $issues;
+    }
+
+    private function approvedReportDays(Pegawai $pegawai, PeriodePenilaian $periode): int
+    {
+        return (int) LaporanHarian::query()
+            ->where('pegawai_id', $pegawai->id)
+            ->where('status', 'disetujui')
+            ->whereBetween('tanggal', [$periode->tanggal_mulai, $periode->tanggal_selesai])
+            ->distinct()
+            ->count('tanggal');
     }
 
     private function syncAutomaticKpisFromApprovedReports(
@@ -149,7 +270,12 @@ class HasilPenilaianService
 
             $target = (float) ($masterKpi->target_default ?? 0);
             $realisasi = (float) $realisasiPerKpi[$masterKpi->id];
-            $persenCapaian = $this->hitungPersenCapaian($masterKpi->arah_capaian, $target, $realisasi);
+            $persenCapaian = KpiCalculator::achievementPercentage(
+                $masterKpi->arah_capaian,
+                $target,
+                $realisasi,
+                (float) ($masterKpi->batas_capaian ?? 110)
+            );
 
             PenilaianKpi::updateOrCreate(
                 [
@@ -169,19 +295,6 @@ class HasilPenilaianService
         }
     }
 
-    private function hitungPersenCapaian(string $arahCapaian, float $target, float $realisasi): float
-    {
-        if ($target <= 0) {
-            return 0;
-        }
-
-        if ($arahCapaian === 'minimal') {
-            return $realisasi <= 0 ? 0 : round(($target / $realisasi) * 100, 2);
-        }
-
-        return round(($realisasi / $target) * 100, 2);
-    }
-
     private function skorDariCapaian(float $persenCapaian): int
     {
         return match (true) {
@@ -193,18 +306,4 @@ class HasilPenilaianService
         };
     }
 
-    private function tentukanPredikat(float $nilaiAkhir): string
-    {
-        if ($nilaiAkhir >= 90) {
-            return 'Sangat Baik';
-        }
-        if ($nilaiAkhir >= 80) {
-            return 'Baik';
-        }
-        if ($nilaiAkhir >= 70) {
-            return 'Cukup';
-        }
-
-        return 'Kurang';
-    }
 }

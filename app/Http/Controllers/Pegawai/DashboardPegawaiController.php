@@ -59,7 +59,7 @@ class DashboardPegawaiController extends Controller
 
         // Periode Aktif
         PeriodePenilaian::finalizeExpired();
-        $periodeAktif = PeriodePenilaian::where('status', 'berjalan')->first()
+        $periodeAktif = PeriodePenilaian::aktif()->first()
             ?? PeriodePenilaian::latest('id')->first();
 
         // Ringkasan periode penilaian untuk dashboard
@@ -131,13 +131,12 @@ class DashboardPegawaiController extends Controller
         // Skor dan breakdown nilai
         $skorAkhir = $hasilTerakhir?->nilai_akhir ? (float) $hasilTerakhir->nilai_akhir : 88.0;
         $skorKpi = $hasilTerakhir?->rata_skor_kpi ? (float) $hasilTerakhir->rata_skor_kpi : 90.0;
-        $skorKompetensi = $hasilTerakhir?->rata_skor_kompetensi ? (float) $hasilTerakhir->rata_skor_kompetensi : 86.0;
         $potonganPresensi = $hasilTerakhir?->total_potongan_presensi ? (float) $hasilTerakhir->total_potongan_presensi : 0.0;
         $skorPerilaku = $hasilTerakhir ? max(0, 100 - $potonganPresensi) : 88.0;
 
         // Predikat
         $predikat = $hasilTerakhir?->predikat ?: 'Sangat Baik';
-        $tukinNeto = $hasilTerakhir?->tukin_neto ?: ($pegawai->jabatan?->base_tukin ?? 3500000);
+        $tukinNeto = $hasilTerakhir?->tukin_neto ?? ($pegawai->jabatan?->base_tukin ?? 3500000);
 
         // Ringkasan Indikator KPI
         $totalKpi = $pegawai->jabatan?->masterKpis?->count() ?: 6;
@@ -190,7 +189,6 @@ class DashboardPegawaiController extends Controller
             'rataRataCapaian' => $rataRataCapaian,
             'skorAkhir' => $skorAkhir,
             'skorKpi' => $skorKpi,
-            'skorKompetensi' => $skorKompetensi,
             'skorPerilaku' => $skorPerilaku,
             'predikat' => $predikat,
             'tukinNeto' => $tukinNeto,

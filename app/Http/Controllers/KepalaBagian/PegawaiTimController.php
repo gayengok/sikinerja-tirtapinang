@@ -18,7 +18,7 @@ class PegawaiTimController extends Controller
     {
         $pegawaiIds = $teamVisibility->teamMemberIds($request->user());
         $kepalaBagian = $request->user()->pegawai;
-        $periodeAktif = PeriodePenilaian::where('status', 'berjalan')
+        $periodeAktif = PeriodePenilaian::aktif()
             ->orderByDesc('tanggal_mulai')
             ->first();
 

@@ -22,16 +22,13 @@
         : 0;
 
     $nilaiAkhir = $hasilTerakhir
-        ? max(0, min(100, (float) ($hasilTerakhir->nilai_akhir ?? 0)))
+        ? max(0, min(110, (float) ($hasilTerakhir->nilai_akhir ?? 0)))
         : 0;
 
     $skorKpiTerakhir = $hasilTerakhir
-        ? max(0, min(100, (float) ($hasilTerakhir->rata_skor_kpi ?? 0)))
+        ? max(0, min(110, (float) ($hasilTerakhir->rata_skor_kpi ?? 0)))
         : 0;
 
-    $skorKompetensiTerakhir = $hasilTerakhir
-        ? max(0, min(100, (float) ($hasilTerakhir->rata_skor_kompetensi ?? 0)))
-        : 0;
 @endphp
 
 @section('content')
@@ -293,14 +290,14 @@
                         <div class="evaluation-score-panel">
                             <div
                                 class="evaluation-score-ring"
-                                style="--score-progress: {{ $nilaiAkhir * 3.6 }}deg;"
+                                style="--score-progress: {{ $nilaiAkhir / 110 * 360 }}deg;"
                             >
                                 <div class="evaluation-score-ring-inner">
                                     <small>TOTAL SKOR</small>
 
                                     <div>
                                         <strong>{{ number_format($nilaiAkhir, 1) }}</strong>
-                                        <span>/100</span>
+                                        <span>/110</span>
                                     </div>
 
                                     <b>{{ $hasilTerakhir->predikat ?? '-' }}</b>
@@ -313,16 +310,9 @@
                                         <span>Skor KPI</span>
                                         <strong>{{ number_format($skorKpiTerakhir, 1) }}</strong>
                                     </div>
-                                    <i><b style="width: {{ $skorKpiTerakhir }}%;"></b></i>
+                                    <i><b style="width: {{ $skorKpiTerakhir / 110 * 100 }}%;"></b></i>
                                 </div>
 
-                                <div class="evaluation-metric">
-                                    <div>
-                                        <span>Kompetensi</span>
-                                        <strong>{{ number_format($skorKompetensiTerakhir, 1) }}</strong>
-                                    </div>
-                                    <i><b style="width: {{ $skorKompetensiTerakhir }}%;"></b></i>
-                                </div>
                             </div>
                         </div>
 
@@ -334,6 +324,13 @@
                             <div>
                                 <small>ESTIMASI TUKIN</small>
                                 <strong>Tukin Neto</strong>
+                                @if (($hasilTerakhir->hari_kerja_payroll ?? 0) > 0)
+                                    <small>
+                                        Prorata {{ $hasilTerakhir->jumlah_laporan_disetujui }}
+                                        / {{ $hasilTerakhir->hari_kerja_payroll }} hari kerja
+                                        ({{ number_format((float) $hasilTerakhir->persentase_prorata_tukin, 2, ',', '.') }}%)
+                                    </small>
+                                @endif
                             </div>
 
                             <b>

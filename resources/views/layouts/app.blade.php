@@ -51,7 +51,6 @@
         rel="stylesheet">
 
     <link
-        href="{{ asset('css/master/master-kompetensi.css') }}?v={{ file_exists(public_path('css/master/master-kompetensi.css')) ? filemtime(public_path('css/master/master-kompetensi.css')) : now()->timestamp }}"
         rel="stylesheet">
 
     <link

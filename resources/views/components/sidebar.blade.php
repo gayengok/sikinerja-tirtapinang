@@ -95,12 +95,6 @@
                 <span class="sidebar-link-text">Master KPI</span>
             </a>
 
-            <a href="{{ route('master.master-kompetensi.index') }}"
-                class="sidebar-link {{ request()->routeIs('master.master-kompetensi.*') ? 'active' : '' }}">
-                <span class="sidebar-link-icon"><i class="fa-solid fa-star"></i></span>
-                <span class="sidebar-link-text">Master Kompetensi</span>
-            </a>
-
             <a href="{{ route('master.template-laporan.index') }}"
                 class="sidebar-link {{ request()->routeIs('master.template-laporan.*') ? 'active' : '' }}">
                 <span class="sidebar-link-icon"><i class="fa-solid fa-file-lines"></i></span>

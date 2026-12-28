@@ -11,10 +11,11 @@
         $statusTunjangan = $hasilTunjangan?->status === 'dikirim'
             ? 'Menunggu Verifikasi Final'
             : 'Draft / Meninjau Ulang';
-        $nilaiAkhir = min(100, max(0, (float) ($hasilTunjangan?->nilai_akhir ?? 0)));
+        $nilaiAkhir = max(0, (float) ($hasilTunjangan?->nilai_akhir ?? 0));
+        $hasNewCalculation = $hasNewCalculation ?? false;
         $tukinBruto = (float) ($hasilTunjangan?->tukin_bruto ?? 0);
         $totalPotongan = (float) ($hasilTunjangan?->total_potongan_presensi ?? 0);
-        $nilaiPotongan = $tukinBruto * $totalPotongan / 100;
+        $nilaiPotongan = (float) ($hasilTunjangan?->potongan_disiplin_nominal ?? 0);
         $namaPegawai = $pegawai->nama ?? 'Pegawai';
         $inisialPegawai = mb_strtoupper(mb_substr($namaPegawai, 0, 2));
     @endphp
@@ -94,11 +95,11 @@
                     </div>
 
                     <strong>
-                        {{ number_format($capaianKpi, 2, ',', '.') }}%
+                        {{ $capaianKpi !== null ? number_format($capaianKpi, 2, ',', '.') : '-' }}
                     </strong>
 
-                    <h3>Capaian KPI</h3>
-                    <p>Persentase capaian KPI tertimbang.</p>
+                    <h3>Skor KPI tertimbang</h3>
+                    <p>Skor dalam poin; maksimal mengikuti batas capaian yang dikonfigurasi.</p>
                 </article>
 
                 <article class="kepala-kpi-result-stat-card is-score">
@@ -114,8 +115,8 @@
                         <span>/ 5</span>
                     </strong>
 
-                    <h3>Rata-rata Skor</h3>
-                    <p>Nilai rata-rata indikator KPI.</p>
+                    <h3>Skor indikator (informasi)</h3>
+                    <p>Catatan skala lama; tidak memengaruhi perhitungan Tukin.</p>
                 </article>
 
                 <article class="kepala-kpi-result-stat-card is-indicator">
@@ -141,7 +142,7 @@
                     </div>
 
                     <strong>
-                        {{ $hasilTunjangan ? number_format($nilaiAkhir, 2, ',', '.') . '%' : '-' }}
+                        {{ $hasilTunjangan ? number_format($nilaiAkhir, 2, ',', '.') : '-' }}
                     </strong>
 
                     <h3>Nilai Akhir</h3>
@@ -176,7 +177,7 @@
                         ANALISIS PENILAIAN
                     </span>
                     <h2>Rincian Hasil KPI</h2>
-                    <p>Rekap capaian berbobot dan skor indikator yang dinilai.</p>
+                    <p>Rekap skor KPI berbobot; skor skala lama hanya informasi.</p>
                 </div>
             </div>
 
@@ -184,12 +185,12 @@
                 <div class="kepala-kpi-result-stat-row">
                     <span>Capaian KPI tertimbang</span>
                     <strong>
-                        {{ number_format($capaianKpi, 2, ',', '.') }}%
+                        {{ $capaianKpi !== null ? number_format($capaianKpi, 2, ',', '.') : 'Tidak tersedia untuk hasil lama' }}
                     </strong>
                 </div>
 
                 <div class="kepala-kpi-result-stat-row">
-                    <span>Rata-rata skor indikator</span>
+                    <span>Skor indikator lama (informasi)</span>
                     <strong>
                         {{ number_format($rataSkorKpi, 2, ',', '.') }}
                         <small>/ 5</small>
@@ -227,21 +228,35 @@
                     <div class="kepala-kpi-result-money-row">
                         <span>Base Tukin Jabatan</span>
                         <strong>
-                            Rp {{ number_format((float) ($pegawai->jabatan->base_tukin ?? 0), 0, ',', '.') }}
+                            Rp {{ number_format((float) $baseTukin, 0, ',', '.') }}
+                        </strong>
+                    </div>
+
+                    <div class="kepala-kpi-result-money-row">
+                        <span>Tunjangan KPI</span>
+                        <strong>
+                            {{ $hasNewCalculation ? 'Rp ' . number_format((float) $hasilTunjangan->tunjangan_kpi, 0, ',', '.') : 'Rincian lama tidak tersedia' }}
+                        </strong>
+                    </div>
+
+                    <div class="kepala-kpi-result-money-row">
+                        <span>Tunjangan Disiplin setelah potongan</span>
+                        <strong>
+                            {{ $hasNewCalculation ? 'Rp ' . number_format((float) $hasilTunjangan->tunjangan_disiplin, 0, ',', '.') : 'Rincian lama tidak tersedia' }}
                         </strong>
                     </div>
 
                     <div class="kepala-kpi-result-money-row">
                         <span>
-                            Tukin Bruto
+                            Tukin Bruto sebelum potongan disiplin
                             <small>
                                 Berdasarkan capaian
-                                {{ number_format($nilaiAkhir, 1, ',', '.') }}%
+                                {{ number_format($nilaiAkhir, 1, ',', '.') }} poin
                             </small>
                         </span>
 
                         <strong>
-                            Rp {{ number_format($tukinBruto, 0, ',', '.') }}
+                            {{ $hasNewCalculation ? 'Rp ' . number_format($tukinBruto, 0, ',', '.') : 'Hasil lama' }}
                         </strong>
                     </div>
 
@@ -262,7 +277,7 @@
                             </div>
 
                             <strong>
-                                -Rp {{ number_format($nilaiPotongan, 0, ',', '.') }}
+                                {{ $hasilTunjangan->potongan_disiplin_nominal !== null ? '-Rp ' . number_format($nilaiPotongan, 0, ',', '.') : 'Rincian lama tidak tersedia' }}
                             </strong>
                         </div>
 
@@ -281,7 +296,7 @@
                                     </span>
 
                                     <strong>
-                                        -Rp {{ number_format($tukinBruto * (float) $potongan->persen_potongan / 100, 0, ',', '.') }}
+                                        {{ number_format((float) $potongan->persen_potongan, 2, ',', '.') }}%
                                     </strong>
                                 </div>
                             @empty
@@ -296,7 +311,14 @@
                     <div class="kepala-kpi-result-net">
                         <div>
                             <small>TUKIN NETO DITERIMA</small>
-                            <span>Jumlah tunjangan setelah potongan presensi</span>
+                            <span>
+                                @if (($hasilTunjangan->hari_kerja_payroll ?? 0) > 0)
+                                    Prorata {{ $hasilTunjangan->jumlah_laporan_disetujui }}/{{ $hasilTunjangan->hari_kerja_payroll }}
+                                    hari kerja ({{ number_format((float) $hasilTunjangan->persentase_prorata_tukin, 2, ',', '.') }}%)
+                                @else
+                                    Jumlah tunjangan setelah potongan presensi
+                                @endif
+                            </span>
                         </div>
 
                         <strong>
@@ -320,7 +342,7 @@
                         <strong>Hasil tunjangan belum tersedia</strong>
                         <p>
                             Hasil Tukin akan muncul setelah penilaian KPI
-                            dan kompetensi atasan tersimpan.
+                            dan absensi pegawai tersedia.
                         </p>
                     </div>
                 </div>

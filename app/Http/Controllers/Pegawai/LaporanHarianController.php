@@ -366,11 +366,7 @@ class LaporanHarianController extends Controller
     private function templatesForPegawai(\App\Models\Pegawai $pegawai): Builder
     {
         return MasterTemplateLaporan::query()
-            ->where('divisi_id', $pegawai->jabatan?->divisi_id)
-            ->where(function (Builder $query) use ($pegawai) {
-                $query->whereNull('jabatan_id')
-                    ->orWhere('jabatan_id', $pegawai->jabatan_id);
-            });
+            ->forPegawai($pegawai);
     }
 
     /**

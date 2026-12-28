@@ -53,8 +53,7 @@
                         <th scope="col">NO</th>
                         <th scope="col">INDIKATOR KPI</th>
                         <th scope="col">JABATAN / DIVISI</th>
-                        <th scope="col">TARGET / REALISASI</th>
-                        <th scope="col">CAPAIAN / SKOR</th>
+                        <th scope="col">TARGET</th>
                         <th scope="col">BOBOT</th>
                         <th scope="col">ARAH CAPAIAN</th>
                         <th scope="col" class="master-kpi-table-actions-head">AKSI</th>
@@ -66,9 +65,6 @@
                             <td><span class="master-kpi-table-number">{{ $kpi->urutan ?? $loop->iteration }}</span></td>
                             <td>
                                 <strong class="master-kpi-table-indicator">{{ $kpi->indikator }}</strong>
-                                @if ($kpi->keterangan)
-                                    <small class="master-kpi-table-note">{{ $kpi->keterangan }}</small>
-                                @endif
                             </td>
                             <td>
                                 <strong class="master-kpi-table-job">{{ $kpi->jabatan->nama_jabatan ?? '-' }}</strong>
@@ -76,11 +72,6 @@
                             </td>
                             <td>
                                 <span class="master-kpi-table-metric">Target: <b>{{ $kpi->target_default !== null ? number_format($kpi->target_default, 2) : '-' }}</b></span>
-                                <span class="master-kpi-table-metric">Realisasi: <b>{{ $kpi->realisasi !== null ? number_format($kpi->realisasi, 2) : '-' }}</b></span>
-                            </td>
-                            <td>
-                                <span class="master-kpi-table-metric">{{ $kpi->persen_capaian !== null ? number_format($kpi->persen_capaian, 2) . '%' : '-' }}</span>
-                                <small class="master-kpi-table-note">Skor: {{ $kpi->skor ?? '-' }}</small>
                             </td>
                             <td><span class="master-kpi-table-weight">{{ number_format($kpi->bobot, 2) }}%</span></td>
                             <td><span class="master-kpi-table-badge {{ $kpi->arah_capaian === 'minimal' ? 'is-minimal' : '' }}">{{ ucfirst($kpi->arah_capaian) }}</span></td>

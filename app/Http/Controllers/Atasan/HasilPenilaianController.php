@@ -257,8 +257,7 @@ class HasilPenilaianController extends Controller
             ->orderBy('urutan')
             ->get();
         $maxKpiScore = (float) ($hasil?->skor_kpi_maksimum ?? $masterKpis->sum(
-            fn (MasterKpi $masterKpi) => (float) $masterKpi->bobot
-                * ((float) ($masterKpi->batas_capaian ?? 110) / 100)
+            fn (MasterKpi $masterKpi) => (float) $masterKpi->bobot * 1.1
         ));
         $pengaturanKinerja = (object) [
             'persentase_tunjangan_kpi' => 60,

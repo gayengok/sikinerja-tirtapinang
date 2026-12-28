@@ -34,14 +34,6 @@
                         Default</small><strong>{{ $masterKpi->target_default !== null ? number_format($masterKpi->target_default, 2) : '-' }}</strong>
                 </div>
                 <div><small>Urutan Tampil</small><strong>{{ $masterKpi->urutan }}</strong></div>
-                <div>
-                    <small>Realisasi</small><strong>{{ $masterKpi->realisasi !== null ? number_format($masterKpi->realisasi, 2) : '-' }}</strong>
-                </div>
-                <div><small>%
-                        Capaian</small><strong>{{ $masterKpi->persen_capaian !== null ? number_format($masterKpi->persen_capaian, 2) . '%' : '-' }}</strong>
-                </div>
-                <div><small>Skor (1–5)</small><strong>{{ $masterKpi->skor ?? '-' }}</strong></div>
-                <div><small>Keterangan</small><strong>{{ $masterKpi->keterangan ?: '-' }}</strong></div>
             </div>
 
             <div class="master-kpi-show-weight">
@@ -51,7 +43,7 @@
                 </div>
                 <div class="master-kpi-show-progress"><i style="width: {{ min((float) $masterKpi->bobot, 100) }}%"></i>
                 </div>
-                <p>Total bobot KPI untuk satu jabatan tidak boleh melebihi <b>60%</b>.</p>
+                <p>Total bobot semua indikator harus tepat <b>100%</b> saat kalkulasi.</p>
             </div>
 
             <div class="master-kpi-show-direction">

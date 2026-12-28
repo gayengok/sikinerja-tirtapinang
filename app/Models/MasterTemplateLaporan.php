@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -41,5 +42,19 @@ class MasterTemplateLaporan extends Model
     public function options()
     {
         return $this->hasMany(MasterTemplateLaporanOption::class)->orderBy('urutan')->orderBy('id');
+    }
+
+    public function scopeForPegawai(Builder $query, Pegawai $pegawai): Builder
+    {
+        $divisiId = $pegawai->jabatan?->divisi_id;
+        $jabatanId = $pegawai->jabatan_id;
+        $hasJabatanTemplates = (clone $query)
+            ->where('divisi_id', $divisiId)
+            ->where('jabatan_id', $jabatanId)
+            ->exists();
+
+        return $query
+            ->where('divisi_id', $divisiId)
+            ->where('jabatan_id', $hasJabatanTemplates ? $jabatanId : null);
     }
 }

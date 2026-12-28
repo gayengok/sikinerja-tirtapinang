@@ -258,7 +258,7 @@
                 <th>Target</th>
                 <th>Realisasi</th>
                 <th class="center">Skor (1-5)</th>
-                <th>Tertimbang</th>
+                <th>Kontribusi skor KPI</th>
             </tr>
         </thead>
         <tbody>
@@ -270,24 +270,22 @@
                 <tr>
                     <td class="center">{{ $loop->iteration }}</td>
                     <td>{{ $masterKpi->indikator }}</td>
-                    <td class="center">{{ number_format((float) $masterKpi->bobot, 0, ',', '.') }}%</td>
+                    <td class="center">{{ number_format((float) $row['bobot'], 2, ',', '.') }}%</td>
                     <td class="center">
                         {{ $penilaian?->target !== null
                             ? number_format((float) $penilaian->target, 2, ',', '.')
                             : ($masterKpi->target_default !== null
                                 ? number_format((float) $masterKpi->target_default, 2, ',', '.')
-                                : '-') }}{{ $penilaian?->target !== null || $masterKpi->target_default !== null ? '%' : '' }}
+                                : '-') }}
                     </td>
                     <td class="center">
-                        {{ $penilaian?->realisasi_final !== null ? number_format((float) $penilaian->realisasi_final, 2, ',', '.') . '%' : '-' }}
+                        {{ $penilaian?->realisasi_final !== null ? number_format((float) $penilaian->realisasi_final, 2, ',', '.') : '-' }}
                     </td>
                     <td class="center">
                         {{ $penilaian?->skor !== null ? number_format((float) $penilaian->skor, 2, ',', '.') : '-' }}
                     </td>
                     <td class="center">
-                        {{ $penilaian?->skor !== null && (float) $totalBobotKpi > 0
-                            ? number_format((float) $penilaian->skor * ((float) $masterKpi->bobot / (float) $totalBobotKpi), 2, ',', '.')
-                            : '-' }}
+                        {{ $row['tertimbang'] !== null ? number_format((float) $row['tertimbang'], 2, ',', '.') : '-' }}
                     </td>
                 </tr>
             @empty
@@ -299,13 +297,13 @@
         <tfoot>
             <tr>
                 <td colspan="2" class="right">TOTAL / RATA-RATA:</td>
-                <td class="center">{{ number_format((float) $totalBobotKpi, 0, ',', '.') }}%</td>
+                <td class="center">{{ number_format((float) $totalBobotKpi, 2, ',', '.') }}%</td>
                 <td colspan="3" class="right">Rata-rata skor KPI</td>
                 <td class="right">{{ number_format((float) $rataSkorKpi, 2, ',', '.') }} / 5</td>
             </tr>
             <tr>
                 <td colspan="6" class="right">TOTAL AKUMULASI NILAI KPI:</td>
-                <td class="right">{{ number_format((float) $capaianKpi, 2, ',', '.') }}%</td>
+                <td class="right">{{ $capaianKpi !== null ? number_format((float) $capaianKpi, 2, ',', '.') . ' poin' : 'Tidak tersedia untuk hasil lama' }}</td>
             </tr>
         </tfoot>
     </table>
@@ -313,11 +311,12 @@
     <div class="section-heading">II. Rincian Tunjangan Kinerja (Tukin)</div>
     @if ($hasilTunjangan)
         @php
-            $nilaiAkhir = min(100, max(0, (float) ($hasilTunjangan->nilai_akhir ?? 0)));
+            $nilaiAkhir = max(0, (float) ($hasilTunjangan->nilai_akhir ?? 0));
             $tukinBruto = (float) ($hasilTunjangan->tukin_bruto ?? 0);
             $totalPotongan = (float) ($hasilTunjangan->total_potongan_presensi ?? 0);
-            $nilaiPotongan = ($tukinBruto * $totalPotongan) / 100;
+            $nilaiPotongan = (float) ($hasilTunjangan->potongan_disiplin_nominal ?? 0);
             $tukinNeto = (int) round((float) ($hasilTunjangan->tukin_neto ?? 0));
+            $hasNewCalculation = $hasNewCalculation ?? false;
             $terbilang = function (int $angka) use (&$terbilang): string {
                 $kata = [
                     'nol',
@@ -376,19 +375,26 @@
             <tr>
                 <td>
                     Base Tukin Jabatan (Plafon Struktural)
-                    <span class="description">Standar honorarium kinerja maksimal posisi Kepala Bagian</span>
+                    <span class="description">Base Tukin yang digunakan untuk kalkulasi periode ini</span>
                 </td>
-                <td class="amount">Rp {{ number_format((float) ($pegawai->jabatan?->base_tukin ?? 0), 0, ',', '.') }}
+                <td class="amount">Rp {{ number_format((float) ($hasilTunjangan->base_tukin_digunakan ?? $pegawai->jabatan?->base_tukin ?? 0), 0, ',', '.') }}
                 </td>
             </tr>
             <tr>
                 <td>
-                    Tukin Bruto (Capaian {{ number_format($nilaiAkhir, 2, ',', '.') }}%)
+                    Tunjangan KPI
                     <span class="description">
-                        Formula: {{ number_format($nilaiAkhir, 2, ',', '.') }}% x Rp
-                        {{ number_format((float) ($pegawai->jabatan?->base_tukin ?? 0), 0, ',', '.') }}
+                        {{ $hasNewCalculation ? 'Skor KPI ' . number_format($nilaiAkhir, 2, ',', '.') . ' poin; tunjangan KPI dibatasi maksimal sesuai porsinya.' : 'Hasil lama ditampilkan apa adanya dan tidak dihitung ulang otomatis.' }}
                     </span>
                 </td>
+                <td class="amount">{{ $hasNewCalculation ? 'Rp ' . number_format((float) $hasilTunjangan->tunjangan_kpi, 0, ',', '.') : 'Rincian lama tidak tersedia' }}</td>
+            </tr>
+            <tr>
+                <td>Tunjangan Disiplin setelah potongan</td>
+                <td class="amount">{{ $hasNewCalculation ? 'Rp ' . number_format((float) $hasilTunjangan->tunjangan_disiplin, 0, ',', '.') : 'Rincian lama tidak tersedia' }}</td>
+            </tr>
+            <tr>
+                <td>Tukin Bruto sebelum potongan disiplin</td>
                 <td class="amount">Rp {{ number_format($tukinBruto, 0, ',', '.') }}</td>
             </tr>
             <tr>
@@ -401,7 +407,7 @@
                                         '%s %s kejadian (%s%%)',
                                         $potongan->jenisPotongan?->nama_potongan ?? 'Potongan Presensi',
                                         $potongan->jumlah_kejadian,
-                                        number_format((float) $potongan->persen_potongan, 0, ',', '.'),
+                                        number_format((float) $potongan->persen_potongan, 2, ',', '.'),
                                     ),
                                 )->implode(' + ') }}
                         @else
@@ -409,11 +415,20 @@
                         @endif
                     </span>
                 </td>
-                <td class="amount deduction-title">-Rp {{ number_format($nilaiPotongan, 0, ',', '.') }}</td>
+                <td class="amount deduction-title">{{ $hasilTunjangan->potongan_disiplin_nominal !== null ? '-Rp ' . number_format($nilaiPotongan, 0, ',', '.') : 'Rincian lama tidak tersedia' }}</td>
             </tr>
+            @if (($hasilTunjangan->hari_kerja_payroll ?? 0) > 0)
+                <tr>
+                    <td>
+                        Porsi laporan kinerja disetujui
+                        <span class="description">{{ $hasilTunjangan->jumlah_laporan_disetujui }}/{{ $hasilTunjangan->hari_kerja_payroll }} hari kerja dalam bulan payroll</span>
+                    </td>
+                    <td class="amount">{{ number_format((float) $hasilTunjangan->persentase_prorata_tukin, 2, ',', '.') }}%</td>
+                </tr>
+            @endif
             <tr class="net-row">
                 <td>
-                    TUKIN NETO DITERIMA
+                    TOTAL TUNJANGAN DITERIMA
                     <span class="description">Terbilang: "{{ ucfirst($terbilang($tukinNeto)) }} Rupiah"</span>
                 </td>
                 <td class="amount">Rp {{ number_format($tukinNeto, 0, ',', '.') }}</td>

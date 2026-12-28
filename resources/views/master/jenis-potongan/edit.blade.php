@@ -116,8 +116,8 @@
 
         <aside class="master-potongan-edit-note">
             <i class="fa-solid fa-circle-info"></i>
-            <p><strong>Catatan Perhitungan:</strong> Perubahan persentase akan diterapkan pada kalkulasi potongan Tukin
-                periode berjalan sesuai tipe pelanggaran dan rentang menit yang ditentukan.</p>
+            <p><strong>Catatan Perhitungan:</strong> Tarif berlaku pada porsi Tunjangan Disiplin berdasarkan tipe
+                pelanggaran dan rentang menit yang ditentukan; total potongan maksimum 100%.</p>
         </aside>
 
         <aside class="master-potongan-edit-standard">

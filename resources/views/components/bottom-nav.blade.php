@@ -226,8 +226,6 @@
         <div class="master-mobile-menu-links">
             <a href="{{ route('master.periode-penilaian.index') }}"><i class="fa-regular fa-calendar"></i> Periode
                 Penilaian</a>
-            <a href="{{ route('master.master-kompetensi.index') }}"><i class="fa-solid fa-star"></i> Master
-                Kompetensi</a>
             <a href="{{ route('master.template-laporan.index') }}"><i class="fa-solid fa-file-lines"></i> Template
                 Laporan</a>
             <a href="{{ route('master.jam-kerja.index', ['jenis_jadwal' => 'normal']) }}"><i

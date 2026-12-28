@@ -9,8 +9,17 @@
 
 @section('content')
     <div class="manual-page attendance-dashboard-page">
-        @php($attendanceLocked = $cutiHariIni || $hariLiburHariIni !== null)
-        @php($jenisPresensiAwal = old('jenis_presensi', ($absensiMasukHariIni && !$absensiPulangHariIni) || (!$absensiMasukHariIni && $bisaAbsenPulang && !$bisaAbsenMasuk) ? 'pulang' : 'masuk'))
+        @php
+            $attendanceLocked = $cutiHariIni || $hariLiburHariIni !== null;
+        @endphp
+        @php
+            $jenisPresensiAwal = old('jenis_presensi', ($absensiMasukHariIni && !$absensiPulangHariIni) || (!$absensiMasukHariIni && $bisaAbsenPulang && !$bisaAbsenMasuk) ? 'pulang' : 'masuk');
+        @endphp
+        @if ($lemburAktif)
+            @php
+                $jenisPresensiAwal = 'pulang';
+            @endphp
+        @endif
 
         <header class="manual-header">
             <button class="manual-back" type="button" onclick="history.back()" aria-label="Kembali">
@@ -31,7 +40,7 @@
                     <div class="attendance-schedule-heading">
                         <span id="attendanceScheduleMessage">{{ $jadwalKerjaHariIni ? 'Jadwal presensi hari ini' : 'Jadwal presensi belum tersedia' }}</span>
                         @if ($tanggalPresensi->toDateString() !== $waktuSekarang->toDateString())
-                            <span>Shift {{ $tanggalPresensi->copy()->locale('id')->translatedFormat('d F Y') }}</span>
+                            <span>Tanggal kerja: {{ $tanggalPresensi->copy()->locale('id')->translatedFormat('d F Y') }}</span>
                         @endif
                     </div>
                        <div class="attendance-range-grid">
@@ -50,15 +59,28 @@
             </div>
         </header>
 
-        @if ($hariLiburHariIni)
-            <dialog class="manual-holiday-dialog" id="holidayDialog" aria-labelledby="holidayDialogTitle">
+        @if ($attendanceLocked)
+            @php
+                $judulLibur = $cutiHariIni ? 'Anda Sedang Cuti' : (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator' ? 'Libur Jadwal Shift' : (($hariLiburHariIni['source'] ?? '') === 'Jadwal libur akhir pekan' ? 'Libur Akhir Pekan' : 'Hari Libur'));
+            @endphp
+            <dialog class="manual-holiday-dialog attendance-locked-dialog" id="holidayDialog" aria-labelledby="holidayDialogTitle" aria-describedby="holidayDialogMessage">
                 <div class="manual-holiday-dialog-content">
-                    <span class="manual-holiday-dialog-icon">
-                        <i class="fa-solid fa-calendar-xmark"></i>
+                    <span class="manual-holiday-dialog-icon" aria-hidden="true">
+                        <i class="fa-solid {{ $cutiHariIni ? 'fa-umbrella-beach' : 'fa-calendar-check' }}"></i>
                     </span>
-                    <h2 id="holidayDialogTitle">Hari Libur</h2>
-                    <p>{{ $hariLiburHariIni['label'] }}. Presensi tidak diperlukan dan dinonaktifkan otomatis.</p>
-                    <button type="button" id="closeHolidayDialog">Mengerti</button>
+                    <h2 id="holidayDialogTitle">{{ $judulLibur }}</h2>
+                    <p id="holidayDialogMessage">
+                        @if ($cutiHariIni)
+                            Hari ini Anda cuti.
+                        @elseif (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator')
+                            Hari ini tidak ada jadwal shift.
+                        @elseif (($hariLiburHariIni['source'] ?? '') === 'Jadwal libur akhir pekan')
+                            Hari ini libur akhir pekan.
+                        @else
+                            Hari ini libur {{ preg_replace('/^libur\s+/iu', '', trim($hariLiburHariIni['keterangan'] ?? $hariLiburHariIni['label'] ?? 'hari ini')) }}.
+                        @endif
+                    </p>
+                    <div class="attendance-locked-note"><i class="fa-solid fa-lock" aria-hidden="true"></i> Presensi tidak diperlukan</div>
                 </div>
             </dialog>
         @endif
@@ -81,6 +103,18 @@
                     <div>
                         <dt>Jam</dt>
                         <dd id="attendanceRecordTime"></dd>
+                    </div>
+                    <div id="attendanceRecordOvertimeStatusRow" hidden>
+                        <dt>Status</dt>
+                        <dd><span class="attendance-record-overtime-tag">Lembur</span></dd>
+                    </div>
+                    <div id="attendanceRecordOvertimeDurationRow" hidden>
+                        <dt>Durasi lembur</dt>
+                        <dd id="attendanceRecordOvertimeDuration"></dd>
+                    </div>
+                    <div id="attendanceRecordLateRow" hidden>
+                        <dt>Keterlambatan</dt>
+                        <dd id="attendanceRecordLateDuration"></dd>
                     </div>
                 </dl>
                 <button type="button" class="close-attendance-warning">Mengerti</button>
@@ -108,9 +142,24 @@
                 <i class="fa-solid fa-circle-info"></i>
                 <div>
                     <strong>Perhatian Sistem</strong>
+                    @if ($lemburAktif)
+                        <p class="attendance-notice-copy">Absen pulang lembur dapat dilakukan di dalam atau di luar kantor. Lokasi GPS, akurasi, dan foto Anda tetap dicatat.</p>
+                    @else
                     <p class="attendance-notice-copy">Presensi normal hanya diterima di <b>area kantor</b> dengan izin lokasi dan kamera aktif serta akurasi GPS maksimal <b>25 meter</b>. Untuk tugas di luar kantor, pilih <b>Bekerja Di Luar</b>; presensi tetap dapat dicatat meskipun akurasi GPS laptop terbatas.</p>
+                    @endif
                 </div>
             </div>
+
+            @if ($lemburAktif)
+                <div class="manual-card manual-banner manual-banner-info attendance-overtime-banner" role="status">
+                    <i class="fa-solid fa-business-time"></i>
+                    <div>
+                        <strong>Lembur diaktifkan Atasan</strong>
+                        <p>Hitungan lembur dimulai {{ $lemburMulai->locale('id')->translatedFormat('d M, H:i') }} WIB. Absen pulang paling lambat {{ $lemburBatas->locale('id')->translatedFormat('d M, H:i') }} WIB.</p>
+                        <span class="attendance-overtime-duration" id="attendanceOvertimeDuration">Durasi lembur berjalan</span>
+                    </div>
+                </div>
+            @endif
 
             @if ($cutiHariIni)
                 <div class="manual-card manual-banner manual-banner-warning">
@@ -126,8 +175,8 @@
                 <div class="manual-card manual-banner manual-banner-warning">
                     <i class="fa-solid fa-calendar-xmark"></i>
                     <div>
-                        <strong>Hari ini hari libur</strong>
-                        {{ $hariLiburHariIni['label'] }}.
+                        <strong>Hari Libur</strong>
+                        {{ ($pegawai->jenis_pegawai ?? 'pegawai') === 'operator' ? '' : 'Hari ini adalah ' }}{{ $hariLiburHariIni['keterangan'] ?? $hariLiburHariIni['label'] }}.
                     </div>
                 </div>
             @endif
@@ -190,7 +239,7 @@
 
                                 <div class="manual-gps">
                                     <div>
-                                        <strong>Wajib berada di dalam area kantor</strong>
+                                        <strong>{{ $lemburAktif ? 'Lokasi GPS wajib tercatat' : 'Wajib berada di dalam area kantor' }}</strong>
                                         <small class="manual-gps-status" id="gpsStatus">
                                             Memulai GPS otomatis...
                                         </small>
@@ -311,9 +360,7 @@
                                         data-available="{{ $rentangAbsenMasukAktif ? 'true' : 'false' }}">
                                         <i class="fa-solid {{ match($entryButton['state']) { 'late' => 'fa-clock', 'present', 'excused' => 'fa-check', 'missed' => 'fa-circle-xmark', default => $bisaAbsenMasuk ? 'fa-arrow-right-to-bracket' : 'fa-lock' } }}" aria-hidden="true"></i>
                                         <span data-entry-label>{{ $entryButton['label'] }}</span>
-                                        @if ($entryButton['duration'])
-                                            <small>{{ $entryButton['duration'] }}</small>
-                                        @elseif ($entryButton['state'] === 'waiting' && !$bisaAbsenMasuk)
+                                        @if ($entryButton['state'] === 'waiting' && !$bisaAbsenMasuk)
                                             <small>Di luar rentang</small>
                                         @endif
                                     </button>
@@ -321,14 +368,17 @@
                                     <button type="button"
                                         class="{{ $jenisPresensiAwal === 'pulang' ? 'selected' : '' }}"
                                         data-presensi="pulang"
+                                        data-overtime-duration="{{ $lemburSelesai ?? '' }}"
                                         data-record-date="{{ $detailPresensiHariIni['pulang']['tanggal'] ?? '' }}"
                                         data-record-time="{{ $detailPresensiHariIni['pulang']['jam'] ?? '' }}"
                                         aria-label="{{ $absensiPulangHariIni ? 'Pulang: Sudah tercatat. Lihat detail presensi' : 'Pulang' }}"
                                         data-completed="{{ $absensiPulangHariIni ? 'true' : 'false' }}"
                                         data-available="{{ $rentangAbsenPulangAktif ? 'true' : 'false' }}">
                                         <i class="fa-solid {{ $absensiPulangHariIni ? 'fa-check' : 'fa-arrow-right-from-bracket' }}" aria-hidden="true"></i>
-                                        Pulang
-                                        @if (!$absensiPulangHariIni && !$rentangAbsenPulangAktif)
+                                        {{ $lemburAktif ? 'Pulang Lembur' : 'Pulang' }}
+                                        @if ($lemburSelesai)
+                                            <small>+ {{ $lemburSelesai }}</small>
+                                        @elseif (!$absensiPulangHariIni && !$rentangAbsenPulangAktif)
                                             <small>Di luar rentang</small>
                                         @elseif (!$absensiPulangHariIni && !$absensiMasukHariIni)
                                             <small>Absen masuk tidak tercatat</small>
@@ -338,34 +388,42 @@
 
                                 <label class="manual-label" for="status">Status Absensi</label>
 
-                                <select class="manual-select manual-field" id="status" name="status" required
-                                    data-attendance-schedule-options='@json($attendanceScheduleOptions)'
-                                    @disabled($absensiMasukHariIni)>
-                                    @if (($pegawai->jenis_pegawai ?? 'pegawai') === 'pegawai')
-                                        <option value="hadir" @selected($statusAbsensiAwal === 'hadir')>
-                                            Hadir (Bekerja Normal)
-                                        </option>
-                                    @endif
-                                    @if (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator' && $operatorShiftStatus && $operatorShiftStatus !== 'L')
-                                        <option value="{{ $operatorShiftStatus }}" @selected($statusAbsensiAwal === $operatorShiftStatus)>
-                                            {{ str_replace('_', ' ', ucfirst($operatorShiftStatus)) }} (Operator)
-                                        </option>
-                                    @elseif (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator')
-                                        <option value="" selected disabled>Jadwal shift belum tersedia</option>
-                                    @endif
-                                    @if (($pegawai->jenis_pegawai ?? 'pegawai') !== 'operator')
-                                        <option value="dinas_luar" @selected($statusAbsensiAwal === 'dinas_luar')>
-                                            Hadir (Bekerja Di Luar)
-                                        </option>
-                                    @endif
-                                    <option value="izin" @selected($statusAbsensiAwal === 'izin')>
-                                        Izin
-                                    </option>
-                                </select>
+                                <div class="manual-select-wrap">
+                                    <select class="manual-select manual-field" id="status" name="status" required
+                                        data-attendance-schedule-options='@json($attendanceScheduleOptions)'
+                                        @disabled($statusPresensiDikunci)>
+                                        @if ($lemburAktif)
+                                            <option value="lembur" selected>Lembur</option>
+                                        @else
+                                        @if (($pegawai->jenis_pegawai ?? 'pegawai') === 'pegawai')
+                                            <option value="hadir" @selected($statusAbsensiAwal === 'hadir')>
+                                                Hadir (Bekerja Normal)
+                                            </option>
+                                        @endif
+                                        @if (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator' && $operatorShiftStatus && $operatorShiftStatus !== 'L')
+                                            <option value="{{ $operatorShiftStatus }}" @selected($statusAbsensiAwal === $operatorShiftStatus)>
+                                                {{ str_replace('_', ' ', ucfirst($operatorShiftStatus)) }}
+                                            </option>
+                                        @elseif (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator')
+                                            <option value="" selected disabled>Jadwal shift belum tersedia</option>
+                                        @endif
+                                        @if (($pegawai->jenis_pegawai ?? 'pegawai') !== 'operator')
+                                            <option value="dinas_luar" @selected($statusAbsensiAwal === 'dinas_luar')>
+                                                Hadir (Bekerja Di Luar)
+                                            </option>
+                                        @endif
+                                        @unless ($bisaUbahModePresensi)
+                                            <option value="izin" @selected($statusAbsensiAwal === 'izin')>
+                                                Izin
+                                            </option>
+                                        @endunless
+                                        @endif
+                                    </select>
+                                </div>
                                 @if (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator' && ! $operatorShiftStatus)
                                     <small class="field-error">Jadwal shift tanggal ini belum diterbitkan oleh Atasan.</small>
                                 @endif
-                                @if ($absensiMasukHariIni)
+                                @if ($statusPresensiDikunci)
                                     <input type="hidden" name="status" value="{{ $statusAbsensiAwal }}">
                                 @endif
 
@@ -373,13 +431,15 @@
                                     class="manual-submit" id="submitAttendanceButton"
                                     @disabled($jenisPresensiAwal === 'masuk' ? !$bisaAbsenMasuk : !$bisaAbsenPulang)>
                                     <i class="fa-solid fa-user-check"></i>
-                                    Kirim Presensi
+                                    {{ $lemburAktif ? 'Kirim Presensi Lembur' : 'Kirim Presensi' }}
                                 </button>
 
                                 <div class="manual-note">
                                     <i class="fa-solid fa-shield-halved"></i>
                                     <span>
-                                        @if (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator')
+                                        @if ($lemburAktif)
+                                            Presensi pulang lembur boleh dari luar kantor. Koordinat GPS, akurasi dan foto tetap wajib dicatat.
+                                        @elseif (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator')
                                             Presensi operator menggunakan shift pada jadwal harian yang diterbitkan Atasan.
                                         @else
                                             Pilih Hadir (Bekerja Di Luar) untuk presensi di luar area kantor.
@@ -427,13 +487,30 @@
                 entryRange.textContent = schedule?.rentang_masuk
                     ? schedule.rentang_masuk.join(' - ') + ' WIB'
                     : 'Belum diatur';
-                exitRange.textContent = schedule?.rentang_pulang
-                    ? schedule.rentang_pulang.join(' - ') + ' WIB'
-                    : 'Belum diatur';
+                exitRange.textContent = schedule?.lembur
+                    ? 'Lembur · sampai ' + schedule.rentang_pulang[1] + ' WIB'
+                    : schedule?.rentang_pulang
+                        ? schedule.rentang_pulang.join(' - ') + ' WIB'
+                        : 'Belum diatur';
+
+                if (schedule?.lembur) {
+                    const timer = document.getElementById('attendanceOvertimeDuration');
+                    const current = Math.floor((serverStart + performance.now() - openedAt) / 1000);
+                    const [start, deadline] = schedule.rentang_pulang_timestamp;
+                    if (timer) {
+                        if (current < start) timer.textContent = 'Lembur belum dimulai';
+                        else if (current > deadline) timer.textContent = 'Batas waktu absen lembur terlewati';
+                        else {
+                            const seconds = Math.max(0, current - start);
+                            timer.textContent = 'Durasi lembur: ' + Math.floor(seconds / 3600) + ' jam '
+                                + Math.floor((seconds % 3600) / 60) + ' menit ' + seconds % 60 + ' detik';
+                        }
+                    }
+                }
 
                 if (scheduleMessage && scheduleHelp) {
                     scheduleMessage.textContent = hasSchedule
-                        ? 'Jadwal presensi hari ini'
+                        ? (schedule.lembur ? 'Presensi lembur aktif' : 'Jadwal presensi hari ini')
                         : 'Jadwal presensi belum tersedia';
                     scheduleHelp.hidden = hasSchedule;
                 }
@@ -464,7 +541,6 @@
                         if (button.dataset.completed === 'true') {
                             if (button.dataset.entryState === 'late') {
                                 icon = 'fa-clock';
-                                duration = button.dataset.entryDuration;
                             }
                         } else {
                             missed = locked && hasSchedule && !!button.dataset.missingAfter
@@ -474,6 +550,9 @@
                             button.setAttribute('aria-label', label.textContent);
                             if (missed) icon = 'fa-circle-xmark';
                         }
+                    }
+                    if (type === 'pulang' && button.dataset.completed === 'true' && button.dataset.overtimeDuration) {
+                        duration = '+ ' + button.dataset.overtimeDuration;
                     }
                     button.querySelector('i').className = 'fa-solid ' + icon;
                     button.querySelector('small')?.remove();
@@ -565,7 +644,39 @@
             const warningDialog = document.getElementById('attendanceWarningDialog');
             const successDialog = document.getElementById('attendanceSuccessDialog');
 
-            openDialog(successDialog || holidayDialog);
+            if (holidayDialog) {
+    const main = document.getElementById('mainContent')
+        || holidayDialog.closest('.attendance-dashboard-page');
+
+    const overlay = document.createElement('div');
+    overlay.className = 'attendance-locked-overlay';
+
+    if (main) {
+        main.classList.add('attendance-content-locked');
+        main.appendChild(overlay);
+        overlay.appendChild(holidayDialog);
+
+        Array.from(main.children).forEach((element) => {
+            if (element !== overlay) {
+                element.inert = true;
+            }
+        });
+    }
+
+    holidayDialog.setAttribute('open', '');
+    holidayDialog.setAttribute('aria-modal', 'false');
+
+    holidayDialog.addEventListener('cancel', (event) => {
+        event.preventDefault();
+    });
+
+    holidayDialog.addEventListener('close', () => {
+        holidayDialog.setAttribute('open', '');
+    });
+
+    return;
+}
+            openDialog(successDialog);
 
             document.getElementById('closeAttendanceSuccessDialog')
                 ?.addEventListener('click', () => closeDialog(successDialog));
@@ -578,13 +689,21 @@
                 const message = document.getElementById('attendanceWarningMessage');
                 const record = document.getElementById('attendanceRecordDetail');
 
-                title.textContent = 'Sudah Absen ' + jenis;
-                message.textContent = 'Presensi ' + jenis.toLowerCase() + ' Anda sudah tercatat.';
+                const late = jenis === 'Masuk' && button.dataset.entryState === 'late';
+                const overtime = jenis === 'Pulang' && Boolean(button.dataset.overtimeDuration);
+                document.getElementById('attendanceRecordOvertimeStatusRow').hidden = !overtime;
+                document.getElementById('attendanceRecordOvertimeDurationRow').hidden = !overtime;
+                document.getElementById('attendanceRecordOvertimeDuration').textContent = overtime ? '+ ' + button.dataset.overtimeDuration : '';
+                title.textContent = late ? 'Hadir telat' : overtime ? 'Sudah Absen Pulang Lembur' : 'Sudah Absen ' + jenis;
+                document.getElementById('attendanceRecordLateRow').hidden = !late;
+                document.getElementById('attendanceRecordLateDuration').textContent = late ? button.dataset.entryDuration : '';
+                warningDialog.classList.toggle('attendance-late-dialog', late);
+                message.textContent = overtime ? 'Presensi pulang lembur Anda sudah tercatat.' : 'Presensi ' + jenis.toLowerCase() + ' Anda sudah tercatat.';
                 document.getElementById('attendanceRecordDate').textContent = button.dataset.recordDate;
                 document.getElementById('attendanceRecordTime').textContent = button.dataset.recordTime;
                 record.hidden = !button.dataset.recordDate || !button.dataset.recordTime;
                 warningDialog.classList.add('attendance-record-dialog');
-                warningDialog.querySelector('.manual-holiday-dialog-icon i').className = 'fa-solid fa-circle-check';
+                warningDialog.querySelector('.manual-holiday-dialog-icon i').className = late ? 'fa-solid fa-clock' : 'fa-solid fa-circle-check';
                 openDialog(warningDialog);
             };
 
@@ -600,7 +719,7 @@
                     document.getElementById('attendanceWarningDialogTitle').textContent = state === 'early' ? 'Belum Waktu Absen ' + jenis : state === 'missing' ? 'Jadwal Belum Tersedia' : 'Rentang Absen ' + jenis + ' Ditutup';
                     document.getElementById('attendanceWarningMessage').textContent = button.dataset.range ? 'Rentang presensi ' + jenis.toLowerCase() + ': ' + button.dataset.range + ' WIB.' : 'Hubungi admin untuk mengatur jadwal presensi.';
                     document.getElementById('attendanceRecordDetail').hidden = true;
-                    warningDialog.classList.remove('attendance-record-dialog');
+                    warningDialog.classList.remove('attendance-record-dialog', 'attendance-late-dialog');
                     warningDialog.querySelector('.manual-holiday-dialog-icon i').className = 'fa-solid fa-lock';
                     openDialog(warningDialog);
                 });
@@ -617,9 +736,6 @@
                     openDialog(warningDialog);
                 }
             }
-
-            document.getElementById('closeHolidayDialog')
-                ?.addEventListener('click', () => closeDialog(holidayDialog));
 
             document.querySelectorAll('.close-attendance-warning')
                 .forEach((button) => {
@@ -936,7 +1052,7 @@
 
                 const { latitude, longitude, accuracy } = position.coords;
                 const office = detectOffice(latitude, longitude);
-                const outsideAllowed = statusInput.value === 'dinas_luar';
+                const outsideAllowed = ['dinas_luar', 'lembur'].includes(statusInput.value);
                 const accuracyValid = outsideAllowed
                     ? !office || accuracy <= MAX_ACCURACY
                     : accuracy <= MAX_ACCURACY;
@@ -995,7 +1111,7 @@
                 const inside = office !== null;
                 const accurate = accuracy <= MAX_ACCURACY;
                 const fresh = isFresh(position);
-                const outsideAllowed = statusInput.value === 'dinas_luar';
+                const outsideAllowed = ['dinas_luar', 'lembur'].includes(statusInput.value);
                 const accuracyValid = outsideAllowed
                     ? !inside || accurate
                     : accurate;
@@ -1010,7 +1126,7 @@
                     locationTitle.textContent = 'GPS BELUM DIPERBARUI';
                 } else if (!inside) {
                     locationTitle.textContent = outsideAllowed
-                        ? 'LOKASI LUAR VALID UNTUK DINAS LUAR'
+                        ? (statusInput.value === 'lembur' ? 'LOKASI LUAR VALID UNTUK LEMBUR' : 'LOKASI LUAR VALID UNTUK DINAS LUAR')
                         : 'LOKASI DI LUAR AREA KANTOR';
                 } else if (!accurate) {
                     locationTitle.textContent = 'AKURASI GPS BELUM CUKUP';
@@ -1030,7 +1146,7 @@
                     setGpsStatus(
                         `${accuracyText} ${inside
                             ? `${office.name} terdeteksi dan lokasi diperbarui otomatis.`
-                            : 'Lokasi luar diizinkan untuk status Bekerja Di Luar dan dicatat untuk verifikasi, meskipun akurasi laptop terbatas.'}`,
+                            : (statusInput.value === 'lembur' ? 'Lokasi luar diizinkan untuk lembur dan dicatat untuk verifikasi.' : 'Lokasi luar diizinkan untuk status Bekerja Di Luar dan dicatat untuk verifikasi, meskipun akurasi laptop terbatas.')}`,
                         true
                     );
                 } else {
@@ -1183,7 +1299,7 @@
 
                     setGpsStatus(
                         'Presensi belum dapat dikirim. ' +
-                        (statusInput.value === 'dinas_luar'
+                        (['dinas_luar', 'lembur'].includes(statusInput.value)
                             ? 'Tunggu GPS akurat dan diperbarui.'
                             : 'Tunggu GPS akurat dan berada di dalam area kantor.')
                     );

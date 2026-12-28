@@ -37,9 +37,6 @@
                         : null;
 
 
-                    $routePenilaian = \Illuminate\Support\Facades\Route::has('atasan.kompetensi.edit')
-                        ? route('atasan.kompetensi.edit', $pegawai)
-                        : null;
                 @endphp
 
                 <tr>
@@ -94,12 +91,10 @@
 
                     <td>
                         <div class="atasan-team-table-actions">
-    @if($routePenilaian)
-        <a href="{{ $routePenilaian }}" class="primary">
-            Kompetensi
-            <i class="fa-solid fa-chevron-right"></i>
-        </a>
-    @endif
+                        <a href="{{ route('atasan.penilaian-kpi.create', $pegawai) }}" class="primary">
+                            Nilai KPI
+                            <i class="fa-solid fa-chevron-right"></i>
+                        </a>
 </div>
                     </td>
                 </tr>
@@ -129,9 +124,6 @@
                 ? \Illuminate\Support\Facades\Storage::disk('public')->url($pegawai->foto_profil)
                 : null;
 
-            $routePenilaian = \Illuminate\Support\Facades\Route::has('atasan.kompetensi.edit')
-                ? route('atasan.kompetensi.edit', $pegawai)
-                : null;
         @endphp
 
         <article class="atasan-employee-card">
@@ -191,12 +183,10 @@
             </div>
 
             <div class="atasan-employee-actions">
-    @if($routePenilaian)
-        <a href="{{ $routePenilaian }}" class="primary">
-            Kompetensi
+        <a href="{{ route('atasan.penilaian-kpi.create', $pegawai) }}" class="primary">
+            Nilai KPI
             <i class="fa-solid fa-chevron-right"></i>
         </a>
-    @endif
 </div>
         </article>
     @empty

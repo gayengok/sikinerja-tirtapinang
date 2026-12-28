@@ -94,7 +94,7 @@
                             max="100" name="persen_potongan" id="persen_potongan"
                             class="@error('persen_potongan') is-invalid @enderror" value="{{ old('persen_potongan') }}"
                             placeholder="Contoh: 1.50"><span>%</span></div>
-                    <p class="master-potongan-create-help">Persen potongan yang diterapkan terhadap komponen Tukin reguler.
+                    <p class="master-potongan-create-help">Persen potongan yang diterapkan terhadap porsi Tunjangan Disiplin.
                     </p>
                     @error('persen_potongan')
                         <div class="master-potongan-create-error">{{ $message }}</div>
@@ -112,8 +112,8 @@
                 </div>
 
                 <div class="master-potongan-create-info"><i class="fa-solid fa-sun"></i>
-                    <p><strong>Info Perhitungan:</strong> Potongan ini akan secara otomatis dikurangkan dari Tunjangan
-                        Kinerja (Tukin) bruto pegawai pada kalkulasi rekapitulasi bulanan.</p>
+                    <p><strong>Info Perhitungan:</strong> Potongan mengurangi porsi disiplin Tukin; total potongan dibatasi
+                        maksimal 100%.</p>
                 </div>
                 <div class="master-potongan-create-actions"><button type="submit"><i
                             class="fa-regular fa-square-check"></i> Simpan Jenis Potongan</button><a

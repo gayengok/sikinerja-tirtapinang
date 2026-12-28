@@ -6,6 +6,7 @@ use App\Models\JadwalOperatorDetail;
 use App\Models\Pegawai;
 use App\Models\PergantianOperator;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 
 class JadwalShiftOperatorService
 {
@@ -17,17 +18,97 @@ class JadwalShiftOperatorService
             return null;
         }
 
-        $tanggalKey = $tanggal->toDateString();
-        $statusShift = [];
-        $hariLiburTerjadwal = false;
+        [$statusShift, $hariLiburTerjadwal] = $this->jadwalPadaTanggal($pegawai, $tanggal);
 
-        $jadwalAsli = JadwalOperatorDetail::query()
-            ->whereDate('tanggal', $tanggalKey)
+        if (count($statusShift) === 1) {
+            return $statusShift[0];
+        }
+
+        if ($statusShift !== []) {
+            return null;
+        }
+
+        return $hariLiburTerjadwal ? 'L' : null;
+    }
+
+    public function jumlahHariKerja(Pegawai $pegawai, Carbon $mulai, Carbon $selesai): int
+    {
+        if ($pegawai->jenis_pegawai !== 'operator') {
+            return 0;
+        }
+
+        return $this->ringkasanJadwal($pegawai, $mulai, $selesai)
+            ->filter(fn (array $jadwal) => $jadwal[0] !== [])->count();
+    }
+
+    public function tanggalLibur(Pegawai $pegawai): Collection
+    {
+        return $this->ringkasanJadwal($pegawai)
+            ->filter(fn (array $jadwal) => $jadwal[0] === [] && $jadwal[1])
+            ->keys();
+    }
+
+    public function jadwalKalender(Pegawai $pegawai, Carbon $mulai, Carbon $selesai): Collection
+    {
+        if ($pegawai->jenis_pegawai !== 'operator') {
+            return collect();
+        }
+
+        return $this->ringkasanJadwal($pegawai, $mulai, $selesai);
+    }
+
+    private function ringkasanJadwal(Pegawai $pegawai, ?Carbon $mulai = null, ?Carbon $selesai = null): Collection
+    {
+        $queryAsli = $this->queryJadwalAsli($pegawai);
+        $queryPengganti = $this->queryJadwalPengganti($pegawai);
+        if ($mulai && $selesai) {
+            $akhirEksklusif = $selesai->copy()->addDay()->toDateString();
+            $queryAsli->where('tanggal', '>=', $mulai->toDateString())->where('tanggal', '<', $akhirEksklusif);
+            $queryPengganti->where('tanggal', '>=', $mulai->toDateString())->where('tanggal', '<', $akhirEksklusif);
+        }
+        $asli = $queryAsli->get()->groupBy(fn ($detail) => $detail->tanggal->toDateString());
+        $pengganti = $queryPengganti->get()->groupBy(fn ($detail) => $detail->tanggal->toDateString());
+
+        return $asli->keys()->merge($pengganti->keys())->unique()->mapWithKeys(fn ($tanggalKey) => [
+            $tanggalKey => $this->hitungJadwal(
+                $pegawai, $tanggalKey, $asli->get($tanggalKey, collect()), $pengganti->get($tanggalKey, collect())
+            ),
+        ]);
+    }
+
+    private function queryJadwalAsli(Pegawai $pegawai)
+    {
+        return JadwalOperatorDetail::query()
             ->whereHas('jadwalOperator', fn ($query) => $query
                 ->where('pegawai_id', $pegawai->id)
                 ->whereIn('status', self::STATUS_TERBIT))
-            ->with('jadwalOperator.pergantians')
-            ->get();
+            ->with('jadwalOperator.pergantians');
+    }
+
+    private function queryJadwalPengganti(Pegawai $pegawai)
+    {
+        return PergantianOperator::query()
+            ->where('operator_pengganti_id', $pegawai->id)
+            ->whereHas('jadwalOperator', fn ($query) => $query
+                ->whereIn('status', self::STATUS_TERBIT))
+            ->with('jadwalOperator.details');
+    }
+
+    private function jadwalPadaTanggal(Pegawai $pegawai, Carbon $tanggal): array
+    {
+        $tanggalKey = $tanggal->toDateString();
+
+        return $this->hitungJadwal(
+            $pegawai, $tanggalKey,
+            $this->queryJadwalAsli($pegawai)->whereDate('tanggal', $tanggalKey)->get(),
+            $this->queryJadwalPengganti($pegawai)->whereDate('tanggal', $tanggalKey)->get()
+        );
+    }
+
+    private function hitungJadwal(Pegawai $pegawai, string $tanggalKey, Collection $jadwalAsli, Collection $jadwalPengganti): array
+    {
+        $statusShift = [];
+        $hariLiburTerjadwal = false;
 
         foreach ($jadwalAsli as $detail) {
             $digantikan = $detail->jadwalOperator->pergantians->contains(
@@ -47,14 +128,6 @@ class JadwalShiftOperatorService
             }
         }
 
-        $jadwalPengganti = PergantianOperator::query()
-            ->where('operator_pengganti_id', $pegawai->id)
-            ->whereDate('tanggal', $tanggalKey)
-            ->whereHas('jadwalOperator', fn ($query) => $query
-                ->whereIn('status', self::STATUS_TERBIT))
-            ->with('jadwalOperator.details')
-            ->get();
-
         foreach ($jadwalPengganti as $pergantian) {
             $detailAsliAda = $pergantian->jadwalOperator->details->contains(
                 fn (JadwalOperatorDetail $detail) => $detail->tanggal->toDateString() === $tanggalKey
@@ -73,16 +146,6 @@ class JadwalShiftOperatorService
             }
         }
 
-        $statusShift = array_values(array_unique($statusShift));
-
-        if (count($statusShift) === 1) {
-            return $statusShift[0];
-        }
-
-        if ($statusShift !== []) {
-            return null;
-        }
-
-        return $hariLiburTerjadwal ? 'L' : null;
+        return [array_values(array_unique($statusShift)), $hariLiburTerjadwal];
     }
 }

@@ -10,6 +10,7 @@ use App\Models\PenilaianKpi;
 use App\Models\PeriodePenilaian;
 use App\Models\PresensiPotongan;
 use App\Services\HasilPenilaianService;
+use App\Support\KpiCalculator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -28,7 +29,7 @@ class PenilaianAtasanController extends Controller
             ->orderBy('nama')
             ->get();
 
-        $periodeAktif = PeriodePenilaian::where('status', 'berjalan')
+        $periodeAktif = PeriodePenilaian::aktif()
             ->orderByDesc('tanggal_mulai')
             ->first();
 
@@ -69,6 +70,7 @@ class PenilaianAtasanController extends Controller
         $periode = $this->resolvePeriode($request);
 
         abort_if(! $periode, 404, 'Periode penilaian aktif tidak ditemukan. Hubungi Master untuk mengaktifkan periode.');
+        abort_if($periode->status === 'final', 422, 'Periode final tidak dapat diubah.');
 
         $atasan->load('jabatan');
         $masterKpis = MasterKpi::where('jabatan_id', $atasan->jabatan_id)
@@ -95,13 +97,14 @@ class PenilaianAtasanController extends Controller
         $periode = $this->resolvePeriode($request);
 
         abort_if(! $periode, 404, 'Periode penilaian aktif tidak ditemukan.');
+        abort_if($periode->status === 'final', 422, 'Periode final tidak dapat diubah.');
 
         $validated = $request->validate([
             'kpi' => ['required', 'array', 'min:1'],
             'kpi.*.master_kpi_id' => ['required', 'exists:master_kpis,id'],
             'kpi.*.target' => ['nullable', 'numeric', 'min:0'],
             'kpi.*.realisasi_final' => ['required', 'numeric', 'min:0'],
-            'kpi.*.skor' => ['required', 'integer', 'min:1', 'max:5'],
+            'kpi.*.skor' => ['nullable', 'integer', 'min:1', 'max:5'],
             'kpi.*.keterangan' => ['nullable', 'string', 'max:500'],
         ], [
             'kpi.required' => 'Data penilaian KPI wajib diisi.',
@@ -109,9 +112,6 @@ class PenilaianAtasanController extends Controller
             'kpi.*.master_kpi_id.exists' => 'KPI tidak ditemukan.',
             'kpi.*.realisasi_final.required' => 'Realisasi wajib diisi.',
             'kpi.*.realisasi_final.numeric' => 'Realisasi harus berupa angka.',
-            'kpi.*.skor.required' => 'Skor wajib diisi.',
-            'kpi.*.skor.integer' => 'Skor harus berupa angka bulat.',
-            'kpi.*.skor.max' => 'Skor maksimal adalah 5.',
         ]);
 
         DB::transaction(function () use ($validated, $atasan, $periode) {
@@ -121,7 +121,7 @@ class PenilaianAtasanController extends Controller
                 $target = $item['target'] ?? $masterKpi->target_default;
                 $realisasi = (float) $item['realisasi_final'];
 
-                PenilaianKpi::updateOrCreate(
+                $penilaian = PenilaianKpi::updateOrCreate(
                     [
                         'pegawai_id' => $atasan->id,
                         'periode_id' => $periode->id,
@@ -130,11 +130,18 @@ class PenilaianAtasanController extends Controller
                     [
                         'target' => $target,
                         'realisasi_final' => $realisasi,
-                        'persen_capaian' => $this->hitungPersenCapaian($masterKpi->arah_capaian, $target, $realisasi),
-                        'skor' => $item['skor'],
+                        'persen_capaian' => KpiCalculator::achievementPercentage(
+                            $masterKpi->arah_capaian,
+                            $target,
+                            $realisasi,
+                            110
+                        ),
                         'keterangan' => $item['keterangan'] ?? null,
                     ]
                 );
+                if (array_key_exists('skor', $item)) {
+                    $penilaian->update(['skor' => $item['skor']]);
+                }
             }
         });
 
@@ -154,43 +161,44 @@ class PenilaianAtasanController extends Controller
             ->when($periode, fn ($query) => $query->where('periode_id', $periode->id))
             ->with('masterKpi')
             ->get();
-        $masterKpis = MasterKpi::where('jabatan_id', $atasan->jabatan_id)->get(['id', 'bobot']);
-        $totalBobot = (float) $masterKpis->sum('bobot');
-        $penilaianKpiByMasterId = $penilaianKpis->keyBy('master_kpi_id');
-        $capaianKpi = $totalBobot > 0
-            ? round($masterKpis->sum(function (MasterKpi $masterKpi) use ($penilaianKpiByMasterId, $totalBobot) {
-                $penilaian = $penilaianKpiByMasterId->get($masterKpi->id);
-                $capaian = min(100, max(0, (float) ($penilaian->persen_capaian ?? 0)));
-
-                return $capaian * ((float) $masterKpi->bobot / $totalBobot);
-            }), 2)
-            : 0;
-        $penilaianDenganSkor = $penilaianKpis->filter(
-            fn (PenilaianKpi $penilaian) => $penilaian->skor !== null
-                && (float) ($penilaian->masterKpi?->bobot ?? 0) > 0
-        );
-        $totalBobotBerskor = (float) $penilaianDenganSkor->sum(
-            fn (PenilaianKpi $penilaian) => (float) $penilaian->masterKpi->bobot
-        );
-        $rataSkorKpi = $totalBobotBerskor > 0
-            ? round($penilaianDenganSkor->sum(
-                fn (PenilaianKpi $penilaian) => (float) $penilaian->skor
-                    * ((float) $penilaian->masterKpi->bobot / $totalBobotBerskor)
-            ), 2)
-            : 0;
-        $hasilDiperbaruiPada = $penilaianKpis->sortByDesc('updated_at')->first()?->updated_at;
+        $masterKpis = MasterKpi::where('jabatan_id', $atasan->jabatan_id)
+            ->get(['id', 'bobot']);
         $hasilTunjangan = $periode
             ? HasilPenilaian::where('pegawai_id', $atasan->id)
                 ->where('periode_id', $periode->id)
                 ->first()
             : null;
+        $hasNewCalculation = $hasilTunjangan?->tunjangan_kpi !== null;
+        $totalBobot = (float) $masterKpis->sum('bobot');
+        $penilaianKpiByMasterId = $penilaianKpis->keyBy('master_kpi_id');
+        $capaianKpi = $hasNewCalculation
+            ? (float) $hasilTunjangan->rata_skor_kpi
+            : ($periode?->status === 'final' ? null : round($masterKpis->sum(function (MasterKpi $masterKpi) use ($penilaianKpiByMasterId) {
+                $penilaian = $penilaianKpiByMasterId->get($masterKpi->id);
+                $capaian = min(110, max(0, (float) ($penilaian->persen_capaian ?? 0)));
+
+                return $capaian * ((float) ($penilaian->bobot_digunakan ?? $masterKpi->bobot) / 100);
+            }), 2));
+        $penilaianDenganSkor = $penilaianKpis->filter(
+            fn (PenilaianKpi $penilaian) => $penilaian->skor !== null
+                && (float) ($penilaian->masterKpi?->bobot ?? 0) > 0
+        );
+        $totalBobotBerskor = (float) $penilaianDenganSkor->sum(
+            fn (PenilaianKpi $penilaian) => (float) ($penilaian->bobot_digunakan ?? $penilaian->masterKpi->bobot)
+        );
+        $rataSkorKpi = $totalBobotBerskor > 0
+            ? round($penilaianDenganSkor->sum(
+                fn (PenilaianKpi $penilaian) => (float) $penilaian->skor
+                    * ((float) ($penilaian->bobot_digunakan ?? $penilaian->masterKpi->bobot) / $totalBobotBerskor)
+            ), 2)
+            : 0;
+        $hasilDiperbaruiPada = $penilaianKpis->sortByDesc('updated_at')->first()?->updated_at;
         $presensiPotongans = $hasilTunjangan
             ? PresensiPotongan::with('jenisPotongan')
                 ->where('pegawai_id', $atasan->id)
                 ->where('periode_id', $periode->id)
                 ->get()
             : collect();
-
         return view('kepala_bagian.penilaian-atasan.show', [
             'pegawai' => $atasan,
             'periode' => $periode,
@@ -200,6 +208,8 @@ class PenilaianAtasanController extends Controller
             'hasilDiperbaruiPada' => $hasilDiperbaruiPada,
             'hasilTunjangan' => $hasilTunjangan,
             'presensiPotongans' => $presensiPotongans,
+            'hasNewCalculation' => $hasNewCalculation,
+            'baseTukin' => (float) ($hasilTunjangan?->base_tukin_digunakan ?? $atasan->jabatan->base_tukin ?? 0),
         ]);
     }
 
@@ -227,21 +237,9 @@ class PenilaianAtasanController extends Controller
             return PeriodePenilaian::find($periodeId);
         }
 
-        return PeriodePenilaian::where('status', 'berjalan')
+        return PeriodePenilaian::aktif()
             ->orderByDesc('tanggal_mulai')
             ->first();
     }
 
-    private function hitungPersenCapaian(string $arahCapaian, ?float $target, float $realisasi): float
-    {
-        if (! $target || $target == 0) {
-            return 0;
-        }
-
-        if ($arahCapaian === 'minimal') {
-            return $realisasi == 0 ? 0 : round(($target / $realisasi) * 100, 2);
-        }
-
-        return round(($realisasi / $target) * 100, 2);
-    }
 }

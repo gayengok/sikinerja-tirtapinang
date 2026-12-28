@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Atasan;
 
 use App\Http\Controllers\Controller;
 use App\Models\HasilPenilaian;
+use App\Models\MasterKpi;
 use App\Models\Pegawai;
+use App\Models\PenilaianKpi;
 use App\Models\PeriodePenilaian;
 use App\Models\PresensiPotongan;
 use App\Services\HasilPenilaianService;
@@ -42,9 +44,13 @@ class HasilPenilaianController extends Controller
             ->orderBy('nama')
             ->get();
 
-        if ($this->canSyncPeriode($periode)) {
+        $canSyncPeriode = $this->canSyncPeriode($periode);
+        $validHasilPegawaiIds = collect();
+        if ($canSyncPeriode) {
             foreach ($bawahan as $pegawaiBawahan) {
-                $hasilPenilaianService->syncForPegawai($pegawaiBawahan, $periode);
+                if ($hasilPenilaianService->syncForPegawai($pegawaiBawahan, $periode)) {
+                    $validHasilPegawaiIds->push($pegawaiBawahan->id);
+                }
             }
         }
 
@@ -53,6 +59,7 @@ class HasilPenilaianController extends Controller
         $hasilByPegawai = $periode
             ? HasilPenilaian::query()
             ->whereIn('pegawai_id', $bawahan->pluck('id'))
+            ->when($canSyncPeriode, fn ($query) => $query->whereIn('pegawai_id', $validHasilPegawaiIds))
             ->where('periode_id', $periode->id)
             ->get()
             ->keyBy('pegawai_id')
@@ -78,7 +85,10 @@ class HasilPenilaianController extends Controller
         $selesai = $hasilDinilai->count();
 
         $avg = $hasilDinilai->avg('nilai_akhir');
-        $avgTukin = $hasilDinilai->avg('tukin_bruto');
+        $avgTukin = $hasilDinilai->avg('tukin_neto');
+        $hasNewCalculation = $hasilDinilai->contains(
+            fn (HasilPenilaian $hasil) => $hasil->tunjangan_kpi !== null
+        );
 
         $tuntasPercent = $totalPegawai > 0
             ? round(($selesai / $totalPegawai) * 100)
@@ -86,12 +96,14 @@ class HasilPenilaianController extends Controller
 
         $jumlahPredikat = [
             'semua' => $totalPegawai,
-            'sangat_baik' => $hasilTim->where('predikat', 'Sangat Baik')->count(),
+            'sangat_baik' => $hasilTim->filter(
+                fn (HasilPenilaian $hasil) => in_array($hasil->predikat, ['Istimewa', 'Sangat Baik'], true)
+            )->count(),
             'baik' => $hasilTim->where('predikat', 'Baik')->count(),
             'perbaikan' => $hasilTim->filter(
                 fn($hasil) => in_array(
                     $hasil->predikat,
-                    ['Cukup', 'Kurang', 'Perlu Perbaikan'],
+                    ['Cukup', 'Kurang', 'Sangat Kurang'],
                     true
                 )
             )->count(),
@@ -112,11 +124,11 @@ class HasilPenilaianController extends Controller
                     || str_contains($predikat, mb_strtolower($search));
 
                 $cocokPredikat = match ($filterPredikat) {
-                    'sangat_baik' => $hasil->predikat === 'Sangat Baik',
+                    'sangat_baik' => in_array($hasil->predikat, ['Istimewa', 'Sangat Baik'], true),
                     'baik' => $hasil->predikat === 'Baik',
                     'perbaikan' => in_array(
                         $hasil->predikat,
-                        ['Cukup', 'Kurang', 'Perlu Perbaikan'],
+                        ['Cukup', 'Kurang', 'Sangat Kurang'],
                         true
                     ),
                     default => true,
@@ -203,6 +215,7 @@ class HasilPenilaianController extends Controller
             'selesai' => $selesai,
             'avg' => $avg,
             'avgTukin' => $avgTukin,
+            'hasNewCalculation' => $hasNewCalculation,
             'tuntasPercent' => $tuntasPercent,
         ]);
     }
@@ -215,13 +228,17 @@ class HasilPenilaianController extends Controller
         $periode = $this->resolvePeriode($request);
 
         $hasil = null;
+        $calculationIssues = [];
         if ($periode) {
-            $hasil = ($this->canSyncPeriode($periode)
+            $hasil = $this->canSyncPeriode($periode)
                 ? $hasilPenilaianService->syncForPegawai($pegawaiBawahan, $periode)
-                : null)
-                ?? HasilPenilaian::where('pegawai_id', $pegawaiBawahan->id)
+                : HasilPenilaian::where('pegawai_id', $pegawaiBawahan->id)
                 ->where('periode_id', $periode->id)
                 ->first();
+
+            if (! $hasil && $periode->status !== 'final') {
+                $calculationIssues = $hasilPenilaianService->calculationBlockers($pegawaiBawahan, $periode);
+            }
         }
         $presensiPotongans = $hasil && $periode
             ? PresensiPotongan::with('jenisPotongan')
@@ -229,12 +246,33 @@ class HasilPenilaianController extends Controller
             ->where('periode_id', $periode->id)
             ->get()
             : collect();
-
+        $penilaianKpis = $periode
+            ? PenilaianKpi::with('masterKpi')
+                ->where('pegawai_id', $pegawaiBawahan->id)
+                ->where('periode_id', $periode->id)
+                ->get()
+                ->keyBy('master_kpi_id')
+            : collect();
+        $masterKpis = MasterKpi::where('jabatan_id', $pegawaiBawahan->jabatan_id)
+            ->orderBy('urutan')
+            ->get();
+        $maxKpiScore = (float) ($hasil?->skor_kpi_maksimum ?? $masterKpis->sum(
+            fn (MasterKpi $masterKpi) => (float) $masterKpi->bobot * 1.1
+        ));
+        $pengaturanKinerja = (object) [
+            'persentase_tunjangan_kpi' => 60,
+            'persentase_tunjangan_disiplin' => 40,
+        ];
         return view('atasan.hasil-penilaian.show', [
             'pegawai' => $pegawaiBawahan,
             'periode' => $periode,
             'hasil' => $hasil,
             'presensiPotongans' => $presensiPotongans,
+            'penilaianKpis' => $penilaianKpis,
+            'masterKpis' => $masterKpis,
+            'maxKpiScore' => $maxKpiScore,
+            'calculationIssues' => $calculationIssues,
+            'pengaturanKinerja' => $pengaturanKinerja,
         ]);
     }
 
@@ -247,13 +285,18 @@ class HasilPenilaianController extends Controller
         $periode = $this->resolvePeriode($request);
 
         abort_if(! $periode, 404, 'Periode penilaian aktif tidak ditemukan.');
+        if ($periode->status === 'final') {
+            return redirect()
+                ->back()
+                ->with('error', 'Periode final tidak dihitung ulang otomatis.');
+        }
 
         $hasil = $hasilPenilaianService->syncForPegawai($pegawaiBawahan, $periode);
 
         if (! $hasil) {
             return redirect()
                 ->back()
-                ->with('error', 'Penilaian KPI dan Kompetensi untuk pegawai ini pada periode terpilih belum lengkap.');
+                ->with('error', 'Data KPI, konfigurasi, atau absensi untuk pegawai ini pada periode terpilih belum lengkap.');
         }
 
         return redirect()
@@ -285,7 +328,7 @@ class HasilPenilaianController extends Controller
             return PeriodePenilaian::find($periodeId);
         }
 
-        $periodeAktif = PeriodePenilaian::where('status', 'berjalan')
+        $periodeAktif = PeriodePenilaian::aktif()
             ->orderByDesc('tanggal_mulai')
             ->first();
 
@@ -300,6 +343,7 @@ class HasilPenilaianController extends Controller
     {
         return $periode !== null
             && $periode->status === 'berjalan'
+            && $periode->tanggal_mulai->lte(now()->toDateString())
             && $periode->tanggal_selesai->gte(now()->toDateString());
     }
 }

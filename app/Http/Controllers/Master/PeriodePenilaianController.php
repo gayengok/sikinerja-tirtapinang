@@ -58,7 +58,7 @@ class PeriodePenilaianController extends Controller
 
     public function show(PeriodePenilaian $periodePenilaian)
     {
-        $periodePenilaian->load(['penilaianKpis', 'penilaianKompetensis', 'hasilPenilaians']);
+        $periodePenilaian->load(['penilaianKpis', 'hasilPenilaians']);
 
         return view('master.periode-penilaian.show', compact('periodePenilaian'));
     }
@@ -100,9 +100,7 @@ class PeriodePenilaianController extends Controller
     {
         $jumlahHasil = $periodePenilaian->hasilPenilaians()->count();
         $jumlahPenilaianKpi = $periodePenilaian->penilaianKpis()->count();
-        $jumlahPenilaianKompetensi = $periodePenilaian->penilaianKompetensis()->count();
-
-        if ($jumlahHasil > 0 || $jumlahPenilaianKpi > 0 || $jumlahPenilaianKompetensi > 0) {
+        if ($jumlahHasil > 0 || $jumlahPenilaianKpi > 0) {
             return redirect()
                 ->route('master.periode-penilaian.index')
                 ->with('error', 'Periode penilaian tidak dapat dihapus karena sudah memiliki data penilaian terkait.');

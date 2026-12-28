@@ -7,12 +7,13 @@ use App\Models\Absensi;
 use App\Models\MasterJamKerja;
 use App\Models\Pegawai;
 use App\Services\JadwalShiftOperatorService;
+use App\Services\KalenderKerjaService;
+use App\Services\LemburPresensiService;
 use App\Services\PresensiHarianService;
 use App\Support\HariLibur;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
 class AbsensiController extends Controller
@@ -21,8 +22,28 @@ class AbsensiController extends Controller
 
     public function __construct(
         private readonly JadwalShiftOperatorService $jadwalShiftOperatorService,
-        private readonly PresensiHarianService $presensiHarianService
+        private readonly PresensiHarianService $presensiHarianService,
+        private readonly LemburPresensiService $lembur
     ) {}
+
+    public function kalender(Request $request, KalenderKerjaService $kalender)
+    {
+        $pegawai = $this->pegawaiLogin($request);
+        $now = $this->waktuJakarta();
+        $filter = $request->validate([
+            'bulan' => ['nullable', 'integer', 'between:1,12'],
+            'tahun' => ['nullable', 'integer', 'between:2026,2100'],
+        ]);
+        $month = Carbon::create((int) ($filter['tahun'] ?? $now->year), (int) ($filter['bulan'] ?? $now->month), 1, 0, 0, 0, 'Asia/Jakarta');
+
+        return view('pegawai.absensi.kalender-kerja', [
+            'attendanceRoute' => $this->attendanceRoute($request),
+            'month' => $month,
+            'today' => $now->toDateString(),
+            'days' => $kalender->untukBulan($pegawai, $month, $now),
+            'operator' => $pegawai->jenis_pegawai === 'operator',
+        ]);
+    }
 
     public function index(Request $request)
     {
@@ -66,10 +87,15 @@ class AbsensiController extends Controller
         $cutiHariIni = $pegawai->absensis()
             ->whereDate('tanggal', $tanggalPresensi->toDateString())
             ->where('status', 'cuti')
-            ->exists();
+            ->exists() || ! empty(app(\App\Services\Cuti\PresensiCutiService::class)->tanggalDisetujui(
+                $pegawai->id, $tanggalPresensi->toDateString(), $tanggalPresensi->toDateString()
+            ));
         $operatorShiftStatus = ($pegawai->jenis_pegawai ?? 'pegawai') === 'operator'
             ? $this->jadwalShiftOperatorService->statusPadaTanggal($pegawai, $tanggalPresensi)
             : null;
+        $hariLiburHariIni = $pegawai->jenis_pegawai === 'operator'
+            ? HariLibur::liburShift($operatorShiftStatus)
+            : HariLibur::detail($tanggalPresensi->toDateString());
         if ($operatorShiftStatus === 'L') {
             $operatorShiftStatus = null;
         }
@@ -77,13 +103,16 @@ class AbsensiController extends Controller
             ? ($operatorShiftStatus && $operatorShiftStatus !== 'L' ? $operatorShiftStatus : '')
             : 'hadir';
         $statusAbsensiAwal = old('status', $absensiHariIni?->status ?? $statusAwal);
+        $lemburAktif = $absensiHariIni?->lemburAktifPada($waktuSekarang) ?? false;
+        if ($lemburAktif || $statusAbsensiAwal === 'lembur') {
+            $statusAbsensiAwal = $absensiHariIni?->status ?? $statusAwal;
+        }
         if (
             ($pegawai->jenis_pegawai ?? 'pegawai') === 'operator'
             && preg_match('/^shift_[1-3]$/', $statusAbsensiAwal)
         ) {
             $operatorShiftStatus = $statusAbsensiAwal;
         }
-        $hariLiburHariIni = HariLibur::detail($tanggalPresensi->toDateString());
         $jadwalKerjaHariIni = $this->jadwalKerjaUntukTanggal(
             $pegawai,
             $tanggalPresensi,
@@ -93,6 +122,18 @@ class AbsensiController extends Controller
         $rentangAbsenPulang = $jadwalKerjaHariIni?->rentangAbsenPulang();
         $absensiMasukHariIni = filled($absensiHariIni?->jam_masuk);
         $absensiPulangHariIni = filled($absensiHariIni?->jam_pulang);
+        $adaPresensiHariIni = $absensiMasukHariIni || $absensiPulangHariIni;
+        $bisaUbahModePresensi = $pegawai->jenis_pegawai !== 'operator'
+            && ($absensiMasukHariIni !== $absensiPulangHariIni)
+            && in_array($absensiHariIni?->status, ['hadir', 'dinas_luar'], true);
+        $statusPresensiDikunci = $pegawai->jenis_pegawai === 'operator'
+            ? $absensiMasukHariIni
+            : ($adaPresensiHariIni && ! $bisaUbahModePresensi);
+        if ($adaPresensiHariIni && $pegawai->jenis_pegawai !== 'operator') {
+            if ($statusPresensiDikunci || ! in_array($statusAbsensiAwal, ['hadir', 'dinas_luar'], true)) {
+                $statusAbsensiAwal = $absensiHariIni->status;
+            }
+        }
         $rentangAbsenMasukAktif = $rentangAbsenMasuk !== null
             && $this->waktuDalamRentang($waktuSekarang, $rentangAbsenMasuk);
         $rentangAbsenPulangAktif = $rentangAbsenPulang !== null
@@ -108,6 +149,25 @@ class AbsensiController extends Controller
             $absensiPulangHariIni,
             $operatorShiftStatus
         );
+        if ($lemburAktif) {
+            $statusAbsensiAwal = 'lembur';
+            $statusPresensiDikunci = true;
+            $bisaUbahModePresensi = false;
+            $bisaAbsenMasuk = false;
+            $rentangAbsenPulangAktif = $absensiHariIni->lemburBisaPulangPada($waktuSekarang);
+            $bisaAbsenPulang = $rentangAbsenPulangAktif;
+            $mulai = Carbon::createFromTimestamp($absensiHariIni->lembur_mulai_timestamp, 'Asia/Jakarta');
+            $batas = Carbon::createFromTimestamp($absensiHariIni->lembur_batas_timestamp, 'Asia/Jakarta');
+            $attendanceScheduleOptions['lembur'] = [
+                'tersedia' => true,
+                'lembur' => true,
+                'rentang_masuk' => $rentangAbsenMasuk ? array_map(fn (Carbon $time) => $time->format('H:i'), $rentangAbsenMasuk) : null,
+                'rentang_pulang' => [$mulai->format('d/m H:i'), $batas->format('d/m H:i')],
+                'rentang_pulang_timestamp' => [$mulai->timestamp, $batas->timestamp],
+                'bisa_masuk' => false,
+                'bisa_pulang' => $bisaAbsenPulang,
+            ];
+        }
         $attendanceCalendarMonth = $waktuSekarang->copy()->startOfMonth();
 
         $attendanceCalendar = in_array($request->user()->role, ['atasan', 'kepala_bagian'], true)
@@ -122,12 +182,18 @@ class AbsensiController extends Controller
 
         return view('pegawai.absensi.index', [
             'pegawai' => $pegawai,
+            'lemburAktif' => $lemburAktif,
+            'lemburMulai' => $lemburAktif ? $mulai : null,
+            'lemburBatas' => $lemburAktif ? $batas : null,
+            'lemburSelesai' => $absensiHariIni?->durasiLembur(),
             'absensis' => $absensis,
             'ringkasan' => $ringkasan,
             'bulan' => $bulan,
             'tahun' => $tahun,
             'cutiHariIni' => $cutiHariIni,
             'statusAbsensiAwal' => $statusAbsensiAwal,
+            'statusPresensiDikunci' => $statusPresensiDikunci,
+            'bisaUbahModePresensi' => $bisaUbahModePresensi,
             'operatorShiftStatus' => $operatorShiftStatus,
             'attendanceScheduleOptions' => $attendanceScheduleOptions,
             'hariLiburHariIni' => $hariLiburHariIni,
@@ -168,11 +234,24 @@ class AbsensiController extends Controller
         ])['jenis_presensi'];
         $waktuSekarang = $this->waktuJakarta();
         $status = $request->validate([
-            'status' => ['required', 'in:hadir,dinas_luar,shift_1,shift_2,shift_3,izin,alpa'],
+            'status' => ['required', 'in:hadir,dinas_luar,shift_1,shift_2,shift_3,izin,alpa,lembur'],
         ])['status'];
         $tanggalAbsensi = $waktuSekarang->toDateString();
 
-        if ($jenisPresensi === 'pulang' && $status === 'shift_3') {
+        $isLembur = $status === 'lembur';
+        $izinLembur = $this->lembur->aktifUntuk($pegawai, $waktuSekarang);
+        if ($isLembur) {
+            if ($jenisPresensi !== 'pulang' || ! $izinLembur?->lemburBisaPulangPada($waktuSekarang)) {
+                return back()->with('error', 'Absen pulang lembur belum diizinkan atau di luar batas waktu lembur.');
+            }
+            $tanggalAbsensi = $izinLembur->tanggal->toDateString();
+            // Keep the daily attendance classification; Lembur is a checkout mode.
+            $status = $izinLembur->status;
+        } elseif ($izinLembur) {
+            return back()->with('error', 'Lembur sedang aktif. Muat ulang halaman dan gunakan status Lembur untuk absen pulang.');
+        }
+
+        if (! $isLembur && $jenisPresensi === 'pulang' && $status === 'shift_3') {
             $absensiShiftMalam = $this->absensiShiftMalamYangBisaPulang($pegawai, $waktuSekarang);
 
             if ($absensiShiftMalam) {
@@ -186,7 +265,10 @@ class AbsensiController extends Controller
             : null;
 
         if ($isOperator) {
-            if (! $operatorShiftStatus || $operatorShiftStatus === 'L') {
+            if ($operatorShiftStatus === 'L') {
+                return back()->with('error', 'Tidak ada shift hari ini.');
+            }
+            if (! $operatorShiftStatus) {
                 return back()->with('error', 'Jadwal shift pada tanggal ini belum ditetapkan atau diterbitkan oleh Atasan.');
             }
 
@@ -203,7 +285,7 @@ class AbsensiController extends Controller
             return back()->with('error', 'Presensi tidak tersedia pada tanggal cuti yang disetujui.');
         }
 
-        $hariLiburHariIni = HariLibur::detail($tanggalAbsensi);
+        $hariLiburHariIni = $isOperator ? null : HariLibur::detail($tanggalAbsensi);
 
         if ($hariLiburHariIni) {
             return to_route($this->attendanceRoute($request) . '.index')
@@ -228,7 +310,7 @@ class AbsensiController extends Controller
             ? $jadwalKerja->rentangAbsenMasuk()
             : $jadwalKerja->rentangAbsenPulang();
 
-        if (! $this->waktuDalamRentang($waktuSekarang, $rentangPresensi)) {
+        if (! $isLembur && ! $this->waktuDalamRentang($waktuSekarang, $rentangPresensi)) {
             return back()->with('error', $this->pesanDiLuarRentang($jenisPresensi, $rentangPresensi, $waktuSekarang));
         }
 
@@ -266,7 +348,7 @@ class AbsensiController extends Controller
 
         $lokasiAbsensi = $pegawai->lokasiAbsensiDiperbolehkan();
 
-        if ($office && ! in_array($office['id'], $lokasiAbsensi, true)) {
+        if (! $isLembur && $office && ! in_array($office['id'], $lokasiAbsensi, true)) {
             $namaLokasi = collect($lokasiAbsensi)
                 ->map(fn(string $id) => Pegawai::LOKASI_KANTOR[$id] ?? $id)
                 ->implode(', ');
@@ -277,14 +359,16 @@ class AbsensiController extends Controller
             );
         }
 
-        if ($diLuarKantor && $status !== 'dinas_luar') {
+        if ($diLuarKantor && ! $isLembur && $status !== 'dinas_luar') {
             return back()->with(
                 'error',
                 'Presensi ditolak. Lokasi berada di luar area kantor. Jika menggunakan laptop, periksa Layanan lokasi Windows dan Wi-Fi; jangan kirim presensi sampai titik lokasi valid.'
             );
         }
 
-        if ($status !== 'dinas_luar' && $accuracy > self::MAX_GPS_ACCURACY) {
+        // Overtime may be anywhere; still keep coordinates and measured accuracy.
+        // Within a known office apply the ordinary accuracy requirement.
+        if (($isLembur ? ! $diLuarKantor : $status !== 'dinas_luar') && $accuracy > self::MAX_GPS_ACCURACY) {
             return back()->with(
                 'error',
                 'Akurasi lokasi melebihi 25 meter. Aktifkan Layanan lokasi dan Wi-Fi; laptop tanpa GPS fisik mungkin perlu menggunakan status Bekerja Di Luar.'
@@ -313,7 +397,9 @@ class AbsensiController extends Controller
             $request,
             $tanggalAbsensi,
             $diLuarKantor,
-            $officeId
+            $officeId,
+            $isLembur,
+            $izinLembur
         ): array {
             $pegawai->newQuery()
                 ->whereKey($pegawai->getKey())
@@ -333,16 +419,42 @@ class AbsensiController extends Controller
                 ];
             }
 
+            // Recheck the authorization while holding the same employee lock as
+            // the supervisor. A stale form cannot bypass activation or the deadline.
+            $izinSaatIni = $this->lembur->aktifUntuk($pegawai, $waktuSekarang);
+            if ($isLembur && (! $izinSaatIni?->lemburBisaPulangPada($waktuSekarang)
+                || $absensiHariIni?->id !== $izinLembur?->id
+                || $izinSaatIni?->id !== $izinLembur?->id
+                || $absensiHariIni?->status !== $validated['status'])) {
+                return ['error' => 'Izin lembur tidak berlaku lagi. Muat ulang halaman.'];
+            }
+            if (! $isLembur && $izinSaatIni) {
+                return ['error' => 'Lembur sedang aktif. Muat ulang halaman dan gunakan status Lembur untuk absen pulang.'];
+            }
+
             if (filled($absensiHariIni?->{$kolomWaktu})) {
                 return [
                     'warning' => "Presensi {$jenisPresensi} hari ini sudah tercatat.",
                 ];
             }
 
+            // A second punch may change its work location/mode, but cannot turn
+            // an existing normal attendance into a whole-day excuse.
+            if ($pegawai->jenis_pegawai !== 'operator' && $absensiHariIni
+                && (filled($absensiHariIni->jam_masuk) || filled($absensiHariIni->jam_pulang))) {
+                $existing = $absensiHariIni->status;
+                $requested = $validated['status'];
+                $workModes = ['hadir', 'dinas_luar'];
+                if ($existing !== $requested
+                    && (! in_array($existing, $workModes, true) || ! in_array($requested, $workModes, true))) {
+                    return ['error' => 'Status presensi sebelumnya tidak dapat diubah. Pilih mode kerja yang sesuai.'];
+                }
+            }
+
             $rentangPresensi = $jenisPresensi === 'masuk'
                 ? $jadwalKerja->rentangAbsenMasuk()
                 : $jadwalKerja->rentangAbsenPulang();
-            if (! $this->waktuDalamRentang($waktuSekarang, $rentangPresensi)) {
+            if (! $isLembur && ! $this->waktuDalamRentang($waktuSekarang, $rentangPresensi)) {
                 return [
                     'error' => $this->pesanDiLuarRentang($jenisPresensi, $rentangPresensi, $waktuSekarang),
                 ];
@@ -374,6 +486,25 @@ class AbsensiController extends Controller
                 'diverifikasi_pada' => null,
             ];
 
+            $bukti = $absensiHariIni?->buktiPresensi() ?? [];
+            $bukti[$jenisPresensi] = array_intersect_key($dataAbsensi, array_flip(Absensi::BUKTI_FIELDS));
+            if ($isLembur) {
+                $bukti['pulang']['status'] = 'lembur';
+                $dataAbsensi['lembur_selesai_timestamp'] = $waktuSekarang->timestamp;
+            }
+            $dataAbsensi['detail_presensi'] = $bukti;
+
+            // Keep the normal daily-attendance classification for a mixed day
+            // so switching to outside-office cannot erase normal time rules.
+            if ($pegawai->jenis_pegawai !== 'operator'
+                && $absensiHariIni
+                && (filled($absensiHariIni->jam_masuk) || filled($absensiHariIni->jam_pulang))
+                && in_array($absensiHariIni->status, ['hadir', 'dinas_luar'], true)
+                && in_array($validated['status'], ['hadir', 'dinas_luar'], true)
+                && in_array('hadir', [$absensiHariIni->status, $validated['status']], true)) {
+                $dataAbsensi['status'] = 'hadir';
+            }
+
             if ($absensiHariIni) {
                 $absensiHariIni->update($dataAbsensi);
                 $savedAttendance = $absensiHariIni;
@@ -390,10 +521,14 @@ class AbsensiController extends Controller
                 $diLuarKantor
             );
 
-            return [
-                'foto_path' => $fotoPath,
-                'old_foto_path' => $absensiHariIni?->foto_path,
-            ];
+            if (\App\Services\WebPushService::configured()) {
+                $late = $jenisPresensi === 'masuk' && $waktuSekarang->gt(Carbon::parse($tanggal, 'Asia/Jakarta')->setTimeFromTimeString($jadwalKerja->jam_masuk)->addMinutes((int) $jadwalKerja->toleransi_menit));
+                $messages = $jenisPresensi === 'masuk' ? ($late ? ['Duh, hari ini terlambat. Besok lebih awal, ya!', 'Yuk, tingkatkan kedisiplinan besok. Tetap semangat!'] : ['Hebat! Kamu datang tepat waktu. Pertahankan, ya!', 'Awal yang baik! Semangat bekerja hari ini.']) : ($isLembur ? ['Terima kasih sudah bekerja ekstra. Hati-hati di jalan pulang!'] : ['Hati-hati di jalan pulang! Terima kasih atas kerja kerasmu.', 'Selamat beristirahat. Semoga perjalananmu aman!']);
+                app(\App\Services\WebPushService::class)->enqueue($request->user(), 'personal-punch:'.$savedAttendance->id.':'.$jenisPresensi, 'personal_punch', $savedAttendance->tanggal->toDateString(), 'Presensi berhasil', $pegawai->nama.', '.$messages[array_rand($messages)], route($this->attendanceRoute($request).'.index', [], false), now()->addHours(2));
+            }
+
+            // Both photo paths are retained in detail_presensi for the reviewer.
+            return ['success' => true];
         });
 
         if (isset($result['error'])) {
@@ -406,19 +541,14 @@ class AbsensiController extends Controller
                 ->with('attendance_warning_type', $jenisPresensi);
         }
 
-        if (
-            $result['old_foto_path']
-            && $result['old_foto_path'] !== $result['foto_path']
-        ) {
-            Storage::disk('public')->delete($result['old_foto_path']);
-        }
-
         return to_route($this->attendanceRoute($request) . '.index')
             ->with(
                 'success',
-                $diLuarKantor
-                    ? 'Data absensi berhasil disimpan. Lokasi terdeteksi di luar kantor dan telah dicatat untuk verifikasi.'
-                    : 'Presensi berhasil disimpan.'
+                $isLembur
+                    ? 'Presensi pulang lembur berhasil disimpan.'
+                    : ($diLuarKantor
+                        ? 'Data absensi berhasil disimpan. Lokasi terdeteksi di luar kantor dan telah dicatat untuk verifikasi.'
+                        : 'Presensi berhasil disimpan.')
             );
     }
 
@@ -569,7 +699,7 @@ class AbsensiController extends Controller
 
             $entry = array_replace($entry, ['state' => 'present', 'label' => 'Hadir']);
 
-            if ($jadwal && in_array($status, ['hadir', 'shift_1', 'shift_2', 'shift_3'], true)) {
+            if ($jadwal && in_array($status, ['hadir', 'dinas_luar', 'shift_1', 'shift_2', 'shift_3'], true)) {
                 $batas = $baseDate->copy()->setTimeFromTimeString($jadwal->jam_masuk)
                     ->addMinutes((int) $jadwal->toleransi_menit);
                 $aktual = $baseDate->copy()->setTimeFromTimeString($absensi->jam_masuk);

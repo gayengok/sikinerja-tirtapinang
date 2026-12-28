@@ -61,6 +61,7 @@ class MasterKpiController extends Controller
     public function update(Request $request, MasterKpi $masterKpi)
     {
         $validated = $this->validasi($request);
+        $validated['arah_capaian'] = $validated['arah_capaian'] ?? $masterKpi->arah_capaian;
 
         $this->cekTotalBobot($validated['jabatan_id'], (float) $validated['bobot'], $masterKpi->id);
 
@@ -94,12 +95,8 @@ class MasterKpiController extends Controller
         return $request->validate([
             'jabatan_id' => ['required', 'exists:jabatans,id'],
             'indikator' => ['required', 'string', 'max:255'],
-            'target_default' => ['nullable', 'numeric', 'min:0'],
-            'realisasi' => ['nullable', 'numeric', 'min:0'],
-            'persen_capaian' => ['nullable', 'numeric', 'min:0'],
-            'skor' => ['nullable', 'integer', 'min:1', 'max:5'],
-            'keterangan' => ['nullable', 'string', 'max:1000'],
-            'bobot' => ['required', 'numeric', 'min:0', 'max:60'],
+            'target_default' => ['required', 'numeric', 'min:0'],
+            'bobot' => ['required', 'numeric', 'min:0', 'max:100'],
             'arah_capaian' => ['nullable', Rule::in(['maksimal', 'minimal'])],
             'urutan' => ['nullable', 'integer', 'min:0'],
         ], [
@@ -109,14 +106,13 @@ class MasterKpiController extends Controller
             'target_default.numeric' => 'Target harus berupa angka.',
             'bobot.required' => 'Bobot wajib diisi.',
             'bobot.numeric' => 'Bobot harus berupa angka.',
-            'bobot.max' => 'Bobot satu indikator maksimal adalah 60%.',
-            'arah_capaian.required' => 'Arah capaian wajib dipilih.',
+            'bobot.max' => 'Bobot satu indikator maksimal adalah 100%.',
             'arah_capaian.in' => 'Arah capaian harus maksimal atau minimal.',
         ]);
     }
 
     /**
-     * Pastikan total bobot KPI untuk satu jabatan sesuai bobot aspek KPI, yaitu 60%.
+     * Pastikan bobot KPI untuk satu jabatan tidak melebihi 100%.
      */
     private function cekTotalBobot(int $jabatanId, float $bobotBaru, ?int $exceptId = null): void
     {
@@ -129,9 +125,9 @@ class MasterKpiController extends Controller
         $totalBobotLain = (float) $query->sum('bobot');
         $totalSetelahInput = $totalBobotLain + $bobotBaru;
 
-        if ($totalSetelahInput > 60) {
+        if ($totalSetelahInput > 100) {
             throw ValidationException::withMessages([
-                'bobot' => "Total bobot KPI untuk jabatan ini akan menjadi {$totalSetelahInput}%. Total bobot KPI tidak boleh melebihi 60%.",
+                'bobot' => "Total bobot KPI untuk jabatan ini akan menjadi {$totalSetelahInput}%. Total bobot KPI tidak boleh melebihi 100%.",
             ]);
         }
     }

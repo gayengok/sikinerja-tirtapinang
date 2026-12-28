@@ -59,13 +59,15 @@ class LaporanHarianController extends Controller
         $bolehEdit = $laporanHariIni
             ? ! in_array($laporanHariIni->status, ['disetujui', 'diverifikasi'])
             : $isHariIni;
-        $hariLiburTerpilih = $laporanHariIni ? null : HariLibur::detail($tanggalTerpilih);
+        $hariLiburTerpilih = $laporanHariIni ? null : HariLibur::untukPegawai($pegawai, $tanggalTerpilih);
 
         return view('pegawai.laporan-harian.create', [
             'templateLaporans' => $templateLaporans,
             'laporanTanggal' => $laporanTanggal,
             'tanggalTerpilih' => $tanggalTerpilih,
             'hariLiburTerpilih' => $hariLiburTerpilih,
+            'kalenderLibur' => HariLibur::daftarUntukPegawai($pegawai),
+            'pegawaiOperator' => $pegawai->jenis_pegawai === 'operator',
             'isHariIni' => $isHariIni,
             'bolehEdit' => $bolehEdit,
             'laporanHariIni' => $laporanHariIni,
@@ -96,7 +98,7 @@ class LaporanHarianController extends Controller
             'detail.*.master_template_laporan_id.in' => 'Field laporan tidak valid untuk divisi Anda.',
         ]);
         $this->tolakJikaBukanHariIni($validated['tanggal']);
-        $this->tolakJikaHariLibur($validated['tanggal']);
+        $this->tolakJikaHariLibur($pegawai, $validated['tanggal']);
         $this->validateKpiDetails($validated['detail'], $divisiId);
         $this->validateDropdownDetails($validated['detail'], $templateIds);
 
@@ -364,11 +366,7 @@ class LaporanHarianController extends Controller
     private function templatesForPegawai(\App\Models\Pegawai $pegawai): Builder
     {
         return MasterTemplateLaporan::query()
-            ->where('divisi_id', $pegawai->jabatan?->divisi_id)
-            ->where(function (Builder $query) use ($pegawai) {
-                $query->whereNull('jabatan_id')
-                    ->orWhere('jabatan_id', $pegawai->jabatan_id);
-            });
+            ->forPegawai($pegawai);
     }
 
     /**
@@ -437,9 +435,9 @@ class LaporanHarianController extends Controller
         }
     }
 
-    private function tolakJikaHariLibur(string $tanggal): void
+    private function tolakJikaHariLibur(Pegawai $pegawai, string $tanggal): void
     {
-        $hariLibur = HariLibur::detail($tanggal);
+        $hariLibur = HariLibur::untukPegawai($pegawai, $tanggal);
 
         if ($hariLibur) {
             throw ValidationException::withMessages([

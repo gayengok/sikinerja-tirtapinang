@@ -1,4 +1,4 @@
-@if (session('success') && !request()->routeIs('pegawai.absensi.index', 'atasan.absensi-saya.index', 'kepala_bagian.absensi-saya.index'))
+@if (session('success') && !request()->routeIs('pegawai.absensi.index', 'atasan.absensi-saya.index', 'kepala_bagian.absensi-saya.index', 'atasan.absensi.show', 'kepala_bagian.absensi.show'))
     <div class="alert alert-success alert-dismissible fade show shadow-sm border-0 d-flex align-items-center mb-3" role="alert" style="border-radius: 14px;">
         <i class="fa-solid fa-circle-check me-2 fs-5 text-success"></i>
         <div>{{ session('success') }}</div>

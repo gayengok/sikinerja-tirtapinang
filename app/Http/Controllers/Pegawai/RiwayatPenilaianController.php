@@ -35,7 +35,6 @@ class RiwayatPenilaianController extends Controller
             ->where('pegawai_id', $pegawai->id)
             ->where('periode_id', $hasilPenilaian->periode_id)
             ->get();
-
         return view('pegawai.riwayat-penilaian.show', [
             'hasil' => $hasilPenilaian,
             'presensiPotongans' => $presensiPotongans,

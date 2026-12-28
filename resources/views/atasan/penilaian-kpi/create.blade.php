@@ -27,8 +27,7 @@
         @else
             <form action="{{ route($assessmentRoutePrefix . '.store', $pegawai) }}" method="POST">@csrf<input type="hidden"
                     name="periode_id" value="{{ $periode->id }}">
-                <div class="kpi-form-score"><span><i class="fa-solid fa-calculator"></i> ASPEK HASIL KERJA / KPI (BOBOT
-                        60%)</span><strong>— <small>/ 5</small></strong><em>Skor setiap indikator menggunakan skala 1-5</em>
+                <div class="kpi-form-score"><span><i class="fa-solid fa-calculator"></i> PENILAIAN CAPAIAN KPI</span><strong>Bobot total 100%</strong><em>Skor dihitung dari target, realisasi, dan bobot setiap indikator</em>
                 </div>
                 <div class="kpi-indicator-heading">
                     <h2>Rincian Indikator Kinerja ({{ $masterKpis->count() }})</h2><span>Sesuaikan realisasi jika
@@ -40,7 +39,7 @@
                         <div class="kpi-indicator-title"><span>{{ $index + 1 }}</span>
                             <div>
                                 <h3>{{ $kpi->indikator }}</h3>
-                                <p>Arah capaian: {{ ucfirst($kpi->arah_capaian) }}</p>
+                                <p>Arah capaian: {{ ucfirst($kpi->arah_capaian) }} · Batas {{ number_format((float) ($kpi->batas_capaian ?? 110), 2) }}%</p>
                             </div><b>Bobot {{ $kpi->bobot }}%</b>
                         </div><input type="hidden" name="kpi[{{ $index }}][master_kpi_id]"
                             value="{{ $kpi->id }}">
@@ -48,10 +47,7 @@
                                     name="kpi[{{ $index }}][target]"
                                     value="{{ old('kpi.' . $index . '.target', $tersimpan->target ?? $kpi->target_default) }}"></label><label>Realisasi<input
                                     type="number" step="0.01" name="kpi[{{ $index }}][realisasi_final]"
-                                    value="{{ old('kpi.' . $index . '.realisasi_final', $tersimpan->realisasi_final ?? '') }}"></label><label>Skor
-                                (1-5)
-                                <input type="number" min="1" max="5" name="kpi[{{ $index }}][skor]"
-                                    value="{{ old('kpi.' . $index . '.skor', $tersimpan->skor ?? '') }}"></label></div>
+                                    value="{{ old('kpi.' . $index . '.realisasi_final', $tersimpan->realisasi_final ?? '') }}"></label></div>
                         <div class="kpi-auto-value">Persentase Capaian:
                             <strong>{{ $tersimpan?->persen_capaian !== null ? $tersimpan->persen_capaian . '%' : 'Dihitung otomatis' }}</strong>
                         </div><label class="kpi-note">Keterangan<input type="text"

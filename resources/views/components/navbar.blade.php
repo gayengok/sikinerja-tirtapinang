@@ -50,6 +50,13 @@
         }
     }
 
+    $kalenderKerjaRoute = match ($role) {
+        'pegawai' => 'pegawai.absensi.kalender-kerja',
+        'atasan' => 'atasan.absensi-saya.kalender-kerja',
+        'kepala_bagian' => 'kepala_bagian.absensi-saya.kalender-kerja',
+        default => null,
+    };
+
     $cutiRoute = match ($role) {
         'atasan' => 'atasan.cuti.index',
         'kepala_bagian' => 'kepala_bagian.cuti.index',
@@ -181,6 +188,16 @@
                             <i class="fa-regular fa-user"></i>
                         </span>
                         <span>Lihat Profil</span>
+                        <i class="fa-solid fa-chevron-right ms-auto"></i>
+                    </a>
+                @endif
+
+                @if ($user?->pegawai && $kalenderKerjaRoute && Route::has($kalenderKerjaRoute))
+                    <a href="{{ route($kalenderKerjaRoute) }}"
+                        class="sikinerja-profile-item {{ request()->routeIs($kalenderKerjaRoute) ? 'is-active' : '' }}"
+                        @if (request()->routeIs($kalenderKerjaRoute)) aria-current="page" @endif>
+                        <span class="sikinerja-profile-item-icon"><i class="fa-solid fa-calendar-days"></i></span>
+                        <span>Kalender Kerja Saya</span>
                         <i class="fa-solid fa-chevron-right ms-auto"></i>
                     </a>
                 @endif

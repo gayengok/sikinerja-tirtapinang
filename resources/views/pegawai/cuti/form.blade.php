@@ -2604,6 +2604,9 @@
                 !(policies[jenis.value]?.boleh_mundur) && visibleMonth <= minimumMonth;
         }
 
+        const leaveHolidayDates = @json(\App\Support\HariLibur::daftarUntukPegawai($pegawaiKalender));
+        const leaveOperator = @json(($pegawaiKalender->jenis_pegawai ?? 'pegawai') === 'operator');
+
         function renderCalendar(focusDate = null) {
             const previousScroll =
                 calendarTrack.scrollLeft;
@@ -2632,7 +2635,7 @@
                 const dayOfWeek = date.getDay();
 
                 const isWeekend =
-                    dayOfWeek === 0 || dayOfWeek === 6;
+                    Boolean(leaveHolidayDates[value]) || (!leaveOperator && (dayOfWeek === 0 || dayOfWeek === 6));
 
 
                 const isStart =

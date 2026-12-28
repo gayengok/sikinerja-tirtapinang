@@ -29,8 +29,7 @@
                 <div><small>Penilai KPI</small><strong>{{ $assessmentEvaluatorLabel }}</strong></div>
             </div>
         </section>
-        <section class="kpi-result-card"><span>ASPEK HASIL KERJA / KPI (BOBOT
-                60%)</span><strong>{{ round($penilaianKpis->avg('skor'), 2) }} <small>/ 5</small></strong><b>Skala KPI</b>
+        <section class="kpi-result-card"><span>SKOR INDIKATOR LAMA (INFORMASI)</span><strong>{{ round($penilaianKpis->avg('skor'), 2) }} <small>/ 5</small></strong><b>Tidak memengaruhi perhitungan Tukin</b>
             <div>Tanggal Penilaian <strong>{{ now()->translatedFormat('d M Y') }}</strong></div>
         </section>
         <div class="kpi-detail-heading">

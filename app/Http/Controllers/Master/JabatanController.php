@@ -81,7 +81,7 @@ class JabatanController extends Controller
 
     public function show(Jabatan $jabatan)
     {
-        $jabatan->load(['divisi', 'pegawais.penilaianKpis.periode', 'masterKpis', 'masterKompetensis']);
+        $jabatan->load(['divisi', 'pegawais.penilaianKpis.periode', 'masterKpis']);
 
         $performanceData = $jabatan->pegawais
             ->flatMap(fn($pegawai) => $pegawai->penilaianKpis)

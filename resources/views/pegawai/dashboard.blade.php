@@ -10,17 +10,6 @@
     $labelAbsen = $ringkasanAbsensiHariIni['label'];
     $warnaAbsen = $ringkasanAbsensiHariIni['warna'];
 
-    $awalBulan = now()->startOfMonth();
-    $akhirBulan = now()->endOfMonth();
-
-    $totalHariKerja = 0;
-
-    foreach (\Carbon\CarbonPeriod::create($awalBulan, $akhirBulan) as $tanggal) {
-        if ($tanggal->isWeekday()) {
-            $totalHariKerja++;
-        }
-    }
-
     $jumlahKehadiran = max(0, (int) ($jumlahKehadiranBulanIni ?? 0));
     $jumlahLaporan = max(0, (int) ($jumlahLaporanBulanIni ?? 0));
 
@@ -33,38 +22,33 @@
         : 0;
 
     $nilaiAkhir = $hasilTerakhir
-        ? max(0, min(100, (float) ($hasilTerakhir->nilai_akhir ?? 0)))
+        ? max(0, min(110, (float) ($hasilTerakhir->nilai_akhir ?? 0)))
         : 0;
 
     $skorKpiTerakhir = $hasilTerakhir
-        ? max(0, min(100, (float) ($hasilTerakhir->rata_skor_kpi ?? 0)))
+        ? max(0, min(110, (float) ($hasilTerakhir->rata_skor_kpi ?? 0)))
         : 0;
 
-    $skorKompetensiTerakhir = $hasilTerakhir
-        ? max(0, min(100, (float) ($hasilTerakhir->rata_skor_kompetensi ?? 0)))
-        : 0;
 @endphp
 
 @section('content')
 <div class="pegawai-dashboard-shell">
 
-    <section class="pegawai-hero-panel weather-card weather-card--{{ $weatherCard['period'] }} weather-card--{{ $weatherCard['condition'] }}">
-        @include('pegawai.partials.weather-scene')
+    <section class="pegawai-hero-panel live-weather-hero" data-live-weather>
+        @include('components.live-weather-scene')
         <div class="hero-topline">
             <span class="hero-chip">
                 Tahun Buku {{ now()->year }}
             </span>
-            @if ($weatherCard['temperature'] !== null)
-                <span class="hero-chip weather-reading">{{ $weatherCard['temperature'] }}°C · {{ $weatherCard['label'] }}</span>
-            @endif
+            <span class="hero-chip" data-weather-reading>Memuat cuaca...</span>
         </div>
 
-        <div class="weather-office"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> {{ $weatherCard['location'] }}</div>
+        <div class="weather-office"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <span data-weather-location>Menunggu lokasi GPS</span></div>
 
-        <h1>{{ ucwords($greeting) }}, {{ $pegawaiName }}</h1>
+        <h1><span data-weather-greeting>{{ ucwords($greeting) }}</span>, {{ $pegawaiName }}</h1>
 
         <p>
-            {{ $weatherCard['message'] }}
+            <span data-weather-message>Tetap semangat beraktivitas.</span>
         </p>
 
         <div class="hero-bottom-row">
@@ -306,14 +290,14 @@
                         <div class="evaluation-score-panel">
                             <div
                                 class="evaluation-score-ring"
-                                style="--score-progress: {{ $nilaiAkhir * 3.6 }}deg;"
+                                style="--score-progress: {{ $nilaiAkhir / 110 * 360 }}deg;"
                             >
                                 <div class="evaluation-score-ring-inner">
                                     <small>TOTAL SKOR</small>
 
                                     <div>
                                         <strong>{{ number_format($nilaiAkhir, 1) }}</strong>
-                                        <span>/100</span>
+                                        <span>/110</span>
                                     </div>
 
                                     <b>{{ $hasilTerakhir->predikat ?? '-' }}</b>
@@ -326,16 +310,9 @@
                                         <span>Skor KPI</span>
                                         <strong>{{ number_format($skorKpiTerakhir, 1) }}</strong>
                                     </div>
-                                    <i><b style="width: {{ $skorKpiTerakhir }}%;"></b></i>
+                                    <i><b style="width: {{ $skorKpiTerakhir / 110 * 100 }}%;"></b></i>
                                 </div>
 
-                                <div class="evaluation-metric">
-                                    <div>
-                                        <span>Kompetensi</span>
-                                        <strong>{{ number_format($skorKompetensiTerakhir, 1) }}</strong>
-                                    </div>
-                                    <i><b style="width: {{ $skorKompetensiTerakhir }}%;"></b></i>
-                                </div>
                             </div>
                         </div>
 
@@ -347,6 +324,13 @@
                             <div>
                                 <small>ESTIMASI TUKIN</small>
                                 <strong>Tukin Neto</strong>
+                                @if (($hasilTerakhir->hari_kerja_payroll ?? 0) > 0)
+                                    <small>
+                                        Prorata {{ $hasilTerakhir->jumlah_laporan_disetujui }}
+                                        / {{ $hasilTerakhir->hari_kerja_payroll }} hari kerja
+                                        ({{ number_format((float) $hasilTerakhir->persentase_prorata_tukin, 2, ',', '.') }}%)
+                                    </small>
+                                @endif
                             </div>
 
                             <b>
@@ -444,4 +428,11 @@ document.addEventListener('DOMContentLoaded', function () {
     updateCarousel();
 });
 </script>
+@endpush
+
+@push('styles')
+<link rel="stylesheet" href="{{ asset('css/live-weather.css') }}?v=1">
+@endpush
+@push('scripts')
+<script src="{{ asset('js/live-weather.js') }}?v=1" defer></script>
 @endpush

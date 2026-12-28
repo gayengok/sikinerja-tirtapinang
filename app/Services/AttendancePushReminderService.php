@@ -39,7 +39,7 @@ class AttendancePushReminderService
     {
         $pegawai = $user->pegawai;
         $day = $date->toDateString();
-        if (HariLibur::detail($day)) {
+        if ($pegawai->jenis_pegawai !== 'operator' && HariLibur::detail($day)) {
             return;
         }
 
@@ -48,6 +48,7 @@ class AttendancePushReminderService
             return;
         }
 
+        if ($this->leave->tanggalDisetujui($pegawai->id, $day, $day)) return;
         $schedule = MasterJamKerja::untukPegawaiPadaTanggal($pegawai, $date, $status);
         if (! $schedule) {
             return;
@@ -61,11 +62,11 @@ class AttendancePushReminderService
             [$opens, $closes] = $window;
             $events = $this->events($kind, $opens, $closes);
             foreach ($events as [$key, $due, $title, $body]) {
-                if ($now->lt($due) || $now->gte($due->copy()->addMinute()) || $now->gte($closes)) {
+                if ($now->lt($due) || $now->gte($due->copy()->addMinute())) {
                     continue;
                 }
 
-                if (! $this->stillNeeded($pegawai, $day, $kind)) {
+                if ($key !== 'closed' && ! $this->stillNeeded($pegawai, $day, $kind)) {
                     continue;
                 }
 
@@ -75,11 +76,11 @@ class AttendancePushReminderService
                 }
 
                 $expiry = $due->copy()->addMinutes(3);
-                if ($expiry->gt($closes)) {
+                if ($key !== 'closed' && $expiry->gt($closes)) {
                     $expiry = $closes->copy();
                 }
                 $this->push->enqueue(
-                    $user, "reminder:{$day}:{$kind}:{$key}", $kind, $day, $title, $body,
+                    $user, "reminder:{$day}:{$kind}:{$key}", $key === 'closed' ? 'attendance_closed' : $kind, $day, $title, $body,
                     route(WebPushService::attendanceRoute($user).'.index', [], false), $expiry,
                 );
             }
@@ -88,7 +89,8 @@ class AttendancePushReminderService
 
     public function stillNeeded(Pegawai $pegawai, string $date, string $kind): bool
     {
-        if (HariLibur::detail($date) || $this->leave->tanggalDisetujui($pegawai->id, $date, $date)) {
+        if (($pegawai->jenis_pegawai !== 'operator' && HariLibur::detail($date))
+            || $this->leave->tanggalDisetujui($pegawai->id, $date, $date)) {
             return false;
         }
 
@@ -99,6 +101,9 @@ class AttendancePushReminderService
         }
 
         $attendance = $pegawai->absensis()->whereDate('tanggal', $date)->first();
+        if ($kind === 'pulang' && $attendance?->lemburAktifPada(Carbon::now('Asia/Jakarta'))) {
+            return false;
+        }
         return ! in_array($attendance?->status, ['cuti', 'izin', 'sakit', 'alpa'], true)
             && ! filled($attendance?->{'jam_'.$kind});
     }
@@ -136,10 +141,10 @@ class AttendancePushReminderService
         $closing = $closes->format('H:i').' WIB';
         $events = [];
 
-        if ($kind === 'masuk') {
+        {
             foreach ([30, 15] as $minutes) {
                 $events[] = ["before_open_{$minutes}", $opens->copy()->subMinutes($minutes),
-                    'Pengingat presensi masuk', "Presensi masuk dibuka pukul {$opening}, {$minutes} menit lagi."];
+                    "Pengingat presensi {$label}", "Presensi {$label} dibuka pukul {$opening}, {$minutes} menit lagi."];
             }
         }
 
@@ -154,6 +159,7 @@ class AttendancePushReminderService
                 "Batas presensi {$label} pukul {$closing}, {$minutes} menit lagi."];
         }
 
+        $events[] = ['closed', $closes->copy(), "Absensi {$label} ditutup", "Waktu absensi {$label} telah berakhir."];
         return $events;
     }
 }

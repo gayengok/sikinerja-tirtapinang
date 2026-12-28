@@ -165,7 +165,7 @@ class DashboardAtasanController extends Controller
             $absensiHariIniData['belum_tercatat'] ?? $jumlahBawahan;
 
         $periodeAktif = PeriodePenilaian::query()
-            ->where('status', 'berjalan')
+            ->aktif()
             ->orderByDesc('tanggal_mulai')
             ->first();
 

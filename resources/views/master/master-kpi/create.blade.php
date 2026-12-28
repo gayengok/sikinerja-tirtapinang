@@ -66,47 +66,21 @@
 
 
                     <div class="master-kpi-create-field"><label for="bobot">Bobot (%) <em>*</em></label>
-                        <div class="suffix-input"><input type="number" step="0.01" min="0" max="60"
+                        <div class="suffix-input"><input type="number" step="0.01" min="0" max="100"
                                 name="bobot" id="bobot" value="{{ old('bobot') }}" placeholder="0"
                                 class="@error('bobot') invalid @enderror"><span>%</span></div>
                         @error('bobot')
                             <b>{{ $message }}</b>
                         @enderror
                     </div>
-                </div><small class="master-kpi-total">Total akumulasi bobot KPI adalah maksimal 60% per jabatan.</small>
+                </div><small class="master-kpi-total">Total bobot seluruh KPI per jabatan wajib tepat 100% saat perhitungan.</small>
 
                 <div class="master-kpi-create-two">
-                    <div class="master-kpi-create-field"><label for="realisasi">Realisasi</label><input type="number"
-                            step="0.01" min="0" name="realisasi" id="realisasi" value="{{ old('realisasi') }}"
-                            placeholder="0" class="@error('realisasi') invalid @enderror">
-                        @error('realisasi')
-                            <b>{{ $message }}</b>
-                        @enderror
-                    </div>
-                    <div class="master-kpi-create-field"><label for="persen_capaian">% Capaian</label>
-                        <div class="suffix-input"><input type="number" step="0.01" min="0" name="persen_capaian"
-                                id="persen_capaian" value="{{ old('persen_capaian') }}" placeholder="0"
-                                class="@error('persen_capaian') invalid @enderror"><span>%</span></div>
-                        @error('persen_capaian')
-                            <b>{{ $message }}</b>
-                        @enderror
-                    </div>
-                </div>
-
-                <div class="master-kpi-create-two">
-                    <div class="master-kpi-create-field"><label for="skor">Skor (1–5)</label><input type="number"
-                            min="1" max="5" name="skor" id="skor" value="{{ old('skor') }}"
-                            placeholder="1 - 5" class="@error('skor') invalid @enderror">
-                        @error('skor')
-                            <b>{{ $message }}</b>
-                        @enderror
-                    </div>
-                    <div class="master-kpi-create-field"><label for="keterangan">Keterangan</label>
-                        <textarea name="keterangan" id="keterangan" rows="3" placeholder="Tambahkan keterangan KPI..."
-                            class="@error('keterangan') invalid @enderror">{{ old('keterangan') }}</textarea>
-                        @error('keterangan')
-                            <b>{{ $message }}</b>
-                        @enderror
+                    <div class="master-kpi-create-field"><label for="arah_capaian">Arah Capaian</label>
+                        <select name="arah_capaian" id="arah_capaian">
+                            <option value="maksimal" @selected(old('arah_capaian', 'maksimal') === 'maksimal')>Maksimal</option>
+                            <option value="minimal" @selected(old('arah_capaian') === 'minimal')>Minimal</option>
+                        </select>
                     </div>
                 </div>
 

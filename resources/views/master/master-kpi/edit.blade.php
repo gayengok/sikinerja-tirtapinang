@@ -22,7 +22,7 @@
 
         <aside class="master-kpi-rule"><i class="fa-solid fa-circle-info"></i>
             <div><strong>Informasi Ketentuan Bobot:</strong>
-                <p>Total bobot KPI untuk satu jabatan tidak boleh melebihi <b>60%</b>.</p>
+                <p>Total bobot KPI untuk satu jabatan wajib tepat <b>100%</b> saat kalkulasi.</p>
             </div>
         </aside>
         <section class="master-kpi-edit-card">
@@ -63,52 +63,27 @@
                         @enderror
                     </div>
                     <div class="master-kpi-edit-field"><label for="bobot">Bobot (%) <em>*</em></label>
-                        <div class="suffix-input"><input type="number" step="0.01" min="0" max="60"
+                        <div class="suffix-input"><input type="number" step="0.01" min="0" max="100"
                                 name="bobot" id="bobot" value="{{ old('bobot', $masterKpi->bobot) }}"
                                 class="@error('bobot') invalid @enderror"><span>%</span></div>
                         @error('bobot')
                             <b>{{ $message }}</b>
                         @enderror
                     </div>
-                </div>
-                <div class="master-kpi-edit-two">
-                    <div class="master-kpi-edit-field"><label for="realisasi">Realisasi</label>
-                        <input type="number" step="0.01" min="0" name="realisasi" id="realisasi"
-                            value="{{ old('realisasi', $masterKpi->realisasi) }}"
-                            class="@error('realisasi') invalid @enderror">
-                        @error('realisasi')
-                            <b>{{ $message }}</b>
-                        @enderror
-                    </div>
-                    <div class="master-kpi-edit-field"><label for="persen_capaian">% Capaian</label>
-                        <div class="suffix-input"><input type="number" step="0.01" min="0" name="persen_capaian"
-                                id="persen_capaian" value="{{ old('persen_capaian', $masterKpi->persen_capaian) }}"
-                                class="@error('persen_capaian') invalid @enderror"><span>%</span></div>
-                        @error('persen_capaian')
-                            <b>{{ $message }}</b>
-                        @enderror
-                    </div>
-                </div>
-                <div class="master-kpi-edit-two">
-                    <div class="master-kpi-edit-field"><label for="skor">Skor (1–5)</label>
-                        <input type="number" min="1" max="5" name="skor" id="skor"
-                            value="{{ old('skor', $masterKpi->skor) }}" class="@error('skor') invalid @enderror">
-                        @error('skor')
-                            <b>{{ $message }}</b>
-                        @enderror
-                    </div>
-                    <div class="master-kpi-edit-field"><label for="keterangan">Keterangan</label>
-                        <textarea name="keterangan" id="keterangan" rows="2" class="@error('keterangan') invalid @enderror">{{ old('keterangan', $masterKpi->keterangan) }}</textarea>
-                        @error('keterangan')
-                            <b>{{ $message }}</b>
-                        @enderror
+                    <div class="master-kpi-edit-two">
+                        <div class="master-kpi-edit-field"><label for="arah_capaian">Arah Capaian</label>
+                            <select name="arah_capaian" id="arah_capaian">
+                                <option value="maksimal" @selected(old('arah_capaian', $masterKpi->arah_capaian) === 'maksimal')>Maksimal</option>
+                                <option value="minimal" @selected(old('arah_capaian', $masterKpi->arah_capaian) === 'minimal')>Minimal</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
                 <div class="master-kpi-accumulation">
                     <div><span>Bobot indikator ini:</span><strong>{{ number_format($masterKpi->bobot, 2) }}%
                             (Tersimpan)</strong></div>
                     <div class="master-kpi-progress"><i style="width:{{ min((float) $masterKpi->bobot, 100) }}%"></i></div>
-                    <p><b>Keterangan:</b> <em>{{ ucfirst($masterKpi->arah_capaian) }}</em> berarti
+                    <p><b>Arah capaian:</b> <em>{{ ucfirst($masterKpi->arah_capaian) }}</em> berarti
                         {{ $masterKpi->arah_capaian === 'maksimal' ? 'semakin tinggi realisasi capaian, semakin baik.' : 'semakin rendah realisasi capaian, semakin baik.' }}
                     </p>
                 </div>

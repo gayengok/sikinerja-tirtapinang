@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Absensi;
 use App\Models\MasterJenisPotongan;
 use App\Models\MasterJamKerja;
 use App\Models\Pegawai;
@@ -15,16 +16,6 @@ use RuntimeException;
 
 class PresensiPotonganService
 {
-    private const RULES = [
-        'late_light' => 'Terlambat Ringan',
-        'late_medium' => 'Terlambat Sedang',
-        'late_heavy' => 'Terlambat Berat',
-        'missing_punch' => 'Tidak Absen',
-        'unexcused' => 'Tanpa Keterangan',
-        'early_light' => 'Pulang Sebelum Waktu (Ringan)',
-        'early_heavy' => 'Pulang Sebelum Waktu (Berat)',
-    ];
-
     private const EXEMPT_STATUSES = ['izin', 'sakit', 'cuti', 'dinas_luar'];
     private const PRESENT_STATUSES = ['hadir', 'shift_1', 'shift_2', 'shift_3'];
 
@@ -32,8 +23,14 @@ class PresensiPotonganService
         private readonly JadwalShiftOperatorService $jadwalShiftOperatorService
     ) {}
 
-    public function syncForPegawai(Pegawai $pegawai, PeriodePenilaian $periode): void
+    public function syncForPegawai(Pegawai $pegawai, PeriodePenilaian $periode): float
     {
+        if ($periode->status === 'final') {
+            return (float) PresensiPotongan::where('pegawai_id', $pegawai->id)
+                ->where('periode_id', $periode->id)
+                ->sum('persen_potongan');
+        }
+
         $pegawai->loadMissing('jabatan');
 
         $tanggalMulai = Carbon::parse($periode->getRawOriginal('tanggal_mulai'))->startOfDay();
@@ -43,29 +40,31 @@ class PresensiPotonganService
         if ($tanggalAkhir->lt($tanggalMulai)) {
             $this->replacePenalties($pegawai, $periode, []);
 
-            return;
+            return 0;
         }
 
         $jadwalKerja = MasterJamKerja::where(function ($query) use ($pegawai) {
             $query->whereNull('jabatan_id')
                 ->orWhere('jabatan_id', $pegawai->jabatan_id);
         })->get();
-        $absensis = $pegawai->absensis()
+        $absensiPerPegawai = $pegawai->absensis()
             ->whereDate('tanggal', '>=', $tanggalMulai->toDateString())
             ->whereDate('tanggal', '<=', $tanggalAkhir->toDateString())
             ->get()
             ->keyBy(fn ($absensi) => substr((string) $absensi->getRawOriginal('tanggal'), 0, 10));
-        $rules = MasterJenisPotongan::all()->keyBy('nama_potongan');
+        $rules = MasterJenisPotongan::all();
         $events = [];
 
         $tanggalCuti = array_flip(app(\App\Services\Cuti\PresensiCutiService::class)->tanggalDisetujui($pegawai->id, $tanggalMulai->toDateString(), $tanggalAkhir->toDateString()));
 
         for ($tanggal = $tanggalMulai->copy(); $tanggal->lte($tanggalAkhir); $tanggal->addDay()) {
-            if (isset($tanggalCuti[$tanggal->toDateString()])) {
+            $dateKey = $tanggal->toDateString();
+
+            if (isset($tanggalCuti[$dateKey])) {
                 continue;
             }
 
-            $absensi = $absensis->get($tanggal->toDateString());
+            $absensi = $absensiPerPegawai->get($dateKey);
             if (
                 ! $absensi
                 && ($pegawai->jenis_pegawai ?? 'pegawai') === 'operator'
@@ -81,7 +80,11 @@ class PresensiPotonganService
                 ? $this->jadwalUntukTanggal($jadwalKerja, $pegawai, $tanggal, $absensi->status)
                 : $this->jadwalTanpaPresensi($jadwalKerja, $pegawai, $tanggal);
 
-            if (! $this->hariKerja($jadwal, $tanggal)) {
+            if ($absensi && $pegawai->jenis_pegawai === 'operator' && ! $jadwal) {
+                $jadwal = $this->jadwalTanpaPresensi($jadwalKerja, $pegawai, $tanggal);
+            }
+
+            if (! $this->hariKerja($pegawai, $jadwal, $tanggal)) {
                 continue;
             }
 
@@ -93,18 +96,32 @@ class PresensiPotonganService
                 continue;
             }
 
+            if (
+                $absensi
+                && in_array($absensi->status, self::EXEMPT_STATUSES, true)
+                && $absensi->status_verifikasi === 'terverifikasi'
+            ) {
+                continue;
+            }
+
             if (! $absensi) {
-                $this->catatKejadian($events, $rules, 'unexcused');
+                $this->catatKejadian($events, $this->aturan($rules, 'alpa'));
 
                 continue;
             }
 
             if (in_array($absensi->status, self::EXEMPT_STATUSES, true)) {
+                if ($absensi->status_verifikasi === 'terverifikasi') {
+                    continue;
+                }
+
+                $this->catatKejadian($events, $this->aturan($rules, 'alpa'));
+
                 continue;
             }
 
             if (in_array($absensi->status, ['alpa', 'tidak_hadir'], true)) {
-                $this->catatKejadian($events, $rules, 'unexcused');
+                $this->catatKejadian($events, $this->aturan($rules, 'alpa'));
 
                 continue;
             }
@@ -114,37 +131,129 @@ class PresensiPotonganService
             }
 
             if (! $absensi->jam_masuk) {
-                $this->catatKejadian($events, $rules, 'missing_punch');
+                $this->catatKejadian($events, $this->aturan($rules, 'tidak_absen'));
             } elseif ($jadwal) {
                 $batasMasuk = $this->waktuJadwal($tanggal, $jadwal->jam_masuk)
                     ->addMinutes((int) $jadwal->toleransi_menit);
                 $menitTerlambat = $this->menitSelisih($batasMasuk, $this->waktuJadwal($tanggal, $absensi->jam_masuk));
 
                 if ($menitTerlambat > 0) {
-                    $kategori = match (true) {
-                        $menitTerlambat <= 10 => 'late_light',
-                        $menitTerlambat <= 20 => 'late_medium',
-                        default => 'late_heavy',
-                    };
-                    $this->catatKejadian($events, $rules, $kategori);
+                    $this->catatKejadian($events, $this->aturan($rules, 'terlambat', $menitTerlambat));
                 }
             }
 
             if (! $absensi->jam_pulang) {
-                $this->catatKejadian($events, $rules, 'missing_punch');
-            } elseif ($jadwal) {
+                if (! $absensi->lemburAktifPada(Carbon::now('Asia/Jakarta'))) {
+                    $this->catatKejadian($events, $this->aturan($rules, 'tidak_absen'));
+                }
+            } elseif ($jadwal && ! $absensi->lemburSelesai()) {
                 $menitPulangAwal = $this->menitSelisih(
                     $this->waktuJadwal($tanggal, $absensi->jam_pulang, $jadwal->isOvernight()),
                     $this->waktuJadwal($tanggal, $jadwal->jam_pulang, $jadwal->isOvernight())
                 );
-
                 if ($menitPulangAwal > 0) {
-                    $this->catatKejadian($events, $rules, $menitPulangAwal <= 30 ? 'early_light' : 'early_heavy');
+                    $this->catatKejadian($events, $this->aturan($rules, 'pulang_awal', $menitPulangAwal));
                 }
             }
         }
 
         $this->replacePenalties($pegawai, $periode, $events);
+
+        return min(100, round(array_sum(array_column($events, 'persen_potongan')), 2));
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function configurationIssues(): array
+    {
+        $rules = MasterJenisPotongan::all();
+        $issues = [];
+        foreach (['terlambat', 'tidak_absen', 'alpa'] as $type) {
+            if (! $rules->contains('tipe_pelanggaran', $type)) {
+                $issues[] = "Aturan potongan untuk '{$type}' belum tersedia.";
+            }
+        }
+
+        return $issues;
+    }
+
+    public function scheduledWorkdaysInPayrollMonths(
+        Pegawai $pegawai,
+        PeriodePenilaian $periode
+    ): int {
+        $start = Carbon::parse($periode->getRawOriginal('tanggal_mulai'))->startOfMonth();
+        $end = Carbon::parse($periode->getRawOriginal('tanggal_selesai'))->endOfMonth();
+        if ($end->lt($start)) {
+            return 0;
+        }
+
+        $pegawai->loadMissing('jabatan');
+        $schedules = MasterJamKerja::where(function ($query) use ($pegawai) {
+            $query->whereNull('jabatan_id')
+                ->orWhere('jabatan_id', $pegawai->jabatan_id);
+        })->get();
+        $workingDays = 0;
+
+        for ($date = $start->copy(); $date->lte($end); $date->addDay()) {
+            if (HariLibur::detail($date->toDateString())) {
+                continue;
+            }
+
+            if (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator') {
+                $shiftStatus = $this->jadwalShiftOperatorService->statusPadaTanggal($pegawai, $date);
+                if (! in_array($shiftStatus, ['shift_1', 'shift_2', 'shift_3'], true)) {
+                    continue;
+                }
+
+                $schedule = $this->jadwalUntukTanggal($schedules, $pegawai, $date, $shiftStatus);
+            } else {
+                $schedule = $this->jadwalUntukTanggal($schedules, $pegawai, $date, 'hadir');
+            }
+
+            if ($this->hariKerja($schedule, $date)) {
+                $workingDays++;
+            }
+        }
+
+        return $workingDays;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function missingScheduleDates(Pegawai $pegawai, PeriodePenilaian $periode): array
+    {
+        $start = Carbon::parse($periode->getRawOriginal('tanggal_mulai'))->startOfDay();
+        $end = Carbon::parse($periode->getRawOriginal('tanggal_selesai'))
+            ->min(now()->startOfDay());
+        if ($end->lt($start)) {
+            return [];
+        }
+
+        $pegawai->loadMissing('jabatan');
+        $schedules = MasterJamKerja::where(function ($query) use ($pegawai) {
+            $query->whereNull('jabatan_id')
+                ->orWhere('jabatan_id', $pegawai->jabatan_id);
+        })->get();
+        $attendance = $pegawai->absensis()
+            ->whereDate('tanggal', '>=', $start->toDateString())
+            ->whereDate('tanggal', '<=', $end->toDateString())
+            ->whereIn('status', self::PRESENT_STATUSES)
+            ->get();
+        $missingDates = [];
+
+        foreach ($attendance as $record) {
+            $date = Carbon::parse($record->getRawOriginal('tanggal'));
+            if (
+                ! HariLibur::detail($date->toDateString())
+                && ! $this->jadwalUntukTanggal($schedules, $pegawai, $date, $record->status)
+            ) {
+                $missingDates[] = $date->toDateString();
+            }
+        }
+
+        return array_values(array_unique($missingDates));
     }
 
     private function jadwalUntukTanggal(
@@ -180,8 +289,12 @@ class PresensiPotonganService
         return $this->jadwalUntukTanggal($jadwalKerja, $pegawai, $tanggal, 'hadir');
     }
 
-    private function hariKerja(mixed $jadwal, Carbon $tanggal): bool
+    private function hariKerja(Pegawai $pegawai, mixed $jadwal, Carbon $tanggal): bool
     {
+        if ($pegawai->jenis_pegawai === 'operator') {
+            return $jadwal !== null && $this->jadwalShiftOperatorService->statusPadaTanggal($pegawai, $tanggal) !== 'L';
+        }
+
         if (HariLibur::detail($tanggal->toDateString())) {
             return false;
         }
@@ -207,19 +320,30 @@ class PresensiPotonganService
         return $selisihDetik > 0 ? (int) ceil($selisihDetik / 60) : 0;
     }
 
-    private function catatKejadian(array &$events, Collection $rules, string $kategori): void
+    private function aturan(Collection $rules, string $tipe, ?int $menit = null): MasterJenisPotongan
     {
-        $namaAturan = self::RULES[$kategori];
-        $aturan = $rules->get($namaAturan);
+        $aturan = $rules
+            ->where('tipe_pelanggaran', $tipe)
+            ->filter(function (MasterJenisPotongan $rule) use ($menit) {
+                if ($menit === null) {
+                    return true;
+                }
 
-        if (! $aturan && $kategori === 'unexcused') {
-            $aturan = $rules->get('Alpa');
-        }
+                return ($rule->menit_min === null || $menit >= $rule->menit_min)
+                    && ($rule->menit_max === null || $menit <= $rule->menit_max);
+            })
+            ->sortByDesc('menit_min')
+            ->first();
 
         if (! $aturan) {
-            throw new RuntimeException("Aturan potongan presensi '{$namaAturan}' belum dikonfigurasi.");
+            throw new RuntimeException("Aturan potongan presensi '{$tipe}' belum dikonfigurasi untuk kejadian tersebut.");
         }
 
+        return $aturan;
+    }
+
+    private function catatKejadian(array &$events, MasterJenisPotongan $aturan): void
+    {
         $aturanId = $aturan->id;
         $events[$aturanId] ??= [
             'jenis_potongan_id' => $aturanId,
@@ -238,7 +362,7 @@ class PresensiPotonganService
                 ->delete();
 
             foreach ($events as $event) {
-                $event['persen_potongan'] = round($event['persen_potongan']);
+                $event['persen_potongan'] = round($event['persen_potongan'], 2);
 
                 PresensiPotongan::create([
                     'pegawai_id' => $pegawai->id,

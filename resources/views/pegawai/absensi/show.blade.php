@@ -103,9 +103,17 @@
                             <small>Jam Pulang</small>
                             <strong>{{ $absensi->jam_pulang ? \Carbon\Carbon::parse($absensi->jam_pulang)->format('H:i') : '-' }}</strong>
                             <span>WIB</span>
+                            @if ($absensi->durasiLembur() !== null)
+                                <small>(+ {{ $absensi->durasiLembur() }})</small>
+                                <small>{{ $absensi->lemburSelesai()->format('d/m/Y') }}</small>
+                            @elseif ($absensi->lemburAktifPada(\Carbon\Carbon::now('Asia/Jakarta')))
+                                <small>Lembur aktif</small>
+                            @endif
                         </div>
                     </div>
                 </div>
+
+                @include('components.attendance-punch-evidence', ['attendance' => $absensi])
 
                 <dl class="attendance-detail-data">
                     <div>

@@ -59,6 +59,7 @@ class KalenderCutiService
             $tanggal = $tanggal->addDay()
         ) {
             $isHariKerja = $this->tentukanHariKerja(
+                $pegawai,
                 $tanggal,
                 $jadwalKerja
             );
@@ -113,6 +114,7 @@ class KalenderCutiService
         );
 
         return $this->tentukanHariKerja(
+            $pegawai,
             $date,
             $this->ambilJadwalKerja($pegawai)
         );
@@ -222,9 +224,15 @@ class KalenderCutiService
     }
 
     private function tentukanHariKerja(
+        Pegawai $pegawai,
         CarbonImmutable $tanggal,
         Collection $jadwalKerja
     ): bool {
+        if ($pegawai->jenis_pegawai === 'operator') {
+            // An unpublished roster does not create a free day for leave purposes.
+            return HariLibur::untukPegawai($pegawai, $tanggal->toDateString()) === null;
+        }
+
         if (HariLibur::detail($tanggal->toDateString())) {
             return false;
         }

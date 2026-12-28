@@ -12,7 +12,8 @@
     @endphp
 
     <div class="kepala-bagian-dashboard">
-        <section class="kb-hero">
+        <section class="kb-hero live-weather-hero" data-live-weather>
+ @include('components.live-weather-scene')
             <div class="kb-hero-top">
                 <div class="kb-hero-intro">
                     <div class="kb-hero-eyebrow">
@@ -23,12 +24,10 @@
                         <span>Dashboard Tim</span>
                     </div>
 
-                    <h1>Selamat Datang, {{ auth()->user()->name }}</h1>
+                    <div class="live-weather-meta"><span data-weather-reading>Memuat cuaca...</span><span><i class="fa-solid fa-location-dot"></i> <span data-weather-location>Menunggu lokasi GPS</span></span></div>
+<h1><span data-weather-greeting>Selamat</span>, {{ auth()->user()->name }}</h1>
 
-                    <p>
-                        Pantau kinerja atasan, progres laporan tim,
-                        dan proses penilaian KPI dalam satu dashboard.
-                    </p>
+                    <p data-weather-message>Tetap semangat dalam memimpin tim.</p>
                 </div>
 
                 <div class="kb-hero-period">
@@ -364,4 +363,11 @@
         rel="stylesheet"
         href="{{ asset('css/kepala-bagian/dashboard.css') }}?v={{ file_exists(public_path('css/kepala-bagian/dashboard.css')) ? filemtime(public_path('css/kepala-bagian/dashboard.css')) : '1' }}"
     >
+@endpush
+
+@push('styles')
+<link rel="stylesheet" href="{{ asset('css/live-weather.css') }}?v=1">
+@endpush
+@push('scripts')
+<script src="{{ asset('js/live-weather.js') }}?v=1" defer></script>
 @endpush

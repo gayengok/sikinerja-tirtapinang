@@ -368,7 +368,7 @@ class RekapAbsensiController extends Controller
                     }
                 }
 
-                if (! $absensi->jam_pulang) {
+                if (! $absensi->jam_pulang && ! $absensi->lemburAktifPada(Carbon::now('Asia/Jakarta'))) {
                     $jumlah['tidak_absen_pulang']++;
                 }
             }

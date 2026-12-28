@@ -6,14 +6,18 @@
 @php
     $predikatRata = $avg === null
         ? 'Belum tersedia'
-        : ($avg >= 90 ? 'Sangat Baik'
-            : ($avg >= 75 ? 'Baik' : 'Perlu Perbaikan'));
+        : (! $hasNewCalculation ? 'Hasil tersimpan (rumus lama)'
+        : ($avg >= 110 ? 'Istimewa'
+            : ($avg >= 100 ? 'Baik'
+                : ($avg >= 85 ? 'Cukup'
+                    : ($avg >= 70 ? 'Kurang' : 'Sangat Kurang')))));
 
-    $ringProgress = min(100, max(0, (float) ($avg ?? 0)));
+    $scoreMax = $hasNewCalculation ? 110 : 100;
+    $ringProgress = min(100, max(0, (float) ($avg ?? 0) / $scoreMax * 100));
 
     $tabOptions = [
         'semua' => 'Semua',
-        'sangat_baik' => 'Sangat Baik',
+        'sangat_baik' => 'Istimewa',
         'baik' => 'Baik',
         'perbaikan' => 'Butuh Perbaikan',
     ];
@@ -41,7 +45,7 @@
 
                 <strong>
                     {{ $avg !== null ? number_format($avg, 2, ',', '.') : '-' }}
-                    <em>/ 100 pt</em>
+                    <em>/ {{ $scoreMax }} pt</em>
                 </strong>
 
                 <b>
@@ -58,9 +62,9 @@
             <div class="hasil-performance-ring"
                  style="--progress: {{ $ringProgress * 3.6 }}deg">
                 <strong>
-                    {{ $avg !== null ? number_format($avg, 1, ',', '.') : '-' }}%
+                    {{ $avg !== null ? number_format($avg, 1, ',', '.') : '-' }}
                 </strong>
-                <small>Indeks</small>
+                <small>Poin</small>
             </div>
         </div>
 
@@ -109,7 +113,7 @@
                     : '-' }}
             </strong>
 
-            <b>Bruto Resmi</b>
+            <b>Total Diterima</b>
             <small class="summary-status">
                 Rata-rata pegawai yang telah dinilai
             </small>
@@ -153,15 +157,9 @@
                         $nilaiKpi = $tren['avg_kpi'];
                         $nilaiAkhir = $tren['avg_nilai'];
 
-                        $tinggiKpi = min(
-                            100,
-                            max(0, (float) ($nilaiKpi ?? 0))
-                        );
+                        $tinggiKpi = min(100, max(0, (float) ($nilaiKpi ?? 0) / 110 * 100));
 
-                        $tinggiAkhir = min(
-                            100,
-                            max(0, (float) ($nilaiAkhir ?? 0))
-                        );
+                        $tinggiAkhir = min(100, max(0, (float) ($nilaiAkhir ?? 0) / 110 * 100));
                     @endphp
 
                     <button type="button"
@@ -287,7 +285,7 @@
                             <th>KPI Otomatis</th>
                             <th>Realisasi Laporan</th>
                             <th>Nilai Akhir</th>
-                            <th>Tukin Bruto</th>
+                            <th>Total Tukin</th>
                             <th class="hasil-table-action-heading">Aksi</th>
                         </tr>
                     </thead>
@@ -359,7 +357,7 @@
                                 <td>
                                     <strong class="hasil-table-money">
                                         {{ $hasil->exists
-                                            ? 'Rp '.number_format((float) $hasil->tukin_bruto, 0, ',', '.')
+                                            ? 'Rp '.number_format((float) $hasil->tukin_neto, 0, ',', '.')
                                             : '-' }}
                                     </strong>
 
@@ -370,6 +368,12 @@
                                                 ? 'Dikirim'
                                                 : 'Draft') }}
                                     </small>
+                                    @if (($hasil->hari_kerja_payroll ?? 0) > 0)
+                                        <small class="hasil-table-hint">
+                                            Prorata {{ $hasil->jumlah_laporan_disetujui }}/{{ $hasil->hari_kerja_payroll }}
+                                            hari ({{ number_format((float) $hasil->persentase_prorata_tukin, 2, ',', '.') }}%)
+                                        </small>
+                                    @endif
                                 </td>
 
                                 <td class="hasil-table-action-cell">
@@ -444,11 +448,11 @@
 
                         <div class="hasil-card-footer">
                             <div>
-                                <small>TUKIN BRUTO</small>
+                                <small>TOTAL TUKIN</small>
 
                                 <strong>
                                     {{ $hasil->exists
-                                        ? 'Rp '.number_format((float) $hasil->tukin_bruto, 0, ',', '.')
+                                        ? 'Rp '.number_format((float) $hasil->tukin_neto, 0, ',', '.')
                                         : '-' }}
                                 </strong>
 
@@ -459,6 +463,12 @@
                                             ? 'Dikirim'
                                             : 'Draft') }}
                                 </span>
+                                @if (($hasil->hari_kerja_payroll ?? 0) > 0)
+                                    <span>
+                                        Prorata {{ $hasil->jumlah_laporan_disetujui }}/{{ $hasil->hari_kerja_payroll }}
+                                        hari ({{ number_format((float) $hasil->persentase_prorata_tukin, 2, ',', '.') }}%)
+                                    </span>
+                                @endif
                             </div>
 
                             <a href="{{ route('atasan.hasil-penilaian.show', [
@@ -493,8 +503,8 @@
             <p>
                 Perhitungan otomatis berdasarkan capaian KPI dari laporan
                 pegawai yang telah disetujui. Atasan tidak mengisi nilai
-                capaian. KPI atau kompetensi yang belum memiliki nilai
-                dihitung 0 pada hasil sementara.
+                capaian. KPI yang belum memiliki target atau realisasi
+                ditahan hingga data lengkap.
             </p>
         </div>
     </aside>

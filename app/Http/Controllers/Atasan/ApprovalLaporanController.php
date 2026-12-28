@@ -10,6 +10,7 @@ use App\Models\PenilaianKpi;
 use App\Models\PeriodePenilaian;
 use App\Services\PegawaiNotificationService;
 use App\Services\TeamVisibilityService;
+use App\Support\KpiCalculator;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -199,7 +200,7 @@ class ApprovalLaporanController extends Controller
             ->orderByDesc('tanggal_mulai')
             ->first();
 
-        if (! $periode || ! $pegawai->jabatan) {
+        if (! $periode || $periode->status === 'final' || ! $pegawai->jabatan) {
             return;
         }
 
@@ -234,7 +235,12 @@ class ApprovalLaporanController extends Controller
 
             $target = (float) ($masterKpi->target_default ?? 0);
             $realisasi = (float) $realisasiPerKpi[$masterKpi->id];
-            $persenCapaian = $this->hitungPersenCapaian($masterKpi->arah_capaian, $target, $realisasi);
+            $persenCapaian = KpiCalculator::achievementPercentage(
+                $masterKpi->arah_capaian,
+                $target,
+                $realisasi,
+                (float) ($masterKpi->batas_capaian ?? 110)
+            );
 
             PenilaianKpi::updateOrCreate(
                 [
@@ -252,19 +258,6 @@ class ApprovalLaporanController extends Controller
                 ]
             );
         }
-    }
-
-    private function hitungPersenCapaian(string $arahCapaian, float $target, float $realisasi): float
-    {
-        if ($target <= 0) {
-            return 0;
-        }
-
-        if ($arahCapaian === 'minimal') {
-            return $realisasi <= 0 ? 0 : round(($target / $realisasi) * 100, 2);
-        }
-
-        return round(($realisasi / $target) * 100, 2);
     }
 
     private function skorDariCapaian(float $persenCapaian): int

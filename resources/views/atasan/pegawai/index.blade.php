@@ -10,8 +10,9 @@
 @section('content')
     @php
         $skorTampilan = $skorTim !== null
-            ? min(100, max(0, round($skorTim, 1)))
+            ? min(110, max(0, round($skorTim, 1)))
             : null;
+        $progressSkorTim = $skorTampilan !== null ? min(100, $skorTampilan / 110 * 100) : 0;
 
         $periodeLabel = $periodeAktif?->tanggal_mulai
             ? \Carbon\Carbon::parse($periodeAktif->tanggal_mulai)->translatedFormat('F Y')
@@ -19,11 +20,13 @@
 
         $statusKinerja = $skorTampilan === null
             ? 'Penilaian Belum Tersedia'
-            : ($skorTampilan >= 90
-                ? 'Kinerja Tim Optimal'
-                : ($skorTampilan >= 75
+            : ($skorTampilan >= 110
+                ? 'Kinerja Tim Istimewa'
+                : ($skorTampilan >= 100
                     ? 'Kinerja Tim Baik'
-                    : 'Kinerja Tim Perlu Evaluasi'));
+                    : ($skorTampilan >= 85
+                        ? 'Kinerja Tim Cukup'
+                        : 'Kinerja Tim Perlu Evaluasi')));
 
         $deskripsiKinerja = $skorTampilan === null
             ? 'Belum ada nilai akhir yang tercatat untuk periode aktif.'
@@ -31,17 +34,19 @@
 
         $gradeKinerja = $skorTampilan === null
             ? 'Belum Dinilai'
-            : ($skorTampilan >= 90
-                ? 'Sangat Baik'
-                : ($skorTampilan >= 75
+            : ($skorTampilan >= 110
+                ? 'Istimewa'
+                : ($skorTampilan >= 100
                     ? 'Baik'
-                    : 'Perlu Evaluasi'));
+                    : ($skorTampilan >= 85
+                        ? 'Cukup'
+                        : ($skorTampilan >= 70 ? 'Kurang' : 'Sangat Kurang'))));
 
         $gradeClass = $skorTampilan === null
             ? 'is-neutral'
-            : ($skorTampilan >= 90
+            : ($skorTampilan >= 100
                 ? 'is-excellent'
-                : ($skorTampilan >= 75
+                : ($skorTampilan >= 85
                     ? 'is-good'
                     : 'is-warning'));
     @endphp
@@ -95,13 +100,13 @@
 
                 <div
                     class="atasan-team-ring"
-                    style="--progress: {{ ($skorTampilan ?? 0) * 3.6 }}deg"
+                    style="--progress: {{ ($progressSkorTim ?? 0) * 3.6 }}deg"
                     role="img"
-                    aria-label="Skor kinerja tim: {{ $skorTampilan !== null ? number_format($skorTampilan, 1, ',', '.') . ' persen' : 'Belum tersedia' }}"
+                    aria-label="Skor kinerja tim:                     {{ $skorTampilan !== null ? number_format($skorTampilan, 1, ',', '.') . ' dari 110' : 'Belum tersedia' }}"
                 >
                     <div class="atasan-team-ring-inner">
                         <strong>
-                            {{ $skorTampilan !== null ? number_format($skorTampilan, 1, ',', '.') . '%' : '-' }}
+                            {{ $skorTampilan !== null ? number_format($skorTampilan, 1, ',', '.') : '-' }}
                         </strong>
 
                         <small>SKOR TIM</small>

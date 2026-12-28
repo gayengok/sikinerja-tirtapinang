@@ -18,6 +18,7 @@ class MasterKpi extends Model
         'skor',
         'keterangan',
         'bobot',
+        'batas_capaian',
         'arah_capaian',
         'urutan',
     ];

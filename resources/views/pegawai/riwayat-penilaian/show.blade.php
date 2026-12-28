@@ -3,7 +3,7 @@
 @section('content')
     @php
         $predicateClass = match ($hasil->predikat) {
-            'Sangat Baik' => 'assessment-excellent',
+            'Istimewa', 'Sangat Baik' => 'assessment-excellent',
             'Baik' => 'assessment-good',
             'Cukup' => 'assessment-fair',
             'Kurang' => 'assessment-poor',
@@ -11,6 +11,9 @@
         };
         $status = $hasil->status === 'dikirim' ? 'Dikirim' : 'Draft';
         $score = (float) ($hasil->nilai_akhir ?? 0);
+        $hasAllowanceBreakdown = $hasil->tunjangan_kpi !== null && $hasil->tunjangan_disiplin !== null;
+        $scoreMaxDisplay = $hasAllowanceBreakdown ? 110 : 100;
+        $nilaiPotongan = (float) ($hasil->potongan_disiplin_nominal ?? 0);
     @endphp
     <div class="pegawai-page history-detail-page">
         <div class="history-detail-heading">
@@ -53,42 +56,54 @@
                 <h2>Evaluasi Capaian Kerja</h2><span class="{{ $predicateClass }}"><i class="fa-solid fa-circle"></i>
                     Predikat {{ $hasil->predikat ?? '-' }}</span>
             </div>
-            <div class="history-score-line"><strong>{{ $hasil->nilai_akhir ?? '-' }}</strong><span>/
-                    100</span><small>Standar Minimal: 75.00</small></div>
-            <div class="history-progress-label"><span>Progress Bobot Kinerja</span><b>{{ round($score) }}% Tercapai</b>
-            </div><i class="history-progress"><em style="width:{{ min(100, max(0, $score)) }}%"></em></i>
-            <div class="history-scale"><span>0</span><span>Kurang (0-50)</span><span>Cukup (51-75)</span><span>Baik
-                    (76-100)</span></div>
-            @if ($score < 75)
+            <div class="history-score-line"><strong>{{ number_format($score, 2, ',', '.') }}</strong><span>/
+                    {{ $scoreMaxDisplay }}</span><small>{{ $hasAllowanceBreakdown ? 'Predikat Baik mulai 100' : 'Hasil lama, tidak dihitung ulang' }}</small></div>
+            <div class="history-progress-label"><span>Skor KPI</span><b>{{ number_format($score, 2, ',', '.') }} poin</b>
+            </div><i class="history-progress"><em style="width:{{ min(100, max(0, $score / $scoreMaxDisplay * 100)) }}%"></em></i>
+            @if ($hasAllowanceBreakdown)
+                <div class="history-scale"><span>0</span><span>Kurang: 70</span><span>Cukup: 85</span><span>Baik: 100</span><span>Istimewa: 110</span></div>
+            @endif
+            @if ($score < 70)
                 <div class="history-alert"><i class="fa-solid fa-triangle-exclamation"></i> Nilai akhir masih di bawah
-                    standar minimal penilaian.</div>
+                    predikat Kurang.</div>
             @endif
         </section>
         <section class="history-card">
             <div class="history-card-title"><span><i class="fa-solid fa-circle-dollar-to-slot"></i></span>
                 <div>
-                    <h2>Rincian Tunjangan Kinerja</h2><small>Perhitungan reward presensi & skor</small>
+                    <h2>Rincian Tunjangan Kinerja</h2><small>Skor KPI dan potongan disiplin</small>
                 </div><b><i class="fa-solid fa-circle-check"></i> Terverifikasi</b>
             </div>
-            <div class="history-money-row"><span>Tukin Bruto</span><strong>Rp
+            <div class="history-money-row"><span>Tunjangan KPI</span><strong>
+                    {{ $hasAllowanceBreakdown ? 'Rp ' . number_format($hasil->tunjangan_kpi, 0, ',', '.') : 'Rincian lama tidak tersedia' }}</strong></div>
+            <div class="history-money-row"><span>Tunjangan Disiplin setelah potongan</span><strong>
+                    {{ $hasAllowanceBreakdown ? 'Rp ' . number_format($hasil->tunjangan_disiplin, 0, ',', '.') : 'Rincian lama tidak tersedia' }}</strong></div>
+            <div class="history-money-row"><span>Tukin Bruto sebelum potongan disiplin</span><strong>Rp
                     {{ number_format($hasil->tukin_bruto ?? 0, 0, ',', '.') }}</strong></div>
-            <div class="history-money-row"><span>Total Potongan Presensi</span><strong
-                    class="deduction">{{ number_format((float) ($hasil->total_potongan_presensi ?? 0), 0) }}%</strong></div>
+            <div class="history-money-row"><span>Total Potongan Disiplin</span><strong class="deduction">
+                    {{ number_format((float) ($hasil->total_potongan_presensi ?? 0), 2) }}% ·
+                    {{ $hasil->potongan_disiplin_nominal !== null ? 'Rp ' . number_format($nilaiPotongan, 0, ',', '.') : 'Rincian nominal lama tidak tersedia' }}</strong></div>
             @forelse ($presensiPotongans as $potongan)
                 <div class="history-money-row">
                     <span>{{ $potongan->jenisPotongan?->nama_potongan ?? 'Potongan Presensi' }}
-                        ({{ $potongan->jumlah_kejadian }} kejadian;
-                        tarif {{ number_format((float) ($potongan->jenisPotongan?->persen_potongan ?? 0), 2) }}%
-                        per kejadian)</span>
-                    <strong class="deduction">Total {{ number_format((float) $potongan->persen_potongan, 0) }}%</strong>
+                        ({{ $potongan->jumlah_kejadian }} kejadian)</span>
+                    <strong class="deduction">Total {{ number_format((float) $potongan->persen_potongan, 2) }}%</strong>
                 </div>
             @empty
                 <div class="history-money-row"><span>Rincian potongan</span><strong>Tidak ada</strong></div>
             @endforelse
-            <div class="history-money-row"><span>Nilai Potongan</span><strong class="deduction">Rp
-                    {{ number_format((float) ($hasil->tukin_bruto ?? 0) * (float) ($hasil->total_potongan_presensi ?? 0) / 100, 0, ',', '.') }}</strong></div>
             <div class="history-money-row total">
-                <div><span>Tukin Neto</span><small>Total pencairan bulan ini</small></div><strong>Rp
+                <div>
+                    <span>Tukin Neto</span>
+                    <small>
+                        @if (($hasil->hari_kerja_payroll ?? 0) > 0)
+                            {{ $hasil->jumlah_laporan_disetujui }}/{{ $hasil->hari_kerja_payroll }} hari kerja disetujui
+                            ({{ number_format((float) $hasil->persentase_prorata_tukin, 2, ',', '.') }}%)
+                        @else
+                            Total pencairan bulan ini
+                        @endif
+                    </small>
+                </div><strong>Rp
                     {{ number_format($hasil->tukin_neto ?? 0, 0, ',', '.') }}</strong>
             </div>
         </section>

@@ -191,7 +191,7 @@
         <aside class="master-periode-note">
             <i class="fa-solid fa-circle-info"></i>
             <p><strong>Ketentuan Periode Penilaian Kinerja</strong> Periode penilaian menentukan rentang waktu pengisian
-                capaian KPI harian, evaluasi kompetensi perilaku, dan kalkulasi potongan presensi pegawai secara otomatis.
+                capaian KPI harian dan kalkulasi potongan presensi pegawai secara otomatis.
             </p>
         </aside>
     </div>

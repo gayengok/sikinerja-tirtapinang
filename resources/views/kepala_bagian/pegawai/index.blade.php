@@ -33,8 +33,8 @@
                 <article class="team-stat team-stat-skp">
                     <div class="team-stat-heading"><span>Rata-rata Capaian SKP</span><i class="fa-solid fa-chart-line"></i></div>
                     @if ($rataSkp !== null)
-                        <strong>{{ number_format($rataSkp, 1) }}% <span>{{ $rataSkp >= 90 ? 'Sangat Baik' : ($rataSkp >= 80 ? 'Baik' : 'Perlu Evaluasi') }}</span></strong>
-                        <div class="team-stat-progress"><span style="width: {{ min(100, max(0, $rataSkp)) }}%"></span></div>
+                        <strong>{{ number_format($rataSkp, 1) }} <span>{{ $rataSkp >= 110 ? 'Istimewa' : ($rataSkp >= 100 ? 'Baik' : ($rataSkp >= 85 ? 'Cukup' : ($rataSkp >= 70 ? 'Kurang' : 'Sangat Kurang'))) }}</span></strong>
+                        <div class="team-stat-progress"><span style="width: {{ min(100, max(0, $rataSkp / 110 * 100)) }}%"></span></div>
                         <small>Periode {{ $periodeAktif?->nama_periode ?? 'terakhir tersedia' }}</small>
                     @else
                         <strong class="team-stat-unavailable">Belum tersedia</strong>
@@ -106,7 +106,7 @@
                     $nilaiSkp = is_numeric($pegawai->skp_score) ? (float) $pegawai->skp_score : null;
                     $statusSkp = $nilaiSkp === null
                         ? 'Belum dinilai'
-                        : ($nilaiSkp >= 90 ? 'Sangat Baik' : ($nilaiSkp >= 80 ? 'Baik' : 'Perlu Evaluasi'));
+                        : ($nilaiSkp >= 110 ? 'Istimewa' : ($nilaiSkp >= 100 ? 'Baik' : ($nilaiSkp >= 85 ? 'Cukup' : ($nilaiSkp >= 70 ? 'Kurang' : 'Sangat Kurang'))));
                 @endphp
                 <article class="team-member-card">
                     <div class="team-person">
@@ -130,7 +130,7 @@
                     </div>
                     <div class="team-member-skp">
                         <div><span>Capaian SKP</span><strong>{{ $nilaiSkp !== null ? number_format($nilaiSkp, 0) . '%' : '-' }}</strong></div>
-                        <div class="team-member-progress"><span style="width: {{ $nilaiSkp !== null ? min(100, max(0, $nilaiSkp)) : 0 }}%"></span></div>
+                        <div class="team-member-progress"><span style="width: {{ $nilaiSkp !== null ? min(100, max(0, $nilaiSkp / 110 * 100)) : 0 }}%"></span></div>
                         <small>{{ $periodeAktif?->nama_periode ?? 'Periode berjalan' }} <b>{{ $statusSkp }}</b></small>
                     </div>
                     <div class="team-member-actions">

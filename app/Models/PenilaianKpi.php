@@ -17,6 +17,8 @@ class PenilaianKpi extends Model
         'realisasi_otomatis',
         'realisasi_final',
         'persen_capaian',
+        'bobot_digunakan',
+        'batas_capaian_digunakan',
         'skor',
         'keterangan',
     ];

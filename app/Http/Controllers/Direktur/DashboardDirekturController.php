@@ -22,7 +22,7 @@ class DashboardDirekturController extends Controller
             ->orderBy('nama')
             ->get();
 
-        $periodeAktif = PeriodePenilaian::where('status', 'berjalan')
+        $periodeAktif = PeriodePenilaian::aktif()
             ->orderByDesc('tanggal_mulai')
             ->first();
 

@@ -22,7 +22,7 @@
 
         <aside class="master-kpi-rule"><i class="fa-solid fa-circle-info"></i>
             <div><strong>Informasi Ketentuan Bobot:</strong>
-                <p>Total bobot KPI untuk satu jabatan tidak boleh melebihi <b>60%</b>.</p>
+                <p>Total bobot KPI untuk satu jabatan wajib tepat <b>100%</b> saat kalkulasi.</p>
             </div>
         </aside>
         <section class="master-kpi-edit-card">
@@ -63,12 +63,28 @@
                         @enderror
                     </div>
                     <div class="master-kpi-edit-field"><label for="bobot">Bobot (%) <em>*</em></label>
-                        <div class="suffix-input"><input type="number" step="0.01" min="0" max="60"
+                        <div class="suffix-input"><input type="number" step="0.01" min="0" max="100"
                                 name="bobot" id="bobot" value="{{ old('bobot', $masterKpi->bobot) }}"
                                 class="@error('bobot') invalid @enderror"><span>%</span></div>
                         @error('bobot')
                             <b>{{ $message }}</b>
                         @enderror
+                    </div>
+                    <div class="master-kpi-edit-two">
+                        <div class="master-kpi-edit-field"><label for="arah_capaian">Arah Capaian</label>
+                            <select name="arah_capaian" id="arah_capaian">
+                                <option value="maksimal" @selected(old('arah_capaian', $masterKpi->arah_capaian) === 'maksimal')>Maksimal</option>
+                                <option value="minimal" @selected(old('arah_capaian', $masterKpi->arah_capaian) === 'minimal')>Minimal</option>
+                            </select>
+                        </div>
+                        <div class="master-kpi-edit-field"><label for="batas_capaian">Batas Capaian (%)</label>
+                            <div class="suffix-input"><input type="number" step="0.01" min="0" max="110"
+                                    name="batas_capaian" id="batas_capaian"
+                                    value="{{ old('batas_capaian', $masterKpi->batas_capaian ?? $batasCapaianDefault) }}"><span>%</span></div>
+                            @error('batas_capaian')
+                                <b>{{ $message }}</b>
+                            @enderror
+                        </div>
                     </div>
                 </div>
                 <div class="master-kpi-edit-two">

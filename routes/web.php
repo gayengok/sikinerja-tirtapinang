@@ -5,12 +5,10 @@ use App\Http\Controllers\Atasan\ApprovalLaporanController;
 use App\Http\Controllers\Atasan\DashboardAtasanController;
 use App\Http\Controllers\Atasan\HasilPenilaianController;
 use App\Http\Controllers\Atasan\JadwalShiftController;
-use App\Http\Controllers\Atasan\KompetensiController;
 use App\Http\Controllers\Atasan\PegawaiAtasanController;
 use App\Http\Controllers\Atasan\PenilaianKpiController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\KepalaBagian\DashboardKepalaBagianController;
-use App\Http\Controllers\KepalaBagian\KompetensiAtasanController;
 use App\Http\Controllers\KepalaBagian\PegawaiTimController;
 use App\Http\Controllers\KepalaBagian\PenilaianAtasanController;
 use App\Http\Controllers\KepalaBagian\RekapDataController;
@@ -21,7 +19,6 @@ use App\Http\Controllers\Master\DivisiController;
 use App\Http\Controllers\Master\JabatanController;
 use App\Http\Controllers\Master\JamKerjaController;
 use App\Http\Controllers\Master\JenisPotonganController;
-use App\Http\Controllers\Master\MasterKompetensiController;
 use App\Http\Controllers\Master\MasterKpiController;
 use App\Http\Controllers\Master\PegawaiController;
 use App\Http\Controllers\Master\PeriodePenilaianController;
@@ -74,13 +71,11 @@ Route::middleware(['auth', 'role:master'])
         Route::get('report/rk-absensi', [RekapAbsensiController::class, 'index'])->name('report.rk-absensi');
         Route::get('report/rk-absensi/pdf', [RekapAbsensiController::class, 'downloadPdf'])->name('report.rk-absensi.pdf');
         Route::get('report/rk-absensi/excel', [RekapAbsensiController::class, 'downloadExcel'])->name('report.rk-absensi.excel');
-
         Route::resource('divisi', DivisiController::class);
         Route::resource('jabatan', JabatanController::class);
         Route::resource('pegawai', PegawaiController::class);
         Route::resource('periode-penilaian', PeriodePenilaianController::class)->parameters(['periode-penilaian' => 'periodePenilaian']);
         Route::resource('master-kpi', MasterKpiController::class)->parameters(['master-kpi' => 'masterKpi']);
-        Route::resource('master-kompetensi', MasterKompetensiController::class)->parameters(['master-kompetensi' => 'masterKompetensi']);
         Route::resource('template-laporan', TemplateLaporanController::class)->parameters(['template-laporan' => 'templateLaporan']);
         Route::resource('jam-kerja', JamKerjaController::class)->parameters(['jam-kerja' => 'jamKerja']);
         Route::resource('jenis-potongan', JenisPotonganController::class)->parameters(['jenis-potongan' => 'jenisPotongan']);
@@ -128,12 +123,6 @@ Route::middleware(['auth', 'role:atasan'])
             Route::get('/', [AbsensiController::class, 'index'])->name('index');
             Route::post('/', [AbsensiController::class, 'store'])->name('store');
             Route::get('/{absensi}', [AbsensiController::class, 'show'])->name('show');
-        });
-
-        Route::prefix('kompetensi')->name('kompetensi.')->group(function () {
-            Route::get('/', [KompetensiController::class, 'index'])->name('index');
-            Route::get('/{pegawai}/edit', [KompetensiController::class, 'edit'])->name('edit');
-            Route::put('/{pegawai}', [KompetensiController::class, 'update'])->name('update');
         });
 
         Route::prefix('laporan')->name('laporan.')->group(function () {
@@ -198,8 +187,6 @@ Route::middleware(['auth', 'role:kepala_bagian'])
         });
 
         Route::prefix('penilaian-atasan')->name('penilaian-atasan.')->group(function () {
-            Route::get('/{pegawai}/kompetensi/edit', [KompetensiAtasanController::class, 'edit'])->name('kompetensi.edit');
-            Route::put('/{pegawai}/kompetensi', [KompetensiAtasanController::class, 'update'])->name('kompetensi.update');
             Route::get('/', [PenilaianAtasanController::class, 'index'])->name('index');
             Route::get('/{pegawai}', [PenilaianAtasanController::class, 'show'])->name('show');
             Route::get('/{pegawai}/nilai', [PenilaianAtasanController::class, 'create'])->name('create');
@@ -228,8 +215,6 @@ Route::middleware(['auth', 'role:direktur'])
 
         Route::prefix('penilaian-kepala-bagian')->name('penilaian-kepala-bagian.')->group(function () {
             Route::get('/', [PenilaianKepalaBagianController::class, 'index'])->name('index');
-            Route::get('/{pegawai}/kompetensi/edit', [PenilaianKepalaBagianController::class, 'editKompetensi'])->name('kompetensi.edit');
-            Route::put('/{pegawai}/kompetensi', [PenilaianKepalaBagianController::class, 'updateKompetensi'])->name('kompetensi.update');
             Route::get('/{pegawai}/pdf', [PenilaianKepalaBagianController::class, 'downloadPdf'])->name('pdf');
             Route::get('/{pegawai}', [PenilaianKepalaBagianController::class, 'show'])->name('show');
             Route::get('/{pegawai}/nilai', [PenilaianKepalaBagianController::class, 'create'])->name('create');

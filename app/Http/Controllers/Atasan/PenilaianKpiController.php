@@ -8,6 +8,7 @@ use App\Models\Pegawai;
 use App\Models\PenilaianKpi;
 use App\Models\PeriodePenilaian;
 use App\Services\HasilPenilaianService;
+use App\Support\KpiCalculator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -19,7 +20,7 @@ class PenilaianKpiController extends Controller
 
         abort_if(! $atasan, 403, 'Data pegawai untuk akun Anda tidak ditemukan.');
 
-        $periodeAktif = PeriodePenilaian::where('status', 'berjalan')->first();
+        $periodeAktif = PeriodePenilaian::aktif()->first();
 
         $bawahans = $atasan->bawahans()
             ->with('jabatan')
@@ -48,6 +49,7 @@ class PenilaianKpiController extends Controller
         $periode = $this->resolvePeriode($request);
 
         abort_if(! $periode, 404, 'Periode penilaian aktif tidak ditemukan. Hubungi Master untuk mengaktifkan periode.');
+        abort_if($periode->status === 'final', 422, 'Periode final tidak dapat diubah.');
 
         $pegawaiBawahan->load('jabatan');
 
@@ -75,13 +77,14 @@ class PenilaianKpiController extends Controller
         $periode = $this->resolvePeriode($request);
 
         abort_if(! $periode, 404, 'Periode penilaian aktif tidak ditemukan.');
+        abort_if($periode->status === 'final', 422, 'Periode final tidak dapat diubah.');
 
         $validated = $request->validate([
             'kpi' => ['required', 'array', 'min:1'],
             'kpi.*.master_kpi_id' => ['required', 'exists:master_kpis,id'],
             'kpi.*.target' => ['nullable', 'numeric', 'min:0'],
             'kpi.*.realisasi_final' => ['required', 'numeric', 'min:0'],
-            'kpi.*.skor' => ['required', 'integer', 'min:1', 'max:5'],
+            'kpi.*.skor' => ['nullable', 'integer', 'min:1', 'max:5'],
             'kpi.*.keterangan' => ['nullable', 'string', 'max:500'],
         ], [
             'kpi.required' => 'Data penilaian KPI wajib diisi.',
@@ -89,9 +92,6 @@ class PenilaianKpiController extends Controller
             'kpi.*.master_kpi_id.exists' => 'KPI tidak ditemukan.',
             'kpi.*.realisasi_final.required' => 'Realisasi wajib diisi.',
             'kpi.*.realisasi_final.numeric' => 'Realisasi harus berupa angka.',
-            'kpi.*.skor.required' => 'Skor wajib diisi.',
-            'kpi.*.skor.integer' => 'Skor harus berupa angka bulat.',
-            'kpi.*.skor.max' => 'Skor maksimal adalah 5.',
         ]);
 
         DB::transaction(function () use ($validated, $pegawaiBawahan, $periode) {
@@ -105,9 +105,14 @@ class PenilaianKpiController extends Controller
 
                 $target = $item['target'] ?? $masterKpi->target_default;
                 $realisasi = (float) $item['realisasi_final'];
-                $persenCapaian = $this->hitungPersenCapaian($masterKpi->arah_capaian, $target, $realisasi);
+                $persenCapaian = KpiCalculator::achievementPercentage(
+                    $masterKpi->arah_capaian,
+                    $target,
+                    $realisasi,
+                    (float) ($masterKpi->batas_capaian ?? 110)
+                );
 
-                PenilaianKpi::updateOrCreate(
+                $penilaian = PenilaianKpi::updateOrCreate(
                     [
                         'pegawai_id' => $pegawaiBawahan->id,
                         'periode_id' => $periode->id,
@@ -117,10 +122,12 @@ class PenilaianKpiController extends Controller
                         'target' => $target,
                         'realisasi_final' => $realisasi,
                         'persen_capaian' => $persenCapaian,
-                        'skor' => $item['skor'],
                         'keterangan' => $item['keterangan'] ?? null,
                     ]
                 );
+                if (array_key_exists('skor', $item)) {
+                    $penilaian->update(['skor' => $item['skor']]);
+                }
             }
         });
 
@@ -183,25 +190,9 @@ class PenilaianKpiController extends Controller
             return PeriodePenilaian::find($periodeId);
         }
 
-        return PeriodePenilaian::where('status', 'berjalan')
+        return PeriodePenilaian::aktif()
             ->orderByDesc('tanggal_mulai')
             ->first();
     }
 
-    private function hitungPersenCapaian(string $arahCapaian, ?float $target, float $realisasi): float
-    {
-        if (! $target || $target == 0) {
-            return 0;
-        }
-
-        if ($arahCapaian === 'minimal') {
-            // Semakin rendah realisasi dari target, semakin baik.
-            // Persen capaian dihitung terbalik agar tetap 100% saat realisasi = target,
-            // dan lebih dari 100% saat realisasi lebih baik (lebih rendah) dari target.
-            return round(($target / $realisasi) * 100, 2);
-        }
-
-        // arah_capaian = maksimal
-        return round(($realisasi / $target) * 100, 2);
-    }
 }

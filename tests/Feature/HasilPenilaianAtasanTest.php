@@ -30,7 +30,7 @@ class HasilPenilaianAtasanTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_atasan_index_generates_hasil_penilaian_and_scores_missing_inputs_as_zero(): void
+    public function test_atasan_index_generates_a_weighted_result_and_skips_missing_kpis(): void
     {
         Carbon::setTestNow('2026-09-16 18:00:00');
         (new JenisPotonganSeeder)->run();
@@ -119,7 +119,7 @@ class HasilPenilaianAtasanTest extends TestCase
             'jabatan_id' => $jabatan->id,
             'indikator' => 'Kinerja Uji Coba',
             'target_default' => 100,
-            'bobot' => 60,
+            'bobot' => 100,
             'arah_capaian' => 'maksimal',
             'urutan' => 1,
         ]);
@@ -162,9 +162,11 @@ class HasilPenilaianAtasanTest extends TestCase
             ])
             ->assertRedirect();
 
-        $this->assertDatabaseMissing('hasil_penilaians', [
+        $this->assertDatabaseHas('hasil_penilaians', [
             'pegawai_id' => $pegawai->id,
             'periode_id' => $periode->id,
+            'nilai_akhir' => 100,
+            'predikat' => 'Baik',
         ]);
 
         $this->actingAs($atasanUser)
@@ -189,15 +191,18 @@ class HasilPenilaianAtasanTest extends TestCase
         $hasil = HasilPenilaian::where('pegawai_id', $pegawai->id)
             ->where('periode_id', $periode->id)
             ->firstOrFail();
-        $this->assertEquals(1, (float) $hasil->total_potongan_presensi);
-        $this->assertEquals(15000, (float) $hasil->tukin_bruto - (float) $hasil->tukin_neto);
+        $this->assertEquals(0.5, (float) $hasil->total_potongan_presensi);
+        $this->assertEquals(1500000, (float) $hasil->tukin_bruto);
+        $this->assertEquals(900000, (float) $hasil->tunjangan_kpi);
+        $this->assertEquals(597000, (float) $hasil->tunjangan_disiplin);
+        $this->assertEquals(3000, (float) $hasil->potongan_disiplin_nominal);
+        $this->assertEquals(1497000, (float) $hasil->tukin_neto);
 
         $this->actingAs($atasanUser)
             ->get(route('atasan.hasil-penilaian.show', ['pegawai' => $pegawai, 'periode_id' => $periode->id]))
             ->assertOk()
             ->assertSee('Terlambat Ringan')
-            ->assertSee('tarif 0.50%')
-            ->assertSee('Total 1%');
+            ->assertSee('Total 0,50%');
 
         $response = $this->actingAs($atasanUser)
             ->get('/atasan/hasil-penilaian?periode_id='.$periode->id);
@@ -206,18 +211,14 @@ class HasilPenilaianAtasanTest extends TestCase
         $response->assertSee('Daftar Penilaian Pegawai (2)');
         $response->assertSee('Pegawai Uji Coba');
         $response->assertSee('Pegawai Belum Dinilai');
-        $response->assertSee('Kurang');
+        $response->assertSee('Baik');
         $this->assertDatabaseHas('hasil_penilaians', [
             'pegawai_id' => $pegawai->id,
             'periode_id' => $periode->id,
         ]);
-        $this->assertDatabaseHas('hasil_penilaians', [
+        $this->assertDatabaseMissing('hasil_penilaians', [
             'pegawai_id' => $pegawaiBelumDinilai->id,
             'periode_id' => $periode->id,
-            'rata_skor_kpi' => 0,
-            'rata_skor_kompetensi' => 0,
-            'nilai_akhir' => 0,
-            'tukin_bruto' => 0,
         ]);
         $this->assertDatabaseHas('penilaian_kpis', [
             'pegawai_id' => $pegawai->id,

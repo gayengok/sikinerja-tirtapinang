@@ -39,7 +39,6 @@
         </section>
         <div class="master-periode-detail-stats">
             <div><strong>{{ $periodePenilaian->penilaianKpis->count() }}</strong><span>Penilaian KPI</span></div>
-            <div><strong>{{ $periodePenilaian->penilaianKompetensis->count() }}</strong><span>Kompetensi</span></div>
             <div><strong>{{ $periodePenilaian->hasilPenilaians->count() }}</strong><span>Hasil Penilaian</span></div>
         </div>
         <aside class="master-periode-detail-note"><i class="fa-solid fa-circle-info"></i>

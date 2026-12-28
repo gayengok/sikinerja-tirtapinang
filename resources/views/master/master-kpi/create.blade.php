@@ -66,14 +66,31 @@
 
 
                     <div class="master-kpi-create-field"><label for="bobot">Bobot (%) <em>*</em></label>
-                        <div class="suffix-input"><input type="number" step="0.01" min="0" max="60"
+                        <div class="suffix-input"><input type="number" step="0.01" min="0" max="100"
                                 name="bobot" id="bobot" value="{{ old('bobot') }}" placeholder="0"
                                 class="@error('bobot') invalid @enderror"><span>%</span></div>
                         @error('bobot')
                             <b>{{ $message }}</b>
                         @enderror
                     </div>
-                </div><small class="master-kpi-total">Total akumulasi bobot KPI adalah maksimal 60% per jabatan.</small>
+                </div><small class="master-kpi-total">Total bobot seluruh KPI per jabatan wajib tepat 100% saat perhitungan.</small>
+
+                <div class="master-kpi-create-two">
+                    <div class="master-kpi-create-field"><label for="arah_capaian">Arah Capaian</label>
+                        <select name="arah_capaian" id="arah_capaian">
+                            <option value="maksimal" @selected(old('arah_capaian', 'maksimal') === 'maksimal')>Maksimal</option>
+                            <option value="minimal" @selected(old('arah_capaian') === 'minimal')>Minimal</option>
+                        </select>
+                    </div>
+                    <div class="master-kpi-create-field"><label for="batas_capaian">Batas Capaian (%)</label>
+                        <div class="suffix-input"><input type="number" step="0.01" min="0" max="110"
+                                name="batas_capaian" id="batas_capaian"
+                                value="{{ old('batas_capaian', $batasCapaianDefault) }}"><span>%</span></div>
+                        @error('batas_capaian')
+                            <b>{{ $message }}</b>
+                        @enderror
+                    </div>
+                </div>
 
                 <div class="master-kpi-create-two">
                     <div class="master-kpi-create-field"><label for="realisasi">Realisasi</label><input type="number"

@@ -156,10 +156,6 @@
                                         {{ $isDirectorAssessment || $hasRating ? 'Hasil Penilaian KPI' : 'Nilai KPI' }} <i
                                             class="fa-solid fa-chevron-right"></i>
                                     </a>
-                                    <a class="secondary"
-                                        href="{{ route($assessmentRoutePrefix . '.kompetensi.edit', $assessmentParameters) }}">
-                                        Kompetensi <i class="fa-solid fa-chevron-right"></i>
-                                    </a>
                                 </div>
                             </article>
                         @empty
@@ -260,11 +256,6 @@
                             @if ($sudahDinilaiIds->contains($pegawai->id))
                                 <a class="view" href="{{ route($assessmentRoutePrefix . '.show', $pegawai) }}"><i
                                         class="fa-regular fa-eye"></i></a>
-                            @endif
-                            @if (in_array($targetLabel, ['atasan', 'Kepala Bagian'], true))
-                                <a class="view"
-                                    href="{{ route($assessmentRoutePrefix . '.kompetensi.edit', $pegawai) }}">Kompetensi
-                                    <i class="fa-solid fa-chevron-right"></i></a>
                             @endif
                         </div>
                 </article>@empty<div class="kpi-empty">Belum ada {{ $targetLabel }} yang ditugaskan kepada Anda.

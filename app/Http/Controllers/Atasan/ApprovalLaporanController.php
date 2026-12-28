@@ -4,13 +4,9 @@ namespace App\Http\Controllers\Atasan;
 
 use App\Http\Controllers\Controller;
 use App\Models\LaporanHarian;
-use App\Models\MasterKpi;
-use App\Models\Pegawai;
-use App\Models\PenilaianKpi;
-use App\Models\PeriodePenilaian;
+use App\Services\HasilPenilaianService;
 use App\Services\PegawaiNotificationService;
 use App\Services\TeamVisibilityService;
-use App\Support\KpiCalculator;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -147,7 +143,8 @@ class ApprovalLaporanController extends Controller
         Request $request,
         LaporanHarian $laporanHarian,
         TeamVisibilityService $teamVisibility,
-        PegawaiNotificationService $notifications
+        PegawaiNotificationService $notifications,
+        HasilPenilaianService $hasilPenilaianService
     ) {
         $atasan = $request->user()->pegawai;
 
@@ -179,96 +176,21 @@ class ApprovalLaporanController extends Controller
                     'tanggal' => $laporanHarian->tanggal->toDateString(),
                 ], false)
             );
-
-            $this->hitungKpiOtomatis($laporanHarian->pegawai_id, $laporanHarian->tanggal);
         });
+
+        $laporanHarian->loadMissing('pegawai');
+        $sync = $hasilPenilaianService->syncForDate(
+            $laporanHarian->pegawai,
+            $laporanHarian->tanggal->toDateString()
+        );
+        $successMessage = 'Laporan berhasil disetujui.';
+        $successMessage .= $sync['result']
+            ? ' Hasil KPI dan Tukin diperbarui otomatis.'
+            : ' Perhitungan tertunda: ' . $sync['issue'];
 
         return redirect()
             ->route($teamVisibility->routePrefix($request->user()) . '.laporan.index')
-            ->with('success', 'Laporan berhasil disetujui.');
-    }
-
-    /**
-     * Menghitung KPI dari seluruh laporan yang sudah disetujui pada periode aktif.
-     * Atasan tidak mengisi skor; skor ditentukan dari persentase capaian.
-     */
-    private function hitungKpiOtomatis(int $pegawaiId, string $tanggalLaporan): void
-    {
-        $pegawai = Pegawai::with('jabatan')->findOrFail($pegawaiId);
-        $periode = PeriodePenilaian::whereDate('tanggal_mulai', '<=', $tanggalLaporan)
-            ->whereDate('tanggal_selesai', '>=', $tanggalLaporan)
-            ->orderByDesc('tanggal_mulai')
-            ->first();
-
-        if (! $periode || $periode->status === 'final' || ! $pegawai->jabatan) {
-            return;
-        }
-
-        $masterKpis = MasterKpi::where('jabatan_id', $pegawai->jabatan_id)
-            ->orderBy('urutan')
-            ->get();
-
-        $laporans = LaporanHarian::where('pegawai_id', $pegawaiId)
-            ->where('status', 'disetujui')
-            ->whereBetween('tanggal', [$periode->tanggal_mulai, $periode->tanggal_selesai])
-            ->with('details.templateLaporan')
-            ->get();
-
-        $realisasiPerKpi = [];
-        foreach ($laporans as $laporan) {
-            foreach ($laporan->details as $detail) {
-                $kpiId = $detail->templateLaporan?->terhubung_ke_kpi_id;
-                $nilai = str_replace(',', '.', trim((string) $detail->nilai));
-
-                if (! $kpiId || $nilai === '' || ! is_numeric($nilai)) {
-                    continue;
-                }
-
-                $realisasiPerKpi[$kpiId] = ($realisasiPerKpi[$kpiId] ?? 0) + (float) $nilai;
-            }
-        }
-
-        foreach ($masterKpis as $masterKpi) {
-            if (! array_key_exists($masterKpi->id, $realisasiPerKpi)) {
-                continue;
-            }
-
-            $target = (float) ($masterKpi->target_default ?? 0);
-            $realisasi = (float) $realisasiPerKpi[$masterKpi->id];
-            $persenCapaian = KpiCalculator::achievementPercentage(
-                $masterKpi->arah_capaian,
-                $target,
-                $realisasi,
-                (float) ($masterKpi->batas_capaian ?? 110)
-            );
-
-            PenilaianKpi::updateOrCreate(
-                [
-                    'pegawai_id' => $pegawaiId,
-                    'periode_id' => $periode->id,
-                    'master_kpi_id' => $masterKpi->id,
-                ],
-                [
-                    'target' => $target,
-                    'realisasi_otomatis' => $realisasi,
-                    'realisasi_final' => $realisasi,
-                    'persen_capaian' => $persenCapaian,
-                    'skor' => $this->skorDariCapaian($persenCapaian),
-                    'keterangan' => 'Dihitung otomatis dari laporan harian yang disetujui.',
-                ]
-            );
-        }
-    }
-
-    private function skorDariCapaian(float $persenCapaian): int
-    {
-        return match (true) {
-            $persenCapaian >= 100 => 5,
-            $persenCapaian >= 90 => 4,
-            $persenCapaian >= 75 => 3,
-            $persenCapaian >= 60 => 2,
-            default => 1,
-        };
+            ->with('success', $successMessage);
     }
 
     public function reject(

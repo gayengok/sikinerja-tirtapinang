@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Absensi;
 use App\Models\MasterJamKerja;
 use App\Models\Pegawai;
+use App\Services\HasilPenilaianService;
 use App\Services\PegawaiNotificationService;
 use App\Services\TeamVisibilityService;
 use Carbon\Carbon;
@@ -336,7 +337,8 @@ class AbsensiAtasanController extends Controller
         Request $request,
         Absensi $absensi,
         TeamVisibilityService $teamVisibility,
-        PegawaiNotificationService $notifications
+        PegawaiNotificationService $notifications,
+        HasilPenilaianService $hasilPenilaianService
     ) {
         $atasan = $request->user()->pegawai;
 
@@ -424,9 +426,17 @@ class AbsensiAtasanController extends Controller
             }
         });
 
+        $dataAbsensi = Absensi::with('pegawai')->findOrFail($dataAbsensi->id);
+        $sync = $hasilPenilaianService->syncForDate(
+            $dataAbsensi->pegawai,
+            $dataAbsensi->tanggal->toDateString()
+        );
         $pesan = $validated['keputusan'] === 'terverifikasi'
             ? 'Data absensi berhasil diverifikasi.'
             : 'Data absensi ditandai perlu klarifikasi.';
+        $pesan .= $sync['result']
+            ? ' Hasil Tukin diperbarui otomatis.'
+            : ' Perhitungan tertunda: ' . $sync['issue'];
 
         return to_route(
             $teamVisibility->routePrefix($request->user()) . '.absensi.show',

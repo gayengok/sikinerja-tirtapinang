@@ -207,12 +207,8 @@ class LaporanHarianSeluruhPegawaiPengujianSeeder extends Seeder
 
         foreach ($kpis as $kpi) {
             $adaTemplate = MasterTemplateLaporan::query()
-                ->where('divisi_id', $divisiId)
+                ->forPegawai($pegawai)
                 ->where('terhubung_ke_kpi_id', $kpi->id)
-                ->where(function ($query) use ($jabatan) {
-                    $query->whereNull('jabatan_id')
-                        ->orWhere('jabatan_id', $jabatan->id);
-                })
                 ->exists();
 
             if ($adaTemplate) {
@@ -276,11 +272,7 @@ class LaporanHarianSeluruhPegawaiPengujianSeeder extends Seeder
     {
         return MasterTemplateLaporan::query()
             ->with(['masterKpi', 'options'])
-            ->where('divisi_id', $pegawai->jabatan->divisi_id)
-            ->where(function ($query) use ($pegawai) {
-                $query->whereNull('jabatan_id')
-                    ->orWhere('jabatan_id', $pegawai->jabatan_id);
-            })
+            ->forPegawai($pegawai)
             ->orderBy('id')
             ->get();
     }

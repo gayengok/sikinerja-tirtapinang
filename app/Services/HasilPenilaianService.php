@@ -11,6 +11,7 @@ use App\Models\PeriodePenilaian;
 use App\Models\PresensiPotongan;
 use App\Support\KpiCalculator;
 use App\Support\TukinCalculator;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -18,6 +19,42 @@ class HasilPenilaianService
 {
     public function __construct(private readonly PresensiPotonganService $presensiPotonganService)
     {
+    }
+
+    /**
+     * @return array{result: ?HasilPenilaian, issue: ?string}
+     */
+    public function syncForDate(Pegawai $pegawai, string $date): array
+    {
+        $date = Carbon::parse($date)->toDateString();
+        $periode = PeriodePenilaian::query()
+            ->where('status', 'berjalan')
+            ->whereDate('tanggal_mulai', '<=', $date)
+            ->whereDate('tanggal_selesai', '>=', $date)
+            ->orderByDesc('tanggal_mulai')
+            ->orderByDesc('id')
+            ->first();
+
+        if (! $periode) {
+            return [
+                'result' => null,
+                'issue' => "Tidak ada periode berjalan yang mencakup tanggal {$date}.",
+            ];
+        }
+
+        $result = $this->syncForPegawai($pegawai, $periode);
+        if ($result) {
+            return ['result' => $result, 'issue' => null];
+        }
+
+        $issues = $this->calculationBlockers($pegawai, $periode);
+
+        return [
+            'result' => null,
+            'issue' => $issues !== []
+                ? implode(' ', $issues)
+                : 'Perhitungan belum berhasil disimpan.',
+        ];
     }
 
     public function syncForPegawai(Pegawai $pegawai, ?PeriodePenilaian $periode): ?HasilPenilaian

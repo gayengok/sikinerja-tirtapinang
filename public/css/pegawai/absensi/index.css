@@ -2698,3 +2698,165 @@ fieldset.manual-disabled {
     white-space: nowrap;
     font-weight: 600;
 }
+
+/* Keep the real select accessible while using a consistent inset chevron. */
+.attendance-dashboard-page .manual-presence-card .manual-select-wrap {
+    position: relative;
+    width: 100%;
+    margin-bottom: 22px;
+}
+.attendance-dashboard-page .manual-presence-card .manual-select-wrap > #status {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    margin-bottom: 0;
+    padding-right: 44px;
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+}
+.attendance-dashboard-page .manual-select-wrap::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: 18px;
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid #6b8395;
+    border-bottom: 2px solid #6b8395;
+    transform: translateY(-70%) rotate(45deg);
+    pointer-events: none;
+}
+.attendance-dashboard-page .manual-select-wrap:has(select:focus)::after {
+    border-color: #0875ad;
+}
+.attendance-dashboard-page .manual-select-wrap:has(select:disabled)::after {
+    opacity: .5;
+}
+@media (max-width: 767.98px) {
+    .attendance-dashboard-page .manual-presence-card .manual-select-wrap {
+        margin-bottom: 20px;
+    }
+}
+
+.attendance-overtime-banner {
+    border: 1px solid #f0d69b;
+    background: #fff8e6;
+    color: #805d0b;
+}
+.attendance-overtime-banner p { margin: 4px 0 8px; }
+.attendance-overtime-duration {
+    display: inline-flex;
+    align-items: center;
+    background: #ffedb9;
+    color: #795206;
+    border-radius: 8px;
+    padding: 6px 9px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+#attendanceWarningDialog.attendance-late-dialog .manual-holiday-dialog-icon {
+    background: #fff3d6;
+    color: #a57912;
+}
+#attendanceRecordLateRow[hidden] { display: none; }
+#attendanceRecordLateDuration { color: #946b09; text-align: right; }
+
+/* Keep the primary labels centered independently of secondary notes. */
+.attendance-dashboard-page .manual-types button,
+.attendance-dashboard-page .manual-types button[data-completed="true"] {
+    position: relative;
+    min-height: 72px;
+    flex-wrap: nowrap;
+    padding: 8px 4px;
+}
+.attendance-dashboard-page .manual-types button > small {
+    position: absolute;
+    inset-inline: 4px;
+    top: calc(50% + 12px);
+    line-height: 1.2;
+    font-size: 11px;
+    text-align: center;
+    pointer-events: none;
+}
+#attendanceRecordOvertimeStatusRow[hidden],
+#attendanceRecordOvertimeDurationRow[hidden] { display: none; }
+.attendance-record-overtime-tag {
+    display: inline-block;
+    padding: 4px 9px;
+    border-radius: 7px;
+    background: #fff3d6;
+    color: #805900;
+}
+#attendanceRecordOvertimeDuration { color: #805900; }
+
+
+
+
+
+/* Layout final tombol presensi */
+.attendance-dashboard-page .manual-types button[data-presensi] {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    align-content: center !important;
+    justify-content: center !important;
+    column-gap: 6px !important;
+    row-gap: 4px !important;
+    text-align: center !important;
+}
+
+.attendance-dashboard-page .manual-types button[data-presensi] > small {
+    position: static !important;
+    inset: auto !important;
+    transform: none !important;
+    display: block !important;
+    flex: 0 0 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    font-size: 12px !important;
+    font-weight: 500 !important;
+    line-height: 1.4 !important;
+    text-align: center !important;
+    white-space: normal !important;
+    color: inherit;
+}
+
+/* Permanent holiday / approved leave notice */
+.attendance-locked-dialog { padding: 1.75rem; max-height: calc(100dvh - 2rem); overflow: auto; }
+.attendance-locked-dialog .manual-holiday-dialog-icon { width: 4rem; height: 4rem; color: #10845e; background: #e5f7ee; font-size: 1.6rem; }
+.attendance-locked-dialog h2 { color: #15805e; font-size: 1.2rem; }
+.attendance-locked-dialog p { font-size: .9rem; }
+.attendance-locked-note { margin-top: 1.1rem; padding-top: .85rem; border-top: 1px solid #e2e8f0; color: #64748b; font-size: .8rem; }
+
+/* Attendance locked popup - navigation remains active */
+.attendance-content-locked {
+    position: relative;
+    isolation: isolate;
+}
+
+.attendance-locked-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: clamp(2rem, 18vh, 10rem) 1rem 2rem;
+    background: rgba(14, 27, 48, .58);
+    backdrop-filter: blur(3px);
+}
+
+.attendance-locked-overlay #holidayDialog[open] {
+    position: relative;
+    inset: auto;
+    display: block;
+    margin: 0;
+    width: min(22rem, 100%);
+    height: fit-content;
+    background: #fff;
+    pointer-events: auto;
+}

@@ -10,17 +10,6 @@
     $labelAbsen = $ringkasanAbsensiHariIni['label'];
     $warnaAbsen = $ringkasanAbsensiHariIni['warna'];
 
-    $awalBulan = now()->startOfMonth();
-    $akhirBulan = now()->endOfMonth();
-
-    $totalHariKerja = 0;
-
-    foreach (\Carbon\CarbonPeriod::create($awalBulan, $akhirBulan) as $tanggal) {
-        if ($tanggal->isWeekday()) {
-            $totalHariKerja++;
-        }
-    }
-
     $jumlahKehadiran = max(0, (int) ($jumlahKehadiranBulanIni ?? 0));
     $jumlahLaporan = max(0, (int) ($jumlahLaporanBulanIni ?? 0));
 
@@ -48,23 +37,21 @@
 @section('content')
 <div class="pegawai-dashboard-shell">
 
-    <section class="pegawai-hero-panel weather-card weather-card--{{ $weatherCard['period'] }} weather-card--{{ $weatherCard['condition'] }}">
-        @include('pegawai.partials.weather-scene')
+    <section class="pegawai-hero-panel live-weather-hero" data-live-weather>
+        @include('components.live-weather-scene')
         <div class="hero-topline">
             <span class="hero-chip">
                 Tahun Buku {{ now()->year }}
             </span>
-            @if ($weatherCard['temperature'] !== null)
-                <span class="hero-chip weather-reading">{{ $weatherCard['temperature'] }}°C · {{ $weatherCard['label'] }}</span>
-            @endif
+            <span class="hero-chip" data-weather-reading>Memuat cuaca...</span>
         </div>
 
-        <div class="weather-office"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> {{ $weatherCard['location'] }}</div>
+        <div class="weather-office"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <span data-weather-location>Menunggu lokasi GPS</span></div>
 
-        <h1>{{ ucwords($greeting) }}, {{ $pegawaiName }}</h1>
+        <h1><span data-weather-greeting>{{ ucwords($greeting) }}</span>, {{ $pegawaiName }}</h1>
 
         <p>
-            {{ $weatherCard['message'] }}
+            <span data-weather-message>Tetap semangat beraktivitas.</span>
         </p>
 
         <div class="hero-bottom-row">
@@ -444,4 +431,11 @@ document.addEventListener('DOMContentLoaded', function () {
     updateCarousel();
 });
 </script>
+@endpush
+
+@push('styles')
+<link rel="stylesheet" href="{{ asset('css/live-weather.css') }}?v=1">
+@endpush
+@push('scripts')
+<script src="{{ asset('js/live-weather.js') }}?v=1" defer></script>
 @endpush

@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\HasilPenilaian;
 use App\Models\PeriodePenilaian;
 use App\Services\PresensiHarianService;
+use App\Services\JadwalShiftOperatorService;
+use App\Support\HariLibur;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
 
@@ -23,6 +25,12 @@ class DashboardPegawaiController extends Controller
         $hariIni = $waktuSekarang->toDateString();
         $bulanIni = $waktuSekarang->month;
         $tahunIni = $waktuSekarang->year;
+
+        $awalBulan = $waktuSekarang->copy()->startOfMonth();
+        $akhirBulan = $waktuSekarang->copy()->endOfMonth();
+        $totalHariKerja = $pegawai->jenis_pegawai === 'operator'
+            ? app(JadwalShiftOperatorService::class)->jumlahHariKerja($pegawai, $awalBulan, $akhirBulan)
+            : HariLibur::jumlahHariKerjaReguler($awalBulan, $akhirBulan);
 
         // Data Laporan Hari Ini & Terakhir
         $laporanHariIni = $pegawai->laporanHarians()
@@ -155,6 +163,7 @@ class DashboardPegawaiController extends Controller
             'laporanTerakhir' => $laporanTerakhir,
             'jumlahLaporanBulanIni' => $jumlahLaporanBulanIni,
             'jumlahKehadiranBulanIni' => $jumlahKehadiranBulanIni,
+            'totalHariKerja' => $totalHariKerja,
             'periodeMulai' => $periodeMulai,
             'periodeSelesai' => $periodeSelesai,
             'periodeTotalHari' => $periodeTotalHari,

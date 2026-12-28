@@ -21,6 +21,81 @@ class AbsensiOutsideOfficeTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_regular_attendance_and_reminders_are_blocked_by_master_holiday(): void
+    {
+        [$user, $pegawai] = $this->createPegawai();
+        \App\Models\MasterHariLibur::create([
+            'tanggal' => '2027-01-04', 'jenis' => 'daerah',
+            'keterangan' => 'Simulasi libur', 'sumber' => 'Dokumen uji', 'aktif' => true,
+        ]);
+        $now = Carbon::parse('2027-01-04 08:00:00', 'Asia/Jakarta');
+        $this->travelTo($now);
+        try {
+            $this->actingAs($user)->get(route('pegawai.absensi.index'))
+                ->assertOk()->assertSee('Simulasi libur');
+            $this->post(route('pegawai.absensi.store'), $this->attendancePayload('masuk'))
+                ->assertSessionHas('error', 'Presensi tidak tersedia pada Hari libur: Simulasi libur.');
+            $this->assertDatabaseMissing('absensis', ['pegawai_id' => $pegawai->id]);
+            $this->assertFalse(app(\App\Services\AttendancePushReminderService::class)
+                ->stillNeeded($pegawai, '2027-01-04', 'masuk'));
+            $this->assertFalse(app(\App\Services\Cuti\KalenderCutiService::class)
+                ->isHariKerja($pegawai, '2027-01-04'));
+        } finally {
+            $this->travelBack();
+        }
+    }
+
+    public function test_operator_may_attend_on_weekend_and_master_holiday_but_not_shift_L(): void
+    {
+        Storage::fake('public');
+        [$user, $pegawai] = $this->createPegawai();
+        $pegawai->update(['jenis_pegawai' => 'operator']);
+        $jadwal = $this->createOperatorShiftAssignment($pegawai, '2027-01-03', 'I');
+        $this->createOperatorShiftMasterSchedule($pegawai, 1);
+        foreach (['2027-01-04' => 'I', '2027-01-05' => 'L'] as $date => $kode) {
+            JadwalOperatorDetail::create([
+                'jadwal_operator_id' => $jadwal->id, 'tanggal' => $date, 'kode_shift' => $kode,
+            ]);
+        }
+        \App\Models\MasterHariLibur::create([
+            'tanggal' => '2027-01-04', 'jenis' => 'nasional',
+            'keterangan' => 'Simulasi libur', 'sumber' => 'Dokumen uji', 'aktif' => true,
+        ]);
+        $payload = fn () => array_replace($this->attendancePayload('masuk'), ['status' => 'shift_1']);
+        $reminders = app(\App\Services\AttendancePushReminderService::class);
+        $calendar = app(\App\Services\Cuti\KalenderCutiService::class);
+        $daily = app(\App\Services\PresensiHarianService::class);
+
+        try {
+            foreach (['2027-01-03', '2027-01-04'] as $date) {
+                $now = Carbon::parse($date . ' 08:00:00', 'Asia/Jakarta');
+                $this->travelTo($now);
+                $this->assertTrue($reminders->stillNeeded($pegawai, $date, 'masuk'));
+                $this->assertTrue($calendar->isHariKerja($pegawai, $date));
+                $this->assertSame('Belum Absen', $daily->ringkasan($pegawai, $now, null)['label']);
+                $this->actingAs($user)->get(route('pegawai.absensi.index'))->assertOk()
+                    ->assertDontSee('Presensi tidak diperlukan dan dinonaktifkan otomatis.');
+                $this->post(route('pegawai.absensi.store'), $payload())
+                    ->assertSessionHas('success', 'Presensi berhasil disimpan.');
+                $this->assertDatabaseHas('absensis', ['pegawai_id' => $pegawai->id, 'tanggal' => $date, 'status' => 'shift_1']);
+            }
+
+            $now = Carbon::parse('2027-01-05 08:00:00', 'Asia/Jakarta');
+            $this->travelTo($now);
+            $this->assertFalse($reminders->stillNeeded($pegawai, '2027-01-05', 'masuk'));
+            $this->assertFalse($calendar->isHariKerja($pegawai, '2027-01-05'));
+            $this->assertSame('Hari Libur', $daily->ringkasan($pegawai, $now, null)['label']);
+            $this->get(route('pegawai.absensi.index'))->assertOk()->assertSee('Tidak ada shift hari ini.');
+            $this->post(route('pegawai.absensi.store'), $payload())
+                ->assertSessionHas('error', 'Tidak ada shift hari ini.');
+            $this->assertDatabaseMissing('absensis', ['pegawai_id' => $pegawai->id, 'tanggal' => '2027-01-05']);
+            $this->assertSame(2, app(\App\Services\JadwalShiftOperatorService::class)
+                ->jumlahHariKerja($pegawai, Carbon::parse('2027-01-01'), Carbon::parse('2027-01-31')));
+        } finally {
+            $this->travelBack();
+        }
+    }
+
     public function test_absen_masuk_is_rejected_after_the_configured_limit(): void
     {
         Storage::fake('public');
@@ -175,6 +250,103 @@ class AbsensiOutsideOfficeTest extends TestCase
             'lokasi_kantor' => null,
             'jarak_lokasi' => null,
         ]);
+    }
+
+    public function test_normal_entry_can_checkout_outside_with_both_evidence_preserved(): void
+    {
+        Storage::fake('public');
+        [$user, $pegawai] = $this->createPegawai();
+        $this->setAttendanceWindows([
+            'jam_buka_absen_masuk' => '06:30:00',
+            'batas_absen_masuk' => '09:00:00',
+            'jam_buka_absen_pulang' => '15:50:00',
+            'jam_tutup_absen_pulang' => '17:00:00',
+        ]);
+        $this->travelTo(Carbon::parse('2027-01-04 08:00:00', 'Asia/Jakarta'));
+        try {
+            $this->actingAs($user)->post(route('pegawai.absensi.store'), $this->attendancePayload('masuk'))
+                ->assertSessionHas('success', 'Presensi berhasil disimpan.');
+            $entry = Absensi::where('pegawai_id', $pegawai->id)->firstOrFail();
+            $entryPhoto = $entry->foto_path;
+            $this->assertSame('hadir', $entry->detail_presensi['masuk']['status']);
+            $this->assertFalse($entry->detail_presensi['masuk']['di_luar_kantor']);
+            $this->get(route('pegawai.absensi.index'))->assertOk()
+                ->assertViewHas('statusPresensiDikunci', false)
+                ->assertViewHas('bisaUbahModePresensi', true)
+                ->assertSee('Hadir (Bekerja Di Luar)');
+
+            $this->post(route('pegawai.absensi.store'), array_replace($this->attendancePayload('pulang'), [
+                'status' => 'dinas_luar', 'latitude' => -2.1500000, 'longitude' => 106.1013270, 'accuracy' => 100,
+            ]))->assertSessionHas('error');
+            $this->assertNull($entry->fresh()->jam_pulang);
+
+            $this->travelTo(Carbon::parse('2027-01-04 16:00:00', 'Asia/Jakarta'));
+            $this->post(route('pegawai.absensi.store'), array_replace($this->attendancePayload('pulang'), [
+                'status' => 'izin',
+            ]))->assertSessionHas('error', 'Status presensi sebelumnya tidak dapat diubah. Pilih mode kerja yang sesuai.');
+            $this->post(route('pegawai.absensi.store'), array_replace($this->attendancePayload('pulang'), [
+                'status' => 'dinas_luar', 'latitude' => -2.1500000, 'longitude' => 106.1013270, 'accuracy' => 100,
+            ]))->assertSessionHas('success', 'Data absensi berhasil disimpan. Lokasi terdeteksi di luar kantor dan telah dicatat untuk verifikasi.');
+
+            $saved = $entry->fresh();
+            $this->assertSame('hadir', $saved->status);
+            $this->assertSame('08:00:00', $saved->jam_masuk);
+            $this->assertSame('16:00:00', $saved->jam_pulang);
+            $this->assertSame('hadir', $saved->detail_presensi['masuk']['status']);
+            $this->assertSame('dinas_luar', $saved->detail_presensi['pulang']['status']);
+            $this->assertSame('kolom_utama', $saved->detail_presensi['masuk']['lokasi_kantor']);
+            $this->assertTrue($saved->detail_presensi['pulang']['di_luar_kantor']);
+            $this->assertNull($saved->detail_presensi['pulang']['lokasi_kantor']);
+            $this->assertSame($entryPhoto, $saved->detail_presensi['masuk']['foto_path']);
+            $this->assertNotSame($entryPhoto, $saved->foto_path);
+            Storage::disk('public')->assertExists([$entryPhoto, $saved->foto_path]);
+            $this->get(route('pegawai.absensi.show', $saved))->assertOk()
+                ->assertSee('Bekerja Normal')->assertSee('Bekerja Di Luar');
+            $this->get(route('pegawai.absensi.index'))->assertViewHas('statusPresensiDikunci', true);
+
+            [$reviewerUser, $reviewer] = $this->createAtasan();
+            $pegawai->update(['atasan_id' => $reviewer->id]);
+            $entryUrl = route('atasan.absensi.foto', ['absensi' => $saved, 'jenis' => 'masuk']);
+            $exitUrl = route('atasan.absensi.foto', ['absensi' => $saved, 'jenis' => 'pulang']);
+            $this->actingAs($reviewerUser)->get(route('atasan.absensi.show', $saved))
+                ->assertOk()->assertSee('Bekerja Normal')->assertSee('Bekerja Di Luar')
+                ->assertSee('Lihat foto masuk')->assertSee('Lihat foto pulang');
+            $entryResponse = $this->get($entryUrl)->assertOk();
+            $exitResponse = $this->get($exitUrl)->assertOk();
+            $this->assertSame(realpath(Storage::disk('public')->path($entryPhoto)), $entryResponse->baseResponse->getFile()->getRealPath());
+            $this->assertSame(realpath(Storage::disk('public')->path($saved->foto_path)), $exitResponse->baseResponse->getFile()->getRealPath());
+            $pegawai->update(['atasan_id' => null]);
+            $this->get($entryUrl)->assertNotFound();
+        } finally {
+            $this->travelBack();
+        }
+    }
+
+    public function test_outside_entry_can_checkout_normally_without_losing_legacy_entry_evidence(): void
+    {
+        Storage::fake('public');
+        [$user, $pegawai] = $this->createPegawai();
+        Storage::disk('public')->put('absensi/legacy-entry.jpg', 'old photo');
+        $this->travelTo(Carbon::parse('2027-01-04 16:00:00', 'Asia/Jakarta'));
+        try {
+            $legacy = Absensi::create([
+                'pegawai_id' => $pegawai->id, 'tanggal' => '2027-01-04',
+                'jenis_presensi' => 'masuk', 'jam_masuk' => '07:30:00',
+                'status' => 'dinas_luar', 'di_luar_kantor' => true,
+                'latitude' => -2.1500000, 'longitude' => 106.1013270,
+                'foto_path' => 'absensi/legacy-entry.jpg',
+            ]);
+            $this->actingAs($user)->post(route('pegawai.absensi.store'), $this->attendancePayload('pulang'))
+                ->assertSessionHas('success', 'Presensi berhasil disimpan.');
+            $saved = $legacy->fresh();
+            $this->assertSame('hadir', $saved->status);
+            $this->assertSame('dinas_luar', $saved->detail_presensi['masuk']['status']);
+            $this->assertSame('hadir', $saved->detail_presensi['pulang']['status']);
+            $this->assertSame('absensi/legacy-entry.jpg', $saved->detail_presensi['masuk']['foto_path']);
+            Storage::disk('public')->assertExists(['absensi/legacy-entry.jpg', $saved->foto_path]);
+        } finally {
+            $this->travelBack();
+        }
     }
 
     public function test_attendance_at_kolong_bacang_uses_its_detected_office_and_distance(): void
@@ -332,7 +504,11 @@ class AbsensiOutsideOfficeTest extends TestCase
                 ->assertDontSee('value="alpa"', false)
                 ->assertSee('value="izin"', false)
                 ->assertSeeInOrder(['<option value="shift_1"', '<option value="izin"'], false)
-                ->assertSee('Shift 1 (Operator)')
+                ->assertSee('Shift 1')
+                ->assertDontSee('Shift 1 (Operator)')
+                ->assertSee('class="manual-select-wrap"', false)
+                ->assertSee('Kalender Kerja Saya')
+                ->assertDontSee('Jadwal Shift Saya')
                 ->assertDontSee('Shift 2 (Operator)')
                 ->assertDontSee('Shift 3 (Operator)')
                 ->assertSee('value="shift_1"', false)
@@ -683,7 +859,8 @@ class AbsensiOutsideOfficeTest extends TestCase
                 ->get(route('pegawai.absensi.index'))
                 ->assertOk()
                 ->assertSee('value="shift_2"', false)
-                ->assertSee('Shift 2 (Operator)')
+                ->assertSee('Shift 2')
+                ->assertDontSee('Shift 2 (Operator)')
                 ->assertDontSee('value="shift_1"', false);
         } finally {
             Carbon::setTestNow();
@@ -1067,6 +1244,349 @@ class AbsensiOutsideOfficeTest extends TestCase
             'accuracy' => 5,
             'foto' => UploadedFile::fake()->create('presensi.jpg', 10, 'image/jpeg'),
         ];
+    }
+
+    public function test_kalender_kerja_regular_colors_and_private_history(): void
+    {
+        [$user, $pegawai] = $this->createPegawai();
+        [$atasan, $other] = $this->createAtasan();
+        $this->setAttendanceWindows([
+            'jam_buka_absen_masuk' => '06:30:00', 'batas_absen_masuk' => '09:00:00',
+            'jam_buka_absen_pulang' => '15:50:00', 'jam_tutup_absen_pulang' => '17:00:00',
+        ]);
+        foreach ([
+            ['2027-01-01', null, '16:00:00'],
+            ['2027-01-04', '07:30:00', '16:00:00'],
+            ['2027-01-05', '07:47:32', '16:00:00'],
+            ['2027-01-07', '07:30:00', null],
+        ] as [$date, $entry, $exit]) {
+            Absensi::create(['pegawai_id' => $pegawai->id, 'tanggal' => $date,
+                'status' => 'hadir', 'jam_masuk' => $entry, 'jam_pulang' => $exit]);
+        }
+        Absensi::create(['pegawai_id' => $other->id, 'tanggal' => '2027-01-06',
+            'status' => 'hadir', 'jam_masuk' => '07:31:39', 'jam_pulang' => '16:00:00']);
+        \App\Models\MasterHariLibur::create(['tanggal' => '2027-01-08',
+            'jenis' => 'nasional', 'keterangan' => 'Libur uji', 'sumber' => 'Dokumen uji', 'aktif' => true]);
+        $this->travelTo(Carbon::parse('2027-01-11 07:00:00', 'Asia/Jakarta'));
+        try {
+            $response = $this->actingAs($user)->get(route('pegawai.absensi.kalender-kerja', [
+                'bulan' => 1, 'tahun' => 2027, 'pegawai_id' => $other->id,
+            ]))->assertOk()->assertSee('Kalender Kerja Saya')->assertSee('workCalendarDetail')
+                ->assertDontSee('07:31:39');
+            $days = $response->viewData('days');
+            $this->assertCount(31, $days);
+            $this->assertSame('complete', $days['2027-01-04']['state']);
+            $this->assertSame('warning', $days['2027-01-05']['state']);
+            $this->assertSame('warning', $days['2027-01-05']['marker']);
+            $this->assertSame('complete', $days['2027-01-04']['marker']);
+            $this->assertSame('07:30 – 16:00 WIB', $days['2027-01-04']['schedule']);
+            $this->assertSame('Terlambat 2 menit 32 detik.', $days['2027-01-05']['note']);
+            $this->assertSame('missing', $days['2027-01-06']['state']);
+            $this->assertNull($days['2027-01-06']['entry']);
+            $this->assertSame('incomplete', $days['2027-01-07']['state']);
+            $this->assertSame('incomplete', $days['2027-01-01']['state']);
+            $this->assertNull($days['2027-01-01']['entry']);
+            $this->assertNull($days['2027-01-07']['exit']);
+            $this->assertSame('missing', $days['2027-01-06']['marker']);
+            $this->assertSame('incomplete', $days['2027-01-07']['marker']);
+            $this->assertTrue($days['2027-01-08']['holiday']);
+            $this->assertSame('Libur uji', $days['2027-01-08']['reason']);
+            $response->assertSee('work-calendar-day--incomplete')
+                ->assertSee('work-calendar-key--incomplete')
+                ->assertSee('workCalendarPunchSection');
+            $this->assertTrue($days['2027-01-09']['holiday']);
+            $this->assertSame('Libur akhir pekan', $days['2027-01-09']['reason']);
+            $this->assertSame('holiday', $days['2027-01-09']['marker']);
+            $this->assertSame('Libur akhir pekan', $days['2027-01-10']['reason']);
+            $this->assertSame('pending', $days['2027-01-11']['state']);
+            $this->assertSame('neutral', $days['2027-01-12']['state']);
+            $this->assertSame('pending', $days['2027-01-12']['marker']);
+            $this->assertSame('pending', $days['2027-01-11']['marker']);
+            $response->assertDontSee('class="work-calendar-done"', false);
+            Absensi::create(['pegawai_id' => $pegawai->id, 'tanggal' => '2027-01-11',
+                'status' => 'izin']);
+            $updated = $this->get(route('pegawai.absensi.kalender-kerja', ['bulan' => 1, 'tahun' => 2027]))
+                ->assertOk()->viewData('days');
+            $this->assertSame('excused', $updated['2027-01-11']['marker']);
+
+            $this->actingAs($atasan)->get(route('atasan.absensi-saya.kalender-kerja', ['bulan' => 1, 'tahun' => 2027]))
+                ->assertOk()->assertSee('Kalender Kerja Saya')->assertDontSee('07:47:32');
+            $atasan->update(['role' => 'kepala_bagian']);
+            $this->actingAs($atasan->fresh())->get(route('kepala_bagian.absensi-saya.kalender-kerja', ['bulan' => 1, 'tahun' => 2027]))
+                ->assertOk();
+        } finally {
+            $this->travelBack();
+        }
+    }
+
+    public function test_kalender_kerja_waiting_checkout_becomes_incomplete_only_after_deadline(): void
+    {
+        [$user, $pegawai] = $this->createPegawai();
+        $this->setAttendanceWindows([
+            'jam_buka_absen_masuk' => '06:30:00', 'batas_absen_masuk' => '09:00:00',
+            'jam_buka_absen_pulang' => '15:50:00', 'jam_tutup_absen_pulang' => '17:00:00',
+        ]);
+        $this->travelTo(Carbon::parse('2027-01-11 12:00:00', 'Asia/Jakarta'));
+        try {
+            $record = Absensi::create(['pegawai_id' => $pegawai->id, 'tanggal' => '2027-01-11',
+                'status' => 'hadir', 'jam_masuk' => '07:50:00']);
+            $url = route('pegawai.absensi.kalender-kerja', ['bulan' => 1, 'tahun' => 2027]);
+            $this->actingAs($user);
+            $response = $this->get($url)->assertOk()
+                ->assertSee('work-calendar-day--awaiting')
+                ->assertSee('work-calendar-key--awaiting')
+                ->assertSee('work-calendar-key--warning');
+            $day = $response->viewData('days')['2027-01-11'];
+            $this->assertSame('awaiting', $day['marker']);
+            $this->assertSame('Belum absen pulang', $day['label']);
+            $this->assertSame('Terlambat 5 menit 0 detik.', $day['note']);
+            $this->travelTo(Carbon::parse('2027-01-11 17:00:00', 'Asia/Jakarta'));
+            $this->assertSame('awaiting', $this->get($url)->assertOk()->viewData('days')['2027-01-11']['marker']);
+            $this->travelTo(Carbon::parse('2027-01-11 17:00:01', 'Asia/Jakarta'));
+            $this->assertSame('incomplete', $this->get($url)->assertOk()->viewData('days')['2027-01-11']['marker']);
+            $record->update(['jam_pulang' => '16:00:00']);
+            $this->assertSame('warning', $this->get($url)->assertOk()->viewData('days')['2027-01-11']['marker']);
+        } finally {
+            $this->travelBack();
+        }
+    }
+
+    public function test_kalender_kerja_operator_uses_published_shifts_and_overnight_punches(): void
+    {
+        [$user, $pegawai] = $this->createPegawai();
+        $pegawai->update(['jenis_pegawai' => 'operator']);
+        $roster = $this->createOperatorShiftAssignment($pegawai, '2027-01-03', 'I');
+        foreach (['2027-01-04' => 'I', '2027-01-05' => 'L', '2027-01-06' => 'III', '2027-01-31' => 'I'] as $date => $code) {
+            JadwalOperatorDetail::create(['jadwal_operator_id' => $roster->id, 'tanggal' => $date,
+                'kode_shift' => $code]);
+        }
+        JadwalOperatorDetail::create(['jadwal_operator_id' => $roster->id, 'tanggal' => '2027-01-31',
+            'kode_shift' => 'III', 'shift_ke' => 2]);
+        $this->createOperatorShiftMasterSchedule($pegawai, 1);
+        $this->createOperatorShiftMasterSchedule($pegawai, 3, 'Kerja', [
+            'jam_masuk' => '22:00:00', 'jam_pulang' => '06:00:00',
+            'jam_buka_absen_masuk' => '21:00:00', 'batas_absen_masuk' => '23:00:00',
+            'jam_buka_absen_pulang' => '05:45:00', 'jam_tutup_absen_pulang' => '07:00:00',
+        ]);
+        \App\Models\MasterHariLibur::create(['tanggal' => '2027-01-04', 'jenis' => 'nasional',
+            'keterangan' => 'Libur uji', 'sumber' => 'Dokumen uji', 'aktif' => true]);
+        $record = Absensi::create(['pegawai_id' => $pegawai->id, 'tanggal' => '2027-01-06',
+            'status' => 'shift_3', 'jam_masuk' => '22:00:00']);
+        $this->travelTo(Carbon::parse('2027-01-07 05:30:00', 'Asia/Jakarta'));
+        try {
+            $url = route('pegawai.absensi.kalender-kerja', ['bulan' => 1, 'tahun' => 2027]);
+            $this->actingAs($user);
+            $days = $this->get($url)->assertOk()->viewData('days');
+            $this->assertFalse($days['2027-01-03']['holiday']);
+            $this->assertFalse($days['2027-01-04']['holiday']);
+            $this->assertSame('I', $days['2027-01-04']['shift']);
+            $this->assertTrue($days['2027-01-05']['holiday']);
+            $this->assertSame('L', $days['2027-01-05']['shift']);
+            $this->assertSame('pending', $days['2027-01-06']['state']);
+            $this->assertSame('awaiting', $days['2027-01-06']['marker']);
+            $this->assertSame('Belum absen pulang', $days['2027-01-06']['label']);
+            $this->assertSame('I + III', $days['2027-01-31']['shift']);
+            $this->travelTo(Carbon::parse('2027-01-07 07:00:01', 'Asia/Jakarta'));
+            $days = $this->get($url)->assertOk()->viewData('days');
+            $this->assertSame('incomplete', $days['2027-01-06']['marker']);
+            $record->update(['jam_pulang' => '06:00:00']);
+            $days = $this->get($url)->assertOk()->viewData('days');
+            $this->assertSame('complete', $days['2027-01-06']['state']);
+            $this->assertStringContainsString('07 Jan 2027', $days['2027-01-06']['exit']);
+        } finally {
+            $this->travelBack();
+        }
+    }
+
+    public function test_lembur_atasan_opens_checkout_and_records_outside_evidence_and_duration(): void
+    {
+        Storage::fake('public');
+        [$user, $pegawai] = $this->createPegawai();
+        [$reviewer, $atasan] = $this->createAtasan();
+        $this->setAttendanceWindows([
+            'jam_buka_absen_masuk' => '06:30:00', 'batas_absen_masuk' => '08:00:00',
+            'jam_pulang' => '16:57:00', 'jam_buka_absen_pulang' => '16:40:00', 'jam_tutup_absen_pulang' => '17:15:00',
+        ]);
+        $date = '2027-01-04';
+        $post = route('pegawai.absensi.store');
+        $page = route('pegawai.absensi.index');
+        $list = route('atasan.absensi.index', ['bulan' => 1, 'tahun' => 2027, 'tanggal' => 4]);
+        try {
+            $this->travelTo(Carbon::parse($date.' 07:30:00', 'Asia/Jakarta'));
+            $this->actingAs($user)->post($post, $this->attendancePayload('masuk'))->assertSessionHas('success');
+            $record = $pegawai->absensis()->firstOrFail();
+            $entryProof = $record->buktiPresensi()['masuk'];
+            $grant = route('atasan.absensi.lembur', $pegawai);
+            $this->actingAs($reviewer)->post($grant, ['tanggal' => $date])->assertForbidden();
+            $pegawai->update(['atasan_id' => $atasan->id]);
+            $this->travelTo(Carbon::parse($date.' 17:15:00', 'Asia/Jakarta'));
+            $this->get($list)->assertOk()->assertDontSee('class="attendance-overtime-form"', false);
+            $this->from($list)->post($grant, ['tanggal' => $date])->assertRedirect($list)->assertSessionHas('error');
+            $this->assertNull($record->fresh()->lembur_dibuka_timestamp);
+            $this->actingAs($user)->from($page)->post($post, array_replace(
+                $this->attendancePayload('pulang'), ['status' => 'lembur']
+            ))->assertSessionHas('error');
+
+            $this->travelTo(Carbon::parse($date.' 17:15:01', 'Asia/Jakarta'));
+            $this->actingAs($reviewer)->get($list)->assertOk()->assertSee('class="attendance-overtime-form"', false);
+            $this->from($list)->post($grant, ['tanggal' => $date])->assertRedirect($list)->assertSessionHas('success');
+            $record->refresh();
+            $this->assertSame($atasan->id, $record->lembur_diaktifkan_oleh);
+            $this->assertSame(Carbon::parse($date.' 16:57:00', 'Asia/Jakarta')->timestamp, $record->lembur_mulai_timestamp);
+            $this->assertSame(86400, $record->lembur_batas_timestamp - $record->lembur_mulai_timestamp);
+            $firstGrant = $record->lembur_dibuka_timestamp;
+            $this->travelTo(Carbon::parse($date.' 17:16:00', 'Asia/Jakarta'));
+            $this->post($grant, ['tanggal' => $date])->assertSessionHas('success');
+            $this->assertSame($firstGrant, $record->fresh()->lembur_dibuka_timestamp);
+
+            $this->actingAs($user)->get($page)->assertOk()->assertViewHas('statusAbsensiAwal', 'lembur')
+                ->assertViewHas('bisaAbsenPulang', true);
+            $payload = fn () => array_replace($this->attendancePayload('pulang'), [
+                'status' => 'lembur', 'latitude' => -3.0, 'longitude' => 107.0, 'accuracy' => 120,
+            ]);
+
+            $this->travelTo(Carbon::parse($date.' 19:00:00', 'Asia/Jakarta'));
+            $this->get($page)->assertOk()->assertViewHas('bisaAbsenPulang', true)
+                ->assertViewHas('statusAbsensiAwal', 'lembur')->assertSee('Kirim Presensi Lembur');
+            $calendar = $this->get(route('pegawai.absensi.kalender-kerja', ['bulan' => 1, 'tahun' => 2027]))
+                ->assertOk()->viewData('days');
+            $this->assertSame('awaiting', $calendar[$date]['marker']);
+            $this->assertSame('Sedang lembur', $calendar[$date]['label']);
+            $this->assertFalse(app(\App\Services\AttendancePushReminderService::class)->stillNeeded($pegawai, $date, 'pulang'));
+            $this->from($page)->post($post, $this->attendancePayload('pulang'))->assertSessionHas('error');
+            $this->from($page)->post($post, array_replace($payload(), ['jenis_presensi' => 'masuk']))->assertSessionHas('error');
+            $invalid = $payload();
+            unset($invalid['foto'], $invalid['latitude']);
+            $this->from($page)->post($post, $invalid)->assertSessionHasErrors(['foto', 'latitude']);
+            $this->assertNull($record->fresh()->jam_pulang);
+
+            $this->post($post, $payload())->assertSessionHas('success', 'Presensi pulang lembur berhasil disimpan.');
+            $record->refresh();
+            $this->assertSame('19:00:00', $record->jam_pulang);
+            $this->assertSame('hadir', $record->status);
+            $this->assertSame('2 jam 3 menit', $record->durasiLembur());
+            $this->assertSame('lembur', $record->buktiPresensi()['pulang']['status']);
+            $this->assertTrue($record->buktiPresensi()['pulang']['di_luar_kantor']);
+            $this->assertEquals(-3.0, $record->buktiPresensi()['pulang']['latitude']);
+            $this->assertEquals(107.0, $record->buktiPresensi()['pulang']['longitude']);
+            $this->assertEquals(120, $record->buktiPresensi()['pulang']['akurasi_gps']);
+            $this->assertSame($entryProof, $record->buktiPresensi()['masuk']);
+            $this->assertTrue(Storage::disk('public')->exists($record->buktiPresensi()['pulang']['foto_path']));
+            $this->assertNull($record->status_verifikasi);
+
+            $this->travelTo(Carbon::parse($date.' 19:10:00', 'Asia/Jakarta'));
+            $this->post($post, $payload())->assertSessionHas('error');
+            $this->assertSame('2 jam 3 menit', $record->fresh()->durasiLembur());
+            $this->actingAs($reviewer)->get($list)->assertOk()->assertSee('(+ 2 jam 3 menit)');
+            $this->post($grant, ['tanggal' => $date])->assertSessionHas('error');
+        } finally {
+            $this->travelBack();
+        }
+    }
+
+    public function test_lembur_crosses_midnight_and_does_not_create_a_new_work_date(): void
+    {
+        Storage::fake('public');
+        [$user, $pegawai] = $this->createPegawai();
+        [$reviewer, $atasan] = $this->createAtasan();
+        $pegawai->update(['atasan_id' => $atasan->id]);
+        $this->setAttendanceWindows(['jam_pulang' => '16:00:00', 'jam_buka_absen_pulang' => '15:45:00', 'jam_tutup_absen_pulang' => '17:00:00']);
+        $record = $pegawai->absensis()->create([
+            'tanggal' => '2027-01-04', 'status' => 'hadir', 'jam_masuk' => '07:30:00',
+        ]);
+        try {
+            $this->travelTo(Carbon::parse('2027-01-05 00:05:00', 'Asia/Jakarta'));
+            $this->actingAs($reviewer)->post(route('atasan.absensi.lembur', $pegawai), ['tanggal' => '2027-01-04'])->assertSessionHas('success');
+            $this->travelTo(Carbon::parse('2027-01-05 01:03:00', 'Asia/Jakarta'));
+            $this->actingAs($user)->get(route('pegawai.absensi.index'))->assertOk()
+                ->assertViewHas('statusAbsensiAwal', 'lembur')->assertViewHas('bisaAbsenPulang', true);
+            $this->post(route('pegawai.absensi.store'), array_replace($this->attendancePayload('pulang'), ['status' => 'lembur']))
+                ->assertSessionHas('success');
+            $record->refresh();
+            $this->assertSame('9 jam 3 menit', $record->durasiLembur());
+            $this->assertSame('2027-01-05 01:03:00', $record->lemburSelesai()->format('Y-m-d H:i:s'));
+            $this->assertDatabaseMissing('absensis', ['pegawai_id' => $pegawai->id, 'tanggal' => '2027-01-05']);
+            $calendar = $this->get(route('pegawai.absensi.kalender-kerja', ['bulan' => 1, 'tahun' => 2027]))
+                ->assertOk()->viewData('days');
+            $this->assertSame('complete', $calendar['2027-01-04']['marker']);
+            $this->assertStringContainsString('05 Jan 2027', $calendar['2027-01-04']['exit']);
+            $this->assertStringContainsString('9 jam 3 menit', $calendar['2027-01-04']['note']);
+        } finally {
+            $this->travelBack();
+        }
+    }
+
+    public function test_lembur_operator_uses_overnight_shift_end_and_expires_after_24_hours(): void
+    {
+        Storage::fake('public');
+        [$user, $pegawai] = $this->createPegawai();
+        $pegawai->update(['jenis_pegawai' => 'operator']);
+        $roster = $this->createOperatorShiftAssignment($pegawai, '2027-01-04', 'III');
+        $pegawai->update(['atasan_id' => $roster->atasan_id]);
+        $reviewer = User::findOrFail(Pegawai::findOrFail($roster->atasan_id)->user_id);
+        $this->createOperatorShiftMasterSchedule($pegawai, 3, 'Kerja', [
+            'jam_masuk' => '22:00:00', 'jam_pulang' => '06:00:00',
+            'jam_buka_absen_masuk' => '21:00:00', 'batas_absen_masuk' => '23:00:00',
+            'jam_buka_absen_pulang' => '05:45:00', 'jam_tutup_absen_pulang' => '07:00:00',
+        ]);
+        $record = $pegawai->absensis()->create([
+            'tanggal' => '2027-01-04', 'status' => 'shift_3', 'jam_masuk' => '22:00:00',
+        ]);
+        try {
+            $this->travelTo(Carbon::parse('2027-01-05 05:59:59', 'Asia/Jakarta'));
+            $this->actingAs($reviewer)->post(route('atasan.absensi.lembur', $pegawai), ['tanggal' => '2027-01-04'])->assertSessionHas('error');
+            $this->assertNull($record->fresh()->lembur_dibuka_timestamp);
+            $this->travelTo(Carbon::parse('2027-01-05 08:00:00', 'Asia/Jakarta'));
+            $this->actingAs($user)->post(route('pegawai.absensi.store'), array_replace($this->attendancePayload('pulang'), ['status' => 'lembur']))
+                ->assertSessionHas('error');
+            $this->actingAs($reviewer)->post(route('atasan.absensi.lembur', $pegawai), ['tanggal' => '2027-01-04'])->assertSessionHas('success');
+            $record->refresh();
+            $this->assertSame(Carbon::parse('2027-01-05 06:00:00', 'Asia/Jakarta')->timestamp, $record->lembur_mulai_timestamp);
+            $this->assertSame(Carbon::parse('2027-01-06 06:00:00', 'Asia/Jakarta')->timestamp, $record->lembur_batas_timestamp);
+            $this->travelTo(Carbon::parse('2027-01-06 06:00:00', 'Asia/Jakarta'));
+            $this->assertTrue($record->lemburBisaPulangPada(Carbon::now('Asia/Jakarta')));
+            $this->travelTo(Carbon::parse('2027-01-06 06:00:01', 'Asia/Jakarta'));
+            $this->actingAs($user)->post(route('pegawai.absensi.store'), array_replace($this->attendancePayload('pulang'), ['status' => 'lembur']))
+                ->assertSessionHas('error');
+            $this->assertNull($record->fresh()->jam_pulang);
+            $calendar = $this->get(route('pegawai.absensi.kalender-kerja', ['bulan' => 1, 'tahun' => 2027]))
+                ->assertOk()->viewData('days');
+            $this->assertSame('incomplete', $calendar['2027-01-04']['marker']);
+        } finally {
+            $this->travelBack();
+        }
+    }
+
+    public function test_lembur_without_entry_creates_only_checkout(): void
+    {
+        Storage::fake('public');
+        [$user, $pegawai] = $this->createPegawai();
+        [$reviewer, $atasan] = $this->createAtasan();
+        $pegawai->update(['atasan_id' => $atasan->id]);
+        $this->setAttendanceWindows(['jam_pulang' => '16:00:00', 'jam_buka_absen_pulang' => '15:45:00', 'jam_tutup_absen_pulang' => '17:00:00']);
+        $date = '2027-01-04';
+        $grant = route('atasan.absensi.lembur', $pegawai);
+        try {
+            $this->travelTo(Carbon::parse($date.' 17:00:00', 'Asia/Jakarta'));
+            $this->actingAs($reviewer)->post($grant, ['tanggal' => $date])->assertSessionHas('error');
+            $this->assertDatabaseMissing('absensis', ['pegawai_id' => $pegawai->id, 'tanggal' => $date]);
+            $this->travelTo(Carbon::parse($date.' 18:00:00', 'Asia/Jakarta'));
+            $this->post($grant, ['tanggal' => $date])->assertSessionHas('success');
+            $record = $pegawai->absensis()->firstOrFail();
+            $this->assertNull($record->jam_masuk);
+            $this->assertNull($record->jam_pulang);
+            $this->actingAs($user)->get(route('pegawai.absensi.index'))->assertOk()
+                ->assertViewHas('statusAbsensiAwal', 'lembur')->assertViewHas('bisaAbsenPulang', true);
+            $this->post(route('pegawai.absensi.store'), array_replace($this->attendancePayload('pulang'), ['status' => 'lembur']))
+                ->assertSessionHas('success');
+            $record->refresh();
+            $this->assertNull($record->jam_masuk);
+            $this->assertSame('18:00:00', $record->jam_pulang);
+            $this->assertSame('2 jam 0 menit', $record->durasiLembur());
+            $this->assertArrayNotHasKey('masuk', $record->buktiPresensi());
+        } finally {
+            $this->travelBack();
+        }
     }
 
     private function createPegawai(string $lokasiKantor = Pegawai::LOKASI_KANTOR_KOLOM_UTAMA): array

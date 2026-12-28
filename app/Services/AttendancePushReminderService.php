@@ -39,7 +39,7 @@ class AttendancePushReminderService
     {
         $pegawai = $user->pegawai;
         $day = $date->toDateString();
-        if (HariLibur::detail($day)) {
+        if ($pegawai->jenis_pegawai !== 'operator' && HariLibur::detail($day)) {
             return;
         }
 
@@ -88,7 +88,8 @@ class AttendancePushReminderService
 
     public function stillNeeded(Pegawai $pegawai, string $date, string $kind): bool
     {
-        if (HariLibur::detail($date) || $this->leave->tanggalDisetujui($pegawai->id, $date, $date)) {
+        if (($pegawai->jenis_pegawai !== 'operator' && HariLibur::detail($date))
+            || $this->leave->tanggalDisetujui($pegawai->id, $date, $date)) {
             return false;
         }
 
@@ -99,6 +100,9 @@ class AttendancePushReminderService
         }
 
         $attendance = $pegawai->absensis()->whereDate('tanggal', $date)->first();
+        if ($kind === 'pulang' && $attendance?->lemburAktifPada(Carbon::now('Asia/Jakarta'))) {
+            return false;
+        }
         return ! in_array($attendance?->status, ['cuti', 'izin', 'sakit', 'alpa'], true)
             && ! filled($attendance?->{'jam_'.$kind});
     }

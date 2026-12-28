@@ -92,11 +92,6 @@
         ? route('pegawai.cuti.index')
         : null;
 
-    $jadwalShiftSayaUrl = $user?->pegawai?->jenis_pegawai === 'operator'
-        && \Illuminate\Support\Facades\Route::has('pegawai.jadwal-shift-saya.index')
-            ? route('pegawai.jadwal-shift-saya.index')
-            : null;
-
     $logoutUrl = \Illuminate\Support\Facades\Route::has('logout')
         ? route('logout')
         : null;
@@ -193,14 +188,11 @@
                             </span>
                         @endif
 
-                        @if ($jadwalShiftSayaUrl)
-                            <a
-                                href="{{ $jadwalShiftSayaUrl }}"
-                                class="pegawai-profile-dropdown-item"
-                                @if (request()->routeIs('pegawai.jadwal-shift-saya.*')) aria-current="page" @endif
-                            >
+                        @if ($user?->pegawai && \Illuminate\Support\Facades\Route::has('pegawai.absensi.kalender-kerja'))
+                            <a href="{{ route('pegawai.absensi.kalender-kerja') }}" class="pegawai-profile-dropdown-item"
+                                @if (request()->routeIs('pegawai.absensi.kalender-kerja')) aria-current="page" @endif>
                                 <i class="fa-solid fa-calendar-days"></i>
-                                <span>Jadwal Shift Saya</span>
+                                <span>Kalender Kerja Saya</span>
                                 <i class="fa-solid fa-chevron-right"></i>
                             </a>
                         @endif

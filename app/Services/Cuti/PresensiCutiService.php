@@ -31,7 +31,7 @@ class PresensiCutiService
         return PengajuanCuti::query()->where('pegawai_id', $pegawaiId)
             ->whereIn('status', ['approved', 'partially_approved'])
             ->whereHas('skCutiTerbit')
-            ->with(['details' => fn ($query) => $query->where('status', 'approved')->where('dihitung_kuota', true)->whereBetween('tanggal', [$mulai, $selesai])])
+            ->with(['details' => fn ($query) => $query->where('status', 'approved')->where('dihitung_kuota', true)->where('tanggal', '>=', $mulai)->where('tanggal', '<', \Carbon\Carbon::parse($selesai)->addDay()->toDateString())])
             ->get()->flatMap(fn ($pengajuan) => $pengajuan->details->map(fn ($detail) => $detail->tanggal->format('Y-m-d')))
             ->unique()->values()->all();
     }

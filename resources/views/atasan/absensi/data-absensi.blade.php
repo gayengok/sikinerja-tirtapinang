@@ -11,10 +11,10 @@
         $tanggalDipilih = $tanggalDipilih ?? \Carbon\Carbon::create($tahun, $bulan, $tanggal);
         $chartStats = [
             ['label' => 'Hadir', 'count' => $ringkasan['hadir'] ?? 0, 'class' => 'is-present', 'icon' => 'fa-circle-check', 'description' => 'Tepat Waktu'],
-            ['label' => 'Izin', 'count' => $ringkasan['izin'] ?? 0, 'class' => 'is-permission', 'icon' => 'fa-file-circle-check', 'description' => 'Tercatat Izin'],
-            ['label' => 'Sakit', 'count' => $ringkasan['sakit'] ?? 0, 'class' => 'is-sick', 'icon' => 'fa-file-medical', 'description' => 'Tercatat Sakit'],
-            ['label' => 'Alpa', 'count' => $ringkasan['alpa'] ?? 0, 'class' => 'is-absent', 'icon' => 'fa-circle-exclamation', 'description' => 'Tanpa Keterangan'],
-            ['label' => 'Telat', 'count' => $ringkasan['telat'] ?? 0, 'class' => 'is-late', 'icon' => 'fa-clock', 'description' => 'Lewat Batas Jam'],
+            ['label' => 'Hadir Terlambat', 'count' => $ringkasan['telat'] ?? 0, 'class' => 'is-late', 'icon' => 'fa-clock', 'description' => 'Lewat Batas Jam'],
+            ['label' => 'Absen Setengah Hari', 'count' => $ringkasan['setengah_hari'] ?? 0, 'class' => 'is-permission', 'icon' => 'fa-calendar-day', 'description' => 'Presensi Tidak Lengkap'],
+            ['label' => 'Lembur', 'count' => $ringkasan['lembur'] ?? 0, 'class' => 'is-overtime', 'icon' => 'fa-business-time', 'description' => 'Pulang Lembur'],
+            ['label' => 'Tidak Absen', 'count' => $ringkasan['alpa'] ?? 0, 'class' => 'is-absent', 'icon' => 'fa-circle-xmark', 'description' => 'Tidak Melakukan Presensi'],
         ];
         $chartMax = max(1, max(array_column($chartStats, 'count')));
     @endphp
@@ -59,7 +59,7 @@
                         <strong><i class="fa-solid fa-chart-column"></i> Grafik Kehadiran Harian</strong>
                         <p>Klik batang atau tanggal untuk membuka rekap presensi hari tersebut.</p>
                     </div>
-                    <span class="atasan-attendance-total-record">{{ $hariKerja }} Hari Kerja</span>
+                    <span class="atasan-attendance-total-record">{{ $hariKerja }} Hari Kerja Reguler</span>
                 </div>
                 <div class="attendance-chart-legend" aria-label="Keterangan grafik">
                     @foreach ($chartStats as $stat)
@@ -68,7 +68,8 @@
                 </div>
                 @php
                     $dailyMax = max(1, collect($grafikHarian ?? [])->max(fn ($item) => array_sum($item['counts'] ?? [])) ?? 0);
-                    $dailyColors = ['hadir' => '#10a779', 'izin' => '#0b94c6', 'sakit' => '#e9a62b', 'alpa' => '#e85d75', 'telat' => '#f28a45'];
+                    $dailyColors = ['hadir' => '#10a779', 'telat' => '#f28a45', 'setengah_hari' => '#0b94c6', 'lembur' => '#b58b19', 'alpa' => '#e85d75'];
+                    $dailyLabels = ['hadir' => 'Hadir', 'telat' => 'Hadir Terlambat', 'setengah_hari' => 'Absen Setengah Hari', 'lembur' => 'Lembur', 'alpa' => 'Tidak Absen'];
                 @endphp
                 <div class="attendance-chart-scroll" id="attendanceChartScroll" tabindex="0" aria-label="Grafik presensi harian, geser horizontal untuk tanggal lainnya">
                     <div class="attendance-chart-days">
@@ -82,9 +83,9 @@
                             <button type="button" class="attendance-chart-day {{ $dayNumber === $tanggal ? 'is-active' : '' }}" data-chart-day="{{ $dayNumber }}" aria-label="{{ $dayDate->translatedFormat('d F Y') }}, {{ $dailyTotal }} catatan presensi" aria-pressed="{{ $dayNumber === $tanggal ? 'true' : 'false' }}">
                                 <span class="attendance-chart-total">{{ $dailyTotal }}</span>
                                 <span class="attendance-chart-track">
-                                    @foreach (['hadir', 'izin', 'sakit', 'alpa', 'telat'] as $key)
+                                    @foreach (['hadir', 'telat', 'setengah_hari', 'lembur', 'alpa'] as $key)
                                         @if (($counts[$key] ?? 0) > 0)
-                                            <span class="attendance-chart-segment" style="height: {{ (($counts[$key] ?? 0) / $dailyMax) * 100 }}%; background: {{ $dailyColors[$key] }}" title="{{ ucfirst($key) }}: {{ $counts[$key] }}"></span>
+                                            <span class="attendance-chart-segment" style="height: {{ (($counts[$key] ?? 0) / $dailyMax) * 100 }}%; background: {{ $dailyColors[$key] }}" title="{{ $dailyLabels[$key] }}: {{ $counts[$key] }}"></span>
                                         @endif
                                     @endforeach
                                 </span>
@@ -183,10 +184,23 @@
             </div>
         </section>
     </div>
+    <dialog id="overtimeConfirmDialog" class="overtime-confirm-dialog" aria-labelledby="overtimeConfirmTitle">
+        <div class="overtime-confirm-content">
+            <span class="overtime-confirm-icon"><i class="fa-solid fa-business-time" aria-hidden="true"></i></span>
+            <h2 id="overtimeConfirmTitle">Aktifkan Lembur</h2>
+            <p>Izinkan pegawai melakukan presensi pulang lembur.</p>
+            <strong id="overtimeConfirmEmployee"></strong>
+            <p>Durasi dihitung sejak jam kerja berakhir. GPS dan foto tetap wajib.</p>
+            <div class="overtime-confirm-actions">
+                <button type="button" id="overtimeCancel" autofocus>Batal</button>
+                <button type="button" id="overtimeApprove">Aktifkan Lembur</button>
+            </div>
+        </div>
+    </dialog>
 @endsection
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/atasan/absensi/data-absensi.css') }}?v=6">
+    <link rel="stylesheet" href="{{ asset('css/atasan/absensi/data-absensi.css') }}?v={{ filemtime(public_path('css/atasan/absensi/data-absensi.css')) }}">
 @endpush
 
 @push('scripts')
@@ -209,6 +223,31 @@
             if (!form || !results || !strip) {
                 return;
             }
+
+            const overtimeDialog = document.getElementById('overtimeConfirmDialog');
+            let pendingOvertime = null;
+            results.addEventListener('submit', function (event) {
+                const target = event.target;
+                if (!target.matches('.attendance-overtime-form')) return;
+                event.preventDefault();
+                pendingOvertime = target;
+                document.getElementById('overtimeConfirmEmployee').textContent = target.dataset.employee;
+                if (!overtimeDialog.open) overtimeDialog.showModal();
+            });
+            document.getElementById('overtimeCancel').addEventListener('click', () => overtimeDialog.close());
+            overtimeDialog.addEventListener('close', () => { pendingOvertime = null; });
+            overtimeDialog.addEventListener('click', event => {
+                if (event.target === overtimeDialog) overtimeDialog.close();
+            });
+            document.getElementById('overtimeApprove').addEventListener('click', () => {
+                const target = pendingOvertime;
+                pendingOvertime = null;
+                overtimeDialog.close();
+                if (target?.isConnected) {
+                    target.querySelector('button').disabled = true;
+                    HTMLFormElement.prototype.submit.call(target);
+                }
+            });
 
             const endpoint = form.action;
             const today = {

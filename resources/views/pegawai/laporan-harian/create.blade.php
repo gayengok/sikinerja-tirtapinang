@@ -233,12 +233,7 @@
             const input = document.getElementById('tanggal');
             const grid = calendar.querySelector('[data-calendar-grid]');
             const label = calendar.querySelector('[data-calendar-label]');
-            const holidayNotice = document.querySelector('[data-holiday-notice]');
-            const reportFields = document.querySelector('[data-report-fields]');
-            const holidayLabel = holidayNotice?.querySelector('[data-holiday-label]');
-            const holidaySource = holidayNotice?.querySelector('[data-holiday-source]');
             const reports = JSON.parse(calendar.dataset.reports || '{}');
-            const hasSelectedReport = @json((bool) $laporanHariIni);
             const createUrl = @json(route($routePrefix . '.laporan-harian.create'));
             const monthNames = [
                 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -253,129 +248,23 @@
             const formatDate = (year, month, day) => `${year}-${pad(month + 1)}-${pad(day)}`;
             const weekdayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
-            function easterDate(year) {
-                const date = new Date(Date.UTC(year, 2, 22));
-                const days = (() => {
-                    const a = year % 19;
-                    const b = Math.floor(year / 100);
-                    const c = year % 100;
-                    const d = Math.floor(b / 4);
-                    const e = b % 4;
-                    const f = Math.floor((b + 8) / 25);
-                    const g = Math.floor((b - f + 1) / 3);
-                    const h = (19 * a + b - d - g + 15) % 30;
-                    const i = Math.floor(c / 4);
-                    const k = c % 4;
-                    const l = (32 + 2 * e + 2 * i - h - k) % 7;
-                    const m = Math.floor((a + 11 * h + 22 * l) / 451);
-                    const month = Math.floor((h + l - 7 * m + 114) / 31);
-                    const day = ((h + l - 7 * m + 114) % 31) + 1;
-                    return Date.UTC(year, month - 1, day) - date.getTime();
-                })();
-                return new Date(date.getTime() + days);
-            }
+            const officialHolidays = @json($kalenderLibur);
+            const operator = @json($pegawaiOperator);
 
-            function holidaysForYear(year) {
-                const holidays = {};
-                const add = (month, day, name) => {
-                    holidays[formatDate(year, month - 1, day)] = name;
-                };
-                const addDate = (date, name) => {
-                    holidays[formatDate(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())] = name;
-                };
-
-                [
-                    [1, 1, 'Tahun Baru Masehi'],
-                    [1, 16, 'Isra Mikraj Nabi Muhammad SAW'],
-                    [2, 17, 'Tahun Baru Imlek'],
-                    [3, 19, 'Hari Suci Nyepi'],
-                    [3, 20, 'Idulfitri'],
-                    [3, 21, 'Idulfitri'],
-                    [5, 1, 'Hari Buruh Internasional'],
-                    [5, 14, 'Kenaikan Yesus Kristus'],
-                    [5, 27, 'Iduladha'],
-                    [5, 31, 'Hari Waisak'],
-                    [6, 1, 'Hari Lahir Pancasila'],
-                    [6, 16, 'Tahun Baru Islam'],
-                    [8, 17, 'Hari Kemerdekaan Republik Indonesia'],
-                    [8, 25, 'Maulid Nabi Muhammad SAW'],
-                    [12, 25, 'Hari Natal']
-                ].forEach(([month, day, name]) => add(month, day, name));
-
-                const easter = easterDate(year);
-                const goodFriday = new Date(easter);
-                goodFriday.setUTCDate(goodFriday.getUTCDate() - 2);
-                const ascension = new Date(easter);
-                ascension.setUTCDate(ascension.getUTCDate() - 39);
-                if (year !== 2026) addDate(goodFriday, 'Wafat Yesus Kristus');
-                addDate(easter, 'Kebangkitan Yesus Kristus');
-                if (year !== 2026) addDate(ascension, 'Kenaikan Yesus Kristus');
-
-                try {
-                    const islamic = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
-                        year: 'numeric',
-                        month: 'numeric',
-                        day: 'numeric'
-                    });
-                    const islamicDays = {};
-                    const cursor = new Date(Date.UTC(year, 0, 1));
-                    const end = new Date(Date.UTC(year, 11, 31));
-
-                    while (cursor <= end) {
-                        const parts = islamic.formatToParts(cursor);
-                        const values = Object.fromEntries(parts
-                            .filter((part) => ['year', 'month', 'day'].includes(part.type))
-                            .map((part) => [part.type, Number(part.value)]));
-                        const key = `${values.month}-${values.day}`;
-                        islamicDays[key] = new Date(cursor);
-                        cursor.setUTCDate(cursor.getUTCDate() + 1);
-                    }
-
-                    const islamicHolidays = {
-                        '1-1': 'Tahun Baru Islam',
-                        '7-27': 'Isra Mikraj Nabi Muhammad SAW',
-                        '9-1': 'Awal Ramadan',
-                        '10-1': 'Idulfitri',
-                        '10-2': 'Idulfitri',
-                        '12-10': 'Iduladha',
-                        '3-12': 'Maulid Nabi Muhammad SAW'
+            function holidayFor(value, dayOfWeek) {
+                if (officialHolidays[value]) return officialHolidays[value];
+                if (!operator && (dayOfWeek === 0 || dayOfWeek === 6)) {
+                    return {
+                        label: `hari libur akhir pekan (${weekdayNames[dayOfWeek]})`,
+                        source: 'Jadwal libur akhir pekan'
                     };
-                    Object.entries(islamicHolidays).forEach(([key, name]) => {
-                        if (islamicDays[key]) addDate(islamicDays[key], name);
-                    });
-                } catch (error) {
-                    // Browser lama tanpa kalender Umm al-Qura tetap menampilkan hari libur tetap.
                 }
-
-                return holidays;
-            }
-
-            function updateHolidayState(holidays) {
-                if (!holidayNotice || !reportFields) return;
-
-                const selected = new Date(`${input.value}T00:00:00`);
-                const weekend = selected.getDay() === 0 || selected.getDay() === 6;
-                const holidayName = holidays[input.value];
-                const isHoliday = !hasSelectedReport && (weekend || Boolean(holidayName));
-
-                reportFields.hidden = isHoliday || (!@json($isHariIni) && !hasSelectedReport);
-                holidayNotice.hidden = !isHoliday;
-
-                if (!isHoliday) return;
-
-                holidayLabel.textContent = holidayName ?
-                    `Hari libur: ${holidayName}` :
-                    `Hari libur akhir pekan (${weekdayNames[selected.getDay()]})`;
-                holidaySource.textContent = holidayName ?
-                    'Kalender libur nasional' :
-                    'Jadwal libur posisi';
+                return null;
             }
 
             function render() {
                 label.textContent = `${monthNames[visibleMonth]} ${visibleYear}`;
                 grid.innerHTML = '';
-                const holidays = holidaysForYear(visibleYear);
-                updateHolidayState(holidays);
 
                 const firstDay = new Date(visibleYear, visibleMonth, 1);
                 const daysInMonth = new Date(visibleYear, visibleMonth + 1, 0).getDate();
@@ -395,7 +284,8 @@
                     const button = document.createElement('button');
                     const marker = reports[value];
                     const isToday = value === todayValue;
-                    const isHoliday = Boolean(holidays[value]) || dayOfWeek === 0 || dayOfWeek === 6;
+                    const holiday = holidayFor(value, dayOfWeek);
+                    const isHoliday = Boolean(holiday);
                     const isSelectable = (value <= todayValue) && (isToday || Boolean(marker));
                     button.type = 'button';
                     button.className = 'report-calendar-day';
@@ -416,11 +306,11 @@
                             button.appendChild(lock);
                         }
                     }
-                    if (holidays[value]) {
+                    if (officialHolidays[value]) {
                         button.classList.add('is-national-holiday');
-                        button.title = holidays[value];
+                        button.title = holiday.label;
                         button.setAttribute('aria-label',
-                            `${day} ${monthNames[visibleMonth]} ${visibleYear}, ${holidays[value]}`);
+                            `${day} ${monthNames[visibleMonth]} ${visibleYear}, ${holiday.label}`);
                     }
                     if (value === input.value) button.classList.add('is-selected');
                     if (isToday) button.classList.add('is-today');
@@ -441,7 +331,7 @@
                             dot.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i>';
                         }
                         button.appendChild(dot);
-                    } else if (!holidays[value] && dayOfWeek !== 0 && dayOfWeek !== 6 && value <= todayValue) {
+                    } else if (!isHoliday && value <= todayValue) {
                         const dot = document.createElement('span');
                         dot.className = 'report-calendar-mark is-missing';
                         dot.setAttribute('aria-label', 'Belum ada laporan');

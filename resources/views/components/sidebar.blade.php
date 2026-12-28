@@ -132,6 +132,12 @@
                 </div>
             </details>
 
+            <a href="{{ route('master.hari-libur.index') }}"
+                class="sidebar-link {{ request()->routeIs('master.hari-libur.*') ? 'active' : '' }}">
+                <span class="sidebar-link-icon"><i class="fa-solid fa-calendar-xmark"></i></span>
+                <span class="sidebar-link-text">Hari Libur</span>
+            </a>
+
             <a href="{{ route('master.jenis-potongan.index') }}"
                 class="sidebar-link {{ request()->routeIs('master.jenis-potongan.*') ? 'active' : '' }}">
                 <span class="sidebar-link-icon"><i class="fa-solid fa-scissors"></i></span>

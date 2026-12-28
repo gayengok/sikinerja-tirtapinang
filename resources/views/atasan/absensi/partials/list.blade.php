@@ -44,6 +44,24 @@
                     'class' => 'is-empty',
                 ];
 
+            $kategori = $kategoriTanggal[$pegawai->id][$tanggalDipilih->day] ?? null;
+
+            $isLibur = ! $absensi && ($liburPegawai[$pegawai->id] ?? false);
+
+            if ($isLibur) {
+
+                $statusData = ['label' => 'Libur', 'class' => 'is-holiday'];
+
+            } elseif ($kategori === 'alpa') {
+
+                $statusData = ['label' => 'Tidak Absen', 'class' => 'is-absent'];
+
+            } elseif ($kategori === 'setengah_hari') {
+
+                $statusData = ['label' => 'Absen Setengah Hari', 'class' => 'is-permission'];
+
+            }
+
             $verificationStatus = $absensi?->status_verifikasi;
 
             $initials = collect(preg_split('/\s+/u', trim($pegawai->nama)))
@@ -53,7 +71,7 @@
                 ->implode('');
         @endphp
 
-        <article class="atasan-attendance-card">
+        <article class="atasan-attendance-card{{ ($absensi?->lemburBisaPulangPada($waktuLembur) || $absensi?->lemburSelesai()) ? ' is-overtime-active' : ($absensi?->status === 'cuti' ? ' is-leave-row' : '') }}">
             <div class="atasan-attendance-employee">
                 <span class="atasan-attendance-avatar">
                     {{ $initials }}
@@ -101,7 +119,8 @@
                     <strong>
                         {{ $absensi?->jam_pulang
                             ? \Carbon\Carbon::parse($absensi->jam_pulang)->format('H:i')
-                            : '—' }}
+                            : ($absensi?->lemburBisaPulangPada($waktuLembur) ? '' : '—') }}
+                        @include('atasan.absensi.partials.lembur-duration')
                     </strong>
                 </div>
 
@@ -131,7 +150,9 @@
             <div class="attendance-mobile-verification">
                 <span>Status Verifikasi</span>
 
-                @if (!$absensi)
+                @if ($isLibur)
+                    <span class="attendance-no-record">—</span>
+                @elseif (!$absensi)
                     <span class="attendance-verification-badge is-pending">
                         Tidak ada data
                     </span>
@@ -166,6 +187,7 @@
                         Belum ada catatan absensi pada tanggal ini.
                     </span>
                 @endif
+                @include('atasan.absensi.partials.lembur-action')
             </div>
         </article>
     @empty
@@ -214,6 +236,24 @@
                             'class' => 'is-empty',
                         ];
 
+                    $kategori = $kategoriTanggal[$pegawai->id][$tanggalDipilih->day] ?? null;
+
+                    $isLibur = ! $absensi && ($liburPegawai[$pegawai->id] ?? false);
+
+                    if ($isLibur) {
+
+                        $statusData = ['label' => 'Libur', 'class' => 'is-holiday'];
+
+                    } elseif ($kategori === 'alpa') {
+
+                        $statusData = ['label' => 'Tidak Absen', 'class' => 'is-absent'];
+
+                    } elseif ($kategori === 'setengah_hari') {
+
+                        $statusData = ['label' => 'Absen Setengah Hari', 'class' => 'is-permission'];
+
+                    }
+
                     $verificationStatus = $absensi?->status_verifikasi;
 
                     $initials = collect(preg_split('/\s+/u', trim($pegawai->nama)))
@@ -223,7 +263,7 @@
                         ->implode('');
                 @endphp
 
-                <tr>
+                <tr class="{{ ($absensi?->lemburBisaPulangPada($waktuLembur) || $absensi?->lemburSelesai()) ? 'is-overtime-active' : ($absensi?->status === 'cuti' ? 'is-leave-row' : '') }}">
                     <td class="attendance-row-number">
                         {{ ($pegawais->firstItem() ?? 1) + $loop->index }}
                     </td>
@@ -264,7 +304,8 @@
                         <span class="attendance-time">
                             {{ $absensi?->jam_pulang
                                 ? \Carbon\Carbon::parse($absensi->jam_pulang)->format('H:i')
-                                : '—' }}
+                                : ($absensi?->lemburBisaPulangPada($waktuLembur) ? '' : '—') }}
+                            @include('atasan.absensi.partials.lembur-duration')
                         </span>
                     </td>
 
@@ -287,7 +328,9 @@
                     </td>
 
                     <td>
-                        @if (!$absensi)
+                        @if ($isLibur)
+                            <span class="attendance-no-record">—</span>
+                        @elseif (!$absensi)
                             <span class="attendance-verification-badge is-pending">
                                 Tidak ada data
                             </span>
@@ -307,6 +350,7 @@
                     </td>
 
                     <td>
+                        <div class="attendance-row-actions">
                         @if ($absensi)
                             <a
                                 class="attendance-view-employee"
@@ -322,6 +366,8 @@
                                 <i class="fa-regular fa-eye-slash"></i>
                             </span>
                         @endif
+                        @include('atasan.absensi.partials.lembur-action')
+                        </div>
                     </td>
                 </tr>
             @empty

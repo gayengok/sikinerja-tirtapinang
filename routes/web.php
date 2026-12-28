@@ -82,6 +82,8 @@ Route::middleware(['auth', 'role:master'])
         Route::resource('master-kpi', MasterKpiController::class)->parameters(['master-kpi' => 'masterKpi']);
         Route::resource('master-kompetensi', MasterKompetensiController::class)->parameters(['master-kompetensi' => 'masterKompetensi']);
         Route::resource('template-laporan', TemplateLaporanController::class)->parameters(['template-laporan' => 'templateLaporan']);
+        Route::resource('hari-libur', \App\Http\Controllers\Master\HariLiburController::class)
+            ->only(['index', 'store', 'update', 'destroy'])->parameters(['hari-libur' => 'hariLibur']);
         Route::resource('jam-kerja', JamKerjaController::class)->parameters(['jam-kerja' => 'jamKerja']);
         Route::resource('jenis-potongan', JenisPotonganController::class)->parameters(['jenis-potongan' => 'jenisPotongan']);
     });
@@ -122,11 +124,13 @@ Route::middleware(['auth', 'role:atasan'])
         Route::get('absensi', [AbsensiAtasanController::class, 'index'])->name('absensi.index');
         Route::get('absensi/{absensi}/foto', [AbsensiAtasanController::class, 'foto'])->name('absensi.foto');
         Route::post('absensi/{absensi}/verifikasi', [AbsensiAtasanController::class, 'verifikasi'])->name('absensi.verifikasi');
+        Route::post('absensi/pegawai/{pegawai}/lembur', [AbsensiAtasanController::class, 'aktifkanLembur'])->name('absensi.lembur');
         Route::get('absensi/{absensi}', [AbsensiAtasanController::class, 'show'])->name('absensi.show');
 
         Route::prefix('absensi-saya')->name('absensi-saya.')->group(function () {
             Route::get('/', [AbsensiController::class, 'index'])->name('index');
             Route::post('/', [AbsensiController::class, 'store'])->name('store');
+            Route::get('/kalender-kerja', [AbsensiController::class, 'kalender'])->name('kalender-kerja');
             Route::get('/{absensi}', [AbsensiController::class, 'show'])->name('show');
         });
 
@@ -186,6 +190,7 @@ Route::middleware(['auth', 'role:kepala_bagian'])
         Route::prefix('absensi-saya')->name('absensi-saya.')->group(function () {
             Route::get('/', [AbsensiController::class, 'index'])->name('index');
             Route::post('/', [AbsensiController::class, 'store'])->name('store');
+            Route::get('/kalender-kerja', [AbsensiController::class, 'kalender'])->name('kalender-kerja');
             Route::get('/{absensi}', [AbsensiController::class, 'show'])->name('show');
         });
 
@@ -292,6 +297,9 @@ Route::middleware(['auth', 'role:pegawai'])
 
                 Route::post('/', [AbsensiController::class, 'store'])
                     ->name('store');
+
+                Route::get('/kalender-kerja', [AbsensiController::class, 'kalender'])
+                    ->name('kalender-kerja');
 
                 Route::get('/{absensi}', [AbsensiController::class, 'show'])
                     ->name('show');

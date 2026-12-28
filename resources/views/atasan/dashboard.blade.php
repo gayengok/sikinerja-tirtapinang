@@ -99,7 +99,8 @@
 
 <div class="atasan-dashboard">
 
-    <section class="atasan-hero">
+    <section class="atasan-hero live-weather-hero" data-live-weather>
+ @include('components.live-weather-scene')
         <div class="atasan-hero-top">
             <div class="atasan-hero-intro">
                 <div class="atasan-hero-eyebrow">
@@ -110,9 +111,10 @@
                     <span>Dashboard Tim</span>
                 </div>
 
-                <h1>Selamat Datang, {{ $namaAtasan }}</h1>
+                <div class="live-weather-meta"><span data-weather-reading>Memuat cuaca...</span><span><i class="fa-solid fa-location-dot"></i> <span data-weather-location>Menunggu lokasi GPS</span></span></div>
+<h1><span data-weather-greeting>Selamat</span>, {{ $namaAtasan }}</h1>
 
-                <p>Pantau kinerja tim, presensi pegawai, dan proses verifikasi laporan bawahan dalam satu dashboard.</p>
+                <p data-weather-message>Tetap semangat dalam memimpin tim.</p>
             </div>
 
             <div class="atasan-hero-period">
@@ -690,4 +692,11 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 });
 </script>
+@endpush
+
+@push('styles')
+<link rel="stylesheet" href="{{ asset('css/live-weather.css') }}?v=1">
+@endpush
+@push('scripts')
+<script src="{{ asset('js/live-weather.js') }}?v=1" defer></script>
 @endpush

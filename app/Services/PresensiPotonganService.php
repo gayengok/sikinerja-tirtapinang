@@ -81,7 +81,11 @@ class PresensiPotonganService
                 ? $this->jadwalUntukTanggal($jadwalKerja, $pegawai, $tanggal, $absensi->status)
                 : $this->jadwalTanpaPresensi($jadwalKerja, $pegawai, $tanggal);
 
-            if (! $this->hariKerja($jadwal, $tanggal)) {
+            if ($absensi && $pegawai->jenis_pegawai === 'operator' && ! $jadwal) {
+                $jadwal = $this->jadwalTanpaPresensi($jadwalKerja, $pegawai, $tanggal);
+            }
+
+            if (! $this->hariKerja($pegawai, $jadwal, $tanggal)) {
                 continue;
             }
 
@@ -131,8 +135,12 @@ class PresensiPotonganService
             }
 
             if (! $absensi->jam_pulang) {
-                $this->catatKejadian($events, $rules, 'missing_punch');
-            } elseif ($jadwal) {
+                if (! $absensi->lemburAktifPada(Carbon::now('Asia/Jakarta'))) {
+                    $this->catatKejadian($events, $rules, 'missing_punch');
+                }
+            } elseif ($jadwal && ! $absensi->lemburSelesai()) {
+                // A recorded overtime checkout is after its authorized scheduled
+                // end, even when the clock time belongs to the following date.
                 $menitPulangAwal = $this->menitSelisih(
                     $this->waktuJadwal($tanggal, $absensi->jam_pulang, $jadwal->isOvernight()),
                     $this->waktuJadwal($tanggal, $jadwal->jam_pulang, $jadwal->isOvernight())
@@ -180,8 +188,12 @@ class PresensiPotonganService
         return $this->jadwalUntukTanggal($jadwalKerja, $pegawai, $tanggal, 'hadir');
     }
 
-    private function hariKerja(mixed $jadwal, Carbon $tanggal): bool
+    private function hariKerja(Pegawai $pegawai, mixed $jadwal, Carbon $tanggal): bool
     {
+        if ($pegawai->jenis_pegawai === 'operator') {
+            return $jadwal !== null && $this->jadwalShiftOperatorService->statusPadaTanggal($pegawai, $tanggal) !== 'L';
+        }
+
         if (HariLibur::detail($tanggal->toDateString())) {
             return false;
         }

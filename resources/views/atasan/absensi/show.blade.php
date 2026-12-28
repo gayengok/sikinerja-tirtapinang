@@ -61,17 +61,6 @@
     @endphp
 
     <div class="atasan-attendance-detail-page">
-        <nav class="attendance-detail-breadcrumb">
-            <a href="{{ route($routePrefix . '.absensi.index') }}"
-                aria-label="Kembali ke data absensi">
-                <i class="fa-solid fa-arrow-left"></i>
-            </a>
-            <div>
-                <span>Manajemen Kehadiran</span>
-                <strong>Detail Absensi</strong>
-            </div>
-        </nav>
-
         <header class="attendance-detail-heading">
             <div>
                 <span class="attendance-detail-eyebrow">
@@ -158,235 +147,73 @@
             </div>
         </section>
 
-        <div class="attendance-detail-grid">
-            <div class="attendance-detail-column">
-
+        <div class="attendance-review-stack">
+            @php $bukti = $absensi->buktiPresensi(); @endphp
+            @foreach (['masuk' => 'Presensi Masuk', 'pulang' => 'Presensi Pulang'] as $jenis => $judul)
+                @php
+                    $record = $bukti[$jenis] ?? [];
+                    $jam = $absensi->{'jam_'.$jenis};
+                    $gps = isset($record['latitude'], $record['longitude']);
+                    $foto = filled($record['foto_path'] ?? null) && \Illuminate\Support\Facades\Storage::disk('public')->exists($record['foto_path']);
+                    $modeClass = match ($record['status'] ?? null) {
+                        'lembur' => 'overtime', 'dinas_luar' => 'duty',
+                        'hadir', 'shift_1', 'shift_2', 'shift_3' => 'present',
+                        'cuti', 'izin' => 'leave', 'sakit' => 'sick', default => 'neutral',
+                    };
+                    $mode = match ($record['status'] ?? null) {
+                        'hadir' => 'Bekerja Normal', 'dinas_luar' => 'Bekerja Di Luar', 'lembur' => 'Lembur',
+                        'shift_1' => 'Shift I', 'shift_2' => 'Shift II', 'shift_3' => 'Shift III',
+                        'cuti' => 'Cuti', 'izin' => 'Izin', 'sakit' => 'Sakit', default => 'Tidak tersedia',
+                    };
+                @endphp
                 <section class="attendance-detail-card attendance-detail-time">
                     <div class="attendance-detail-card-heading">
-                        <h3>
-                            <span><i class="fa-regular fa-clock"></i></span>
-                            Waktu &amp; Status Presensi
-                        </h3>
-
-                        @if ($lastUpdated)
-                            <small>Diperbarui {{ $lastUpdated }}</small>
-                        @endif
+                        <h3><span><i class="fa-solid fa-{{ $jenis === 'masuk' ? 'right-to-bracket' : 'right-from-bracket' }}"></i></span>{{ $judul }}</h3>
+                        <strong>{{ $jam ? \Carbon\Carbon::parse($jam)->format('H:i:s').' WIB' : '' }}</strong>
                     </div>
-
-                    <dl>
+                    @if ($jam)
+                    <div class="attendance-review-evidence">
                         <div>
-                            <dt>Jam masuk</dt>
-                            <dd>
-                                {{ $absensi->jam_masuk
-                                    ? \Carbon\Carbon::parse($absensi->jam_masuk)->format('H:i') . ' WIB'
-                                    : 'Belum tercatat' }}
-                            </dd>
-                        </div>
-
-                        <div>
-                            <dt>Jam pulang</dt>
-                            <dd>
-                                {{ $absensi->jam_pulang
-                                    ? \Carbon\Carbon::parse($absensi->jam_pulang)->format('H:i') . ' WIB'
-                                    : 'Belum tercatat' }}
-                            </dd>
-                        </div>
-
-                        <div>
-                            <dt>Jenis presensi terakhir</dt>
-                            <dd>
-                                {{ $absensi->jenis_presensi
-                                    ? ucwords(str_replace('_', ' ', $absensi->jenis_presensi))
-                                    : 'Tidak tersedia' }}
-                            </dd>
-                        </div>
-
-                        <div>
-                            <dt>Status kehadiran</dt>
-                            <dd>
-                                <span class="atasan-attendance-status {{ $statusClass }}">
-                                    {{ $labelStatus }}
-                                </span>
-                            </dd>
-                        </div>
-
-                        <div>
-                            <dt>Sumber data</dt>
-                            <dd>
-                                {{ $absensi->sumber
-                                    ? ucwords(str_replace('_', ' ', $absensi->sumber))
-                                    : 'Tidak tersedia' }}
-                            </dd>
-                        </div>
-                    </dl>
-                </section>
-
-                <section class="attendance-detail-card attendance-detail-location">
-                    <div class="attendance-detail-card-heading">
-                        <h3>
-                            <span><i class="fa-solid fa-location-dot"></i></span>
-                            Lokasi &amp; GPS
-                        </h3>
-
-                        <span class="attendance-location-badge {{ $lokasiClass }}">
-                            {{ $lokasiLabel }}
-                        </span>
-                    </div>
-
-                    <div class="attendance-location-stats">
-                        <div>
-                            <small>Status area</small>
-                            <strong class="{{ $lokasiClass }}">
-                                {{ $lokasiLabel }}
-                            </strong>
-                        </div>
-
-                        <div>
-                            <small>Jarak dari kantor</small>
-                            <strong>
-                                {{ $absensi->jarak_lokasi !== null
-                                    ? number_format($absensi->jarak_lokasi, 0, ',', '.') . ' m'
-                                    : 'Tidak tersedia' }}
-                            </strong>
-                        </div>
-
-                        <div>
-                            <small>Akurasi GPS</small>
-                            <strong>
-                                {{ $absensi->akurasi_gps !== null
-                                    ? number_format($absensi->akurasi_gps, 1, ',', '.') . ' m'
-                                    : 'Tidak tersedia' }}
-                            </strong>
-                        </div>
-
-                        <div>
-                            <small>Koordinat presensi</small>
-                            <strong class="attendance-coordinate">
-                                @if ($hasLocation)
-                                    {{ number_format($absensi->latitude, 7, ',', '.') }},
-                                    {{ number_format($absensi->longitude, 7, ',', '.') }}
-                                @else
-                                    Tidak tersedia
+                            <dl>
+                                <div><dt>Jenis presensi</dt><dd><span class="attendance-review-tag tag-{{ $modeClass }}">{{ $mode }}</span></dd></div>
+                                <div><dt>Status kehadiran</dt><dd><span class="attendance-review-tag {{ $statusClass }}">{{ $labelStatus }}</span></dd></div>
+                                @if ($jenis === 'pulang' && $absensi->durasiLembur() !== null)
+                                    <div><dt>Durasi lembur</dt><dd><span class="attendance-review-tag tag-overtime">+ {{ $absensi->durasiLembur() }}</span></dd></div>
+                                    <div><dt>Tanggal pulang</dt><dd>{{ $absensi->lemburSelesai()->format('d/m/Y') }}</dd></div>
+                                @elseif ($jenis === 'pulang' && $absensi->lemburAktifPada(\Carbon\Carbon::now('Asia/Jakarta')))
+                                    <div><dt>Lembur</dt><dd><span class="attendance-review-tag tag-overtime">Sedang lembur</span></dd></div>
                                 @endif
-                            </strong>
+                                <div><dt>Status area</dt><dd style="color:{{ !$gps ? '#64748b' : (($record['di_luar_kantor'] ?? false) ? '#a16a12' : '#16835c') }}">{{ !$gps ? 'Tidak tersedia' : (($record['di_luar_kantor'] ?? false) ? 'Di luar area kantor' : 'Di dalam area kantor') }}</dd></div>
+                                <div><dt>Akurasi GPS</dt><dd>{{ isset($record['akurasi_gps']) ? number_format($record['akurasi_gps'], 1, ',', '.').' m' : 'Tidak tersedia' }}</dd></div>
+                                <div><dt>Koordinat</dt><dd>{{ $gps ? $record['latitude'].', '.$record['longitude'] : 'Tidak tersedia' }}</dd></div>
+                            </dl>
+                            @if ($gps)
+                                <div class="attendance-map-preview"><iframe src="https://maps.google.com/maps?q={{ $record['latitude'] }},{{ $record['longitude'] }}&amp;z=16&amp;output=embed" title="Lokasi {{ $jenis }}" loading="lazy" referrerpolicy="no-referrer"></iframe></div>
+                                <a class="attendance-map-link" href="https://www.google.com/maps?q={{ $record['latitude'] }},{{ $record['longitude'] }}" target="_blank" rel="noopener noreferrer">Lihat lokasi di Google Maps</a>
+                            @endif
+                        </div>
+                        <div class="attendance-review-photo">
+                            <div class="attendance-review-photo-heading"><i class="fa-regular fa-image" aria-hidden="true"></i><h4>Bukti Foto {{ ucfirst($jenis) }}</h4></div>
+                            @if ($foto)
+                                <a href="{{ route($routePrefix.'.absensi.foto', ['absensi'=>$absensi,'jenis'=>$jenis]) }}" target="_blank" rel="noopener noreferrer"><img src="{{ route($routePrefix.'.absensi.foto', ['absensi'=>$absensi,'jenis'=>$jenis]) }}" alt="Foto presensi {{ $jenis }}" loading="lazy"></a>
+                            @else
+                                <p>Foto tidak tersedia.</p>
+                            @endif
                         </div>
                     </div>
-
-                    @if ($hasLocation)
-                        <div class="attendance-map-preview">
-                            <iframe
-                                src="https://maps.google.com/maps?q={{ $absensi->latitude }},{{ $absensi->longitude }}&amp;z=16&amp;output=embed"
-                                title="Lokasi presensi {{ $pegawai->nama }}"
-                                loading="lazy"
-                                referrerpolicy="no-referrer"
-                                allowfullscreen>
-                            </iframe>
-                        </div>
-
-                        <a
-                            class="attendance-map-link"
-                            href="https://www.google.com/maps?q={{ $absensi->latitude }},{{ $absensi->longitude }}"
-                            target="_blank"
-                            rel="noopener noreferrer">
-                            <i class="fa-solid fa-map-location-dot"></i>
-                            Lihat lokasi di Google Maps
-                            <i class="fa-solid fa-arrow-up-right-from-square"></i>
-                        </a>
                     @else
-                        <div class="attendance-map-unavailable">
-                            <i class="fa-solid fa-circle-info"></i>
-                            Koordinat GPS tidak tersedia untuk presensi ini.
-                        </div>
+                        <div class="attendance-punch-empty" style="padding:20px;text-align:center;color:{{ $absensi->status === 'cuti' ? '#15803d' : '#64748b' }};">
+    @if ($absensi->status === 'cuti')
+        <i class="fa-solid fa-calendar-check"></i>
+        <div style="margin-top:8px;font-weight:600;">Cuti</div>
+    @else
+        <i class="fa-regular fa-clock"></i>
+        <div style="margin-top:8px;font-weight:500;">Belum tercatat</div>
+    @endif
+</div>
                     @endif
                 </section>
-            </div>
-
-            <div class="attendance-detail-column">
-                <section class="attendance-detail-card attendance-detail-proof">
-                    <div class="attendance-detail-card-heading">
-                        <h3>
-                            <span><i class="fa-regular fa-image"></i></span>
-                            Bukti Foto Presensi
-                        </h3>
-
-                        @if ($fotoTersedia)
-                            <span class="attendance-proof-valid">
-                                <i class="fa-solid fa-circle-check"></i>
-                                Tersedia
-                            </span>
-                        @endif
-                    </div>
-
-                    @if ($fotoTersedia)
-                        <a
-                            class="attendance-proof-image-link"
-                            href="{{ route($routePrefix . '.absensi.foto', $absensi) }}"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label="Lihat foto bukti presensi ukuran penuh">
-
-                            <img
-                                src="{{ route($routePrefix . '.absensi.foto', $absensi) }}"
-                                alt="Bukti presensi {{ $pegawai->nama }}"
-                                loading="lazy">
-
-                            <span>
-                                <i class="fa-solid fa-expand"></i>
-                                Lihat ukuran penuh
-                            </span>
-                        </a>
-
-                        <div class="attendance-proof-meta">
-                            <span>
-                                <small>Pembaruan data</small>
-                                <strong>{{ $lastUpdated ?? 'Tidak tersedia' }}</strong>
-                            </span>
-
-                            <span>
-                                <small>Sumber</small>
-                                <strong>
-                                    {{ $absensi->sumber
-                                        ? ucwords(str_replace('_', ' ', $absensi->sumber))
-                                        : 'Tidak tersedia' }}
-                                </strong>
-                            </span>
-                        </div>
-                    @else
-                        <div class="attendance-proof-empty">
-                            <i class="fa-regular fa-image"></i>
-                            <span>
-                                {{ $absensi->foto_path
-                                    ? 'File foto bukti tidak ditemukan.'
-                                    : 'Belum ada foto bukti presensi.' }}
-                            </span>
-                        </div>
-                    @endif
-                </section>
-
-                <section class="attendance-detail-card attendance-detail-note">
-                    <div class="attendance-detail-card-heading">
-                        <h3>
-                            <span><i class="fa-regular fa-note-sticky"></i></span>
-                            Keterangan Pegawai
-                        </h3>
-                    </div>
-
-                    <div class="attendance-note-block">
-                        <small>KETERANGAN PRESENSI</small>
-                        <p>
-                            {{ $absensi->keterangan ?: 'Tidak ada keterangan yang dicantumkan.' }}
-                        </p>
-                    </div>
-
-                    <div class="attendance-note-disclaimer">
-                        <i class="fa-solid fa-circle-info"></i>
-                        <span>
-                            Informasi waktu, koordinat GPS, dan bukti foto
-                            dapat digunakan sebagai bahan pemeriksaan.
-                        </span>
-                    </div>
-                </section>
-
+            @endforeach
                 <section class="attendance-detail-card attendance-verification-card">
                     <div class="attendance-detail-card-heading">
                         <h3>
@@ -432,6 +259,26 @@
                         </div>
                     @endif
 
+                    @if ($absensi->status === 'cuti')
+    <div class="attendance-verification-history" style="color:#15803d;">
+        <span>
+            <i class="fa-solid fa-circle-check"></i>
+            Presensi berdasarkan cuti yang telah disetujui.
+        </span>
+    </div>
+@elseif ($statusVerifikasi === 'terverifikasi')
+                        <div class="attendance-verification-actions attendance-cancel-actions"><button type="button" class="attendance-cancel-verify" onclick="document.getElementById('cancelVerificationDialog').showModal()"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Batalkan Verifikasi</button></div>
+                        <dialog id="cancelVerificationDialog" class="attendance-cancel-dialog" aria-labelledby="cancelVerificationTitle">
+                            <div class="attendance-cancel-icon"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></div>
+                            <h3 id="cancelVerificationTitle">Batalkan verifikasi?</h3>
+                            <p>Status akan kembali menjadi belum diverifikasi. Data presensi tetap tersimpan.</p>
+                            <form method="POST" action="{{ route($routePrefix.'.absensi.verifikasi', $absensi) }}">
+                                @csrf
+                                <button type="button" class="attendance-dialog-back" autofocus onclick="this.closest('dialog').close()">Kembali</button>
+                                <button type="submit" name="keputusan" value="batalkan" class="attendance-cancel-verify">Batalkan Verifikasi</button>
+                            </form>
+                        </dialog>
+                    @else
                     <form
                         id="attendanceVerificationForm"
                         class="attendance-verification-form"
@@ -479,14 +326,12 @@
                                 value="terverifikasi"
                                 class="attendance-verify-button">
                                 <i class="fa-solid fa-check"></i>
-                                {{ $statusVerifikasi === 'terverifikasi'
-                                    ? 'Simpan Verifikasi'
-                                    : 'Verifikasi Data' }}
+                                Simpan Verifikasi
                             </button>
                         </div>
                     </form>
+                    @endif
                 </section>
-            </div>
         </div>
     </div>
 @endsection

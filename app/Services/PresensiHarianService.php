@@ -11,12 +11,14 @@ use Carbon\Carbon;
 class PresensiHarianService
 {
     public function __construct(
-        private readonly JadwalShiftOperatorService $jadwalShiftOperatorService
+        private readonly JadwalShiftOperatorService $jadwalShiftOperatorService,
+        private readonly LemburPresensiService $lembur
     ) {}
 
     public function untukTampilan(Pegawai $pegawai, Carbon $waktuSekarang): ?Absensi
     {
-        return $pegawai->absensis()
+        return $this->lembur->aktifUntuk($pegawai, $waktuSekarang)
+            ?? $pegawai->absensis()
             ->whereDate('tanggal', $waktuSekarang->toDateString())
             ->first()
             ?? $this->shiftMalamYangBisaPulang($pegawai, $waktuSekarang, true);
@@ -86,6 +88,10 @@ class PresensiHarianService
         $masuk = filled($absensi?->jam_masuk);
         $pulang = filled($absensi?->jam_pulang);
 
+        if ($absensi?->lemburAktifPada($waktuSekarang)) {
+            return ['label' => 'Sedang Lembur', 'warna' => 'partial'];
+        }
+
         if ($masuk && $pulang) {
             return ['label' => 'Sudah Absen', 'warna' => 'complete'];
         }
@@ -101,8 +107,9 @@ class PresensiHarianService
             return ['label' => 'Sudah Absen Pulang', 'warna' => 'partial'];
         }
 
-        if (HariLibur::detail($waktuSekarang->toDateString())
-            || $this->jadwalShiftOperatorService->statusPadaTanggal($pegawai, $waktuSekarang) === 'L') {
+        if ($pegawai->jenis_pegawai === 'operator'
+            ? $this->jadwalShiftOperatorService->statusPadaTanggal($pegawai, $waktuSekarang) === 'L'
+            : HariLibur::detail($waktuSekarang->toDateString()) !== null) {
             return ['label' => 'Hari Libur', 'warna' => 'neutral'];
         }
 
@@ -126,7 +133,9 @@ class PresensiHarianService
 
             $tanggal = Carbon::parse($absensi->tanggal->toDateString(), 'Asia/Jakarta');
 
-            if ($jenis === 'pulang'
+            if ($jenis === 'pulang' && $absensi->lemburSelesai()) {
+                $tanggal = $absensi->lemburSelesai();
+            } elseif ($jenis === 'pulang'
                 && $absensi->status === 'shift_3'
                 && filled($absensi->jam_masuk)
                 && (string) $absensi->jam_pulang < (string) $absensi->jam_masuk

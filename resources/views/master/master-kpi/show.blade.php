@@ -33,16 +33,7 @@
                 <div><small>Target
                         Default</small><strong>{{ $masterKpi->target_default !== null ? number_format($masterKpi->target_default, 2) : '-' }}</strong>
                 </div>
-                <div><small>Batas Capaian</small><strong>{{ number_format((float) ($masterKpi->batas_capaian ?? 110), 2) }}%</strong></div>
                 <div><small>Urutan Tampil</small><strong>{{ $masterKpi->urutan }}</strong></div>
-                <div>
-                    <small>Realisasi</small><strong>{{ $masterKpi->realisasi !== null ? number_format($masterKpi->realisasi, 2) : '-' }}</strong>
-                </div>
-                <div><small>%
-                        Capaian</small><strong>{{ $masterKpi->persen_capaian !== null ? number_format($masterKpi->persen_capaian, 2) . '%' : '-' }}</strong>
-                </div>
-                <div><small>Skor (1–5)</small><strong>{{ $masterKpi->skor ?? '-' }}</strong></div>
-                <div><small>Keterangan</small><strong>{{ $masterKpi->keterangan ?: '-' }}</strong></div>
             </div>
 
             <div class="master-kpi-show-weight">

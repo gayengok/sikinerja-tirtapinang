@@ -122,7 +122,7 @@ class PenilaianKepalaBagianController extends Controller
                     $masterKpi->arah_capaian,
                     $target,
                     $realisasi,
-                    (float) ($masterKpi->batas_capaian ?? 110)
+                    110
                 );
 
                 $penilaian = PenilaianKpi::updateOrCreate(
@@ -210,13 +210,13 @@ class PenilaianKepalaBagianController extends Controller
 
         $masterKpis = MasterKpi::where('jabatan_id', $kepalaBagian->jabatan_id)
             ->orderBy('urutan')
-            ->get(['id', 'indikator', 'target_default', 'bobot', 'batas_capaian', 'arah_capaian', 'urutan']);
+            ->get(['id', 'indikator', 'target_default', 'bobot', 'arah_capaian', 'urutan']);
         $hasNewCalculation = $hasilTunjangan?->tunjangan_kpi !== null;
         $penilaianKpiByMasterId = $penilaianKpis->keyBy('master_kpi_id');
         $kpiRows = $masterKpis->map(function (MasterKpi $masterKpi) use ($penilaianKpiByMasterId, $hasNewCalculation, $periode) {
             $penilaian = $penilaianKpiByMasterId->get($masterKpi->id);
             $bobot = (float) ($penilaian?->bobot_digunakan ?? $masterKpi->bobot);
-            $batas = (float) ($penilaian?->batas_capaian_digunakan ?? $masterKpi->batas_capaian);
+            $batas = 110;
             $persenCapaian = min(
                 $batas,
                 max(0, (float) ($penilaian?->persen_capaian ?? 0))
@@ -240,7 +240,7 @@ class PenilaianKepalaBagianController extends Controller
             : ($periode?->status === 'final' ? null : round($masterKpis->sum(function (MasterKpi $masterKpi) use ($penilaianKpiByMasterId) {
                 $penilaian = $penilaianKpiByMasterId->get($masterKpi->id);
                 $bobot = (float) ($penilaian?->bobot_digunakan ?? $masterKpi->bobot);
-                $batas = (float) ($penilaian?->batas_capaian_digunakan ?? $masterKpi->batas_capaian);
+                $batas = 110;
                 $capaian = min(
                     $batas,
                     max(0, (float) ($penilaian?->persen_capaian ?? 0))

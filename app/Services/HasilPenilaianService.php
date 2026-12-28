@@ -83,7 +83,6 @@ class HasilPenilaianService
             return null;
         }
 
-        $batasCapaianDefault = 110;
         $penilaianKpis = PenilaianKpi::where('pegawai_id', $pegawai->id)
             ->where('periode_id', $periode->id)
             ->get()
@@ -96,18 +95,18 @@ class HasilPenilaianService
                 $masterKpi->arah_capaian,
                 (float) $penilaian->target,
                 (float) $penilaian->realisasi_final,
-                (float) ($masterKpi->batas_capaian ?? $batasCapaianDefault)
+                110
             );
             $capaianPerKpi[] = [
                 'achievement' => $capaian,
                 'weight' => (float) $masterKpi->bobot,
-                'cap' => (float) ($masterKpi->batas_capaian ?? $batasCapaianDefault),
+                'cap' => 110,
             ];
 
             $penilaian->update([
                 'persen_capaian' => $capaian,
                 'bobot_digunakan' => (float) $masterKpi->bobot,
-                'batas_capaian_digunakan' => (float) ($masterKpi->batas_capaian ?? $batasCapaianDefault),
+                'batas_capaian_digunakan' => 110,
             ]);
         }
 
@@ -274,7 +273,7 @@ class HasilPenilaianService
                 $masterKpi->arah_capaian,
                 $target,
                 $realisasi,
-                (float) ($masterKpi->batas_capaian ?? 110)
+                110
             );
 
             PenilaianKpi::updateOrCreate(

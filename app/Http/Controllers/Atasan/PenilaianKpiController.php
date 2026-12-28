@@ -109,7 +109,7 @@ class PenilaianKpiController extends Controller
                     $masterKpi->arah_capaian,
                     $target,
                     $realisasi,
-                    (float) ($masterKpi->batas_capaian ?? 110)
+                    110
                 );
 
                 $penilaian = PenilaianKpi::updateOrCreate(

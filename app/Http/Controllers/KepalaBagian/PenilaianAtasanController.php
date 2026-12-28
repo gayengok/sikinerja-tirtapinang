@@ -134,7 +134,7 @@ class PenilaianAtasanController extends Controller
                             $masterKpi->arah_capaian,
                             $target,
                             $realisasi,
-                            (float) ($masterKpi->batas_capaian ?? 110)
+                            110
                         ),
                         'keterangan' => $item['keterangan'] ?? null,
                     ]
@@ -162,7 +162,7 @@ class PenilaianAtasanController extends Controller
             ->with('masterKpi')
             ->get();
         $masterKpis = MasterKpi::where('jabatan_id', $atasan->jabatan_id)
-            ->get(['id', 'bobot', 'batas_capaian']);
+            ->get(['id', 'bobot']);
         $hasilTunjangan = $periode
             ? HasilPenilaian::where('pegawai_id', $atasan->id)
                 ->where('periode_id', $periode->id)
@@ -175,10 +175,7 @@ class PenilaianAtasanController extends Controller
             ? (float) $hasilTunjangan->rata_skor_kpi
             : ($periode?->status === 'final' ? null : round($masterKpis->sum(function (MasterKpi $masterKpi) use ($penilaianKpiByMasterId) {
                 $penilaian = $penilaianKpiByMasterId->get($masterKpi->id);
-                $capaian = min(
-                    (float) ($penilaian->batas_capaian_digunakan ?? $masterKpi->batas_capaian),
-                    max(0, (float) ($penilaian->persen_capaian ?? 0))
-                );
+                $capaian = min(110, max(0, (float) ($penilaian->persen_capaian ?? 0)));
 
                 return $capaian * ((float) ($penilaian->bobot_digunakan ?? $masterKpi->bobot) / 100);
             }), 2));

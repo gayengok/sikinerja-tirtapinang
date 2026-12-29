@@ -63,6 +63,39 @@ class Pegawai extends Model
         ];
     }
 
+    public function masaKerjaLabel(): string
+    {
+        if (! $this->tanggal_masuk) {
+            return '-';
+        }
+        $masuk = $this->tanggal_masuk->copy()->startOfDay();
+        $sekarang = now()->startOfDay();
+        if ($masuk->gt($sekarang)) {
+            return 'Belum mulai bekerja';
+        }
+        $selisih = $masuk->diff($sekarang);
+
+        return $selisih->y.' tahun '.$selisih->m.' bulan '.$selisih->d.' hari';
+    }
+
+    public function employmentLabel(): string
+    {
+        return match ($this->status_kepegawaian) {
+            'tetap' => 'Pegawai Tetap',
+            'kontrak' => 'Pegawai Kontrak',
+            default => '-',
+        };
+    }
+
+    public function workTypeLabel(): string
+    {
+        return match ($this->jenis_pegawai) {
+            'pegawai' => 'Kantoran',
+            'operator' => 'Operator Shift',
+            default => '-',
+        };
+    }
+
     public function lokasiIpaDiperbolehkan(): array
     {
         if ($this->lokasi_ipa_diizinkan === null) {

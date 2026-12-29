@@ -16,7 +16,7 @@
                     class="fa-solid fa-arrow-left"></i> Kembali</a>
             <h1>{{ $isHeadAssessment ? 'Hasil KPI' : 'Form Penilaian' }}</h1><span></span>
         </div>
-        <section class="kpi-person-card"><span class="kpi-avatar">{{ strtoupper(substr($pegawai->nama, 0, 2)) }}</span>
+        <section class="kpi-person-card"><x-person-avatar :pegawai="$pegawai" avatar-class="kpi-avatar" />
             <div><small>{{ strtoupper($targetLabel) }} YANG DINILAI</small>
                 <h1>{{ $pegawai->nama }}</h1>
                 <p>{{ $pegawai->jabatan->nama_jabatan ?? '-' }}</p>

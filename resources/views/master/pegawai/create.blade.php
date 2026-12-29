@@ -34,7 +34,7 @@
                         <div><small>Nama</small><strong>{{ old('nama') ?: 'Belum diisi' }}</strong></div>
                         <div><small>Email Akun</small><strong>{{ old('email') ?: 'Belum diisi' }}</strong></div>
                         <div><small>Role
-                                Awal</small><strong>{{ match (old('role', 'pegawai')) {'direktur' => 'Direktur','atasan' => 'Atasan','kepala_bagian' => 'Kepala Bagian',default => 'Pegawai'} }}</strong>
+                                Awal</small><strong>{{ match (old('role', 'pegawai')) {'direktur' => 'Direktur','atasan' => 'Kepala Seksi','kepala_bagian' => 'Kepala Bagian',default => 'Pegawai'} }}</strong>
                         </div>
                     </div>
                 </section>
@@ -110,7 +110,7 @@
                             id="role" class="@error('role') invalid @enderror">
                             <option value="pegawai" {{ old('role', 'pegawai') === 'pegawai' ? 'selected' : '' }}>Pegawai
                             </option>
-                            <option value="atasan" {{ old('role') === 'atasan' ? 'selected' : '' }}>Atasan</option>
+                            <option value="atasan" {{ old('role') === 'atasan' ? 'selected' : '' }}>Kepala Seksi</option>
                             <option value="kepala_bagian" {{ old('role') === 'kepala_bagian' ? 'selected' : '' }}>Kepala
                                 Bagian</option>
                             <option value="direktur" {{ old('role') === 'direktur' ? 'selected' : '' }}>Direktur</option>
@@ -179,14 +179,14 @@
                             <small class="field-error">{{ $message }}</small>
                         @enderror
                     </div>
-                    <div class="master-field"><label for="jenis_pegawai">Jenis Pegawai <em>*</em></label><select
+                    <div class="master-field"><label for="jenis_pegawai">Tipe Kerja <em>*</em></label><select
                             name="jenis_pegawai" id="jenis_pegawai" class="@error('jenis_pegawai') invalid @enderror"
                             required>
-                            <option value="">-- Pilih Jenis Pegawai --</option>
+                            <option value="">-- Pilih Tipe Kerja --</option>
                             @foreach (\App\Models\Pegawai::JENIS_PEGAWAI as $nilai => $label)
                                 <option value="{{ $nilai }}"
                                     {{ old('jenis_pegawai', 'pegawai') === $nilai ? 'selected' : '' }}>
-                                    {{ $label }}
+                                    {{ $nilai === 'operator' ? 'Operator Shift' : 'Kantoran' }}
                                 </option>
                             @endforeach
                         </select>
@@ -248,10 +248,10 @@
                         </div>
                     </div>
                     <div class="master-field master-field-full-width">
-                        <label for="status_kepegawaian">Status Kepegawaian <em>*</em></label>
+                        <label for="status_kepegawaian">Jenis Pegawai <em>*</em></label>
                         <select name="status_kepegawaian" id="status_kepegawaian"
                             class="@error('status_kepegawaian') invalid @enderror" required>
-                            <option value="">-- Pilih Status Kepegawaian --</option>
+                            <option value="">-- Pilih Jenis Pegawai --</option>
                             <option value="tetap" {{ old('status_kepegawaian') === 'tetap' ? 'selected' : '' }}>Pegawai
                                 Tetap</option>
                             <option value="kontrak" {{ old('status_kepegawaian') === 'kontrak' ? 'selected' : '' }}>

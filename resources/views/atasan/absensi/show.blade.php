@@ -100,9 +100,7 @@
         @endif
 
         <section class="attendance-detail-employee">
-            <span class="atasan-attendance-avatar">
-                {{ $inisial }}
-            </span>
+            <x-person-avatar :pegawai="$pegawai" avatar-class="atasan-attendance-avatar" />
 
             <div class="attendance-detail-employee-copy">
                 <h2>{{ $pegawai->nama }}</h2>

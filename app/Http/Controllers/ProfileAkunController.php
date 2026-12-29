@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Storage;
+use App\Services\ProfilePhotoService;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
@@ -44,16 +44,7 @@ class ProfileAkunController extends Controller
         ]);
 
         $pegawai = $user->pegawai;
-        $foto = null;
-
-        if ($pegawai && $pegawai->foto_profil) {
-            $foto = '/storage/' . ltrim($pegawai->foto_profil, '/');
-        } elseif (
-            Schema::hasColumn($user->getTable(), 'foto') &&
-            $user->foto
-        ) {
-            $foto = '/storage/' . ltrim($user->foto, '/');
-        }
+        $foto = ProfilePhotoService::url($pegawai, $user);
 
         $bolehKelolaTandaTangan = in_array(
             $user->role,
@@ -90,6 +81,20 @@ class ProfileAkunController extends Controller
         $user = $request->user();
         $pegawai = $user->pegawai;
 
+        if ($request->input('profile_section') === 'password') {
+            $validated = $request->validate([
+                'password' => ['required', 'confirmed', Password::defaults()],
+            ], [
+                'password.required' => 'Kata sandi baru wajib diisi.',
+                'password.confirmed' => 'Konfirmasi kata sandi tidak sesuai.',
+            ]);
+
+            $user->update(['password' => Hash::make($validated['password'])]);
+
+            return redirect()->route('profile.index')
+                ->with('success', 'Kata sandi berhasil diperbarui.');
+        }
+
         $rules = [
             'name' => [
                 'required',
@@ -111,6 +116,7 @@ class ProfileAkunController extends Controller
         ];
 
         if ($pegawai) {
+            $rules['tanggal_lahir'] = ['sometimes', 'nullable', 'date_format:Y-m-d', 'before_or_equal:today'];
             $rules['nip'] = [
                 'sometimes',
                 'nullable',
@@ -122,6 +128,8 @@ class ProfileAkunController extends Controller
         }
 
         $validated = $request->validate($rules, [
+            'tanggal_lahir.date_format' => 'Format tanggal lahir tidak valid.',
+            'tanggal_lahir.before_or_equal' => 'Tanggal lahir tidak boleh melebihi hari ini.',
             'nip.unique' => 'NIP sudah digunakan pegawai lain.',
             'name.required' => 'Nama wajib diisi.',
             'email.required' => 'Email wajib diisi.',
@@ -145,8 +153,10 @@ class ProfileAkunController extends Controller
                     'nama' => $validated['name'],
                 ];
 
-                if (array_key_exists('nip', $validated)) {
-                    $dataPegawai['nip'] = $validated['nip'];
+                foreach (['nip', 'tanggal_lahir'] as $field) {
+                    if (array_key_exists($field, $validated)) {
+                        $dataPegawai[$field] = $validated[$field];
+                    }
                 }
 
                 $pegawai->update($dataPegawai);
@@ -165,71 +175,22 @@ class ProfileAkunController extends Controller
         $user = $request->user();
         $pegawai = $user->pegawai;
 
-        if (!$pegawai && !Schema::hasColumn($user->getTable(), 'foto')) {
-            return redirect()
-                ->route('profile.index')
-                ->with('error', 'Penyimpanan foto profil untuk akun ini belum tersedia.');
-        }
-
+        abort_unless($pegawai || Schema::hasColumn('users', 'foto'), 503);
         $validated = $request->validate([
-            'foto' => [
-                'required',
-                'image',
-                'mimes:jpg,jpeg,png,webp',
-                'max:2048',
-            ],
-        ], [
-            'foto.required' => 'Silakan pilih foto profil.',
-            'foto.image' => 'File harus berupa gambar.',
-            'foto.mimes' => 'Foto harus JPG, PNG, atau WebP.',
-            'foto.max' => 'Ukuran foto maksimal 2 MB.',
-        ]);
-
-        $disk = Storage::disk('public');
-
-        $model = $pegawai ?: $user;
-        $column = $pegawai ? 'foto_profil' : 'foto';
-
-        $oldPhoto = $model->{$column};
-
-        $path = $validated['foto']->store(
-            'foto-profil',
-            'public'
-        );
-
-        if (!$path || !$disk->exists($path)) {
-            return redirect()
-                ->route('profile.index')
-                ->with('error', 'Foto profil gagal disimpan.');
-        }
+            'foto' => ProfilePhotoService::RULES,
+        ], ['foto.dimensions' => 'Potong foto menjadi ukuran 512 × 512 piksel.']);
 
         try {
-            $model->{$column} = $path;
-            $model->save();
+            app(ProfilePhotoService::class)->replace($pegawai ?: $user, $validated['foto']);
         } catch (\Throwable $exception) {
-            $disk->delete($path);
-
             report($exception);
-
-            return redirect()
-                ->route('profile.index')
-                ->with('error', 'Gagal memperbarui foto profil.');
+            return response()->json(['success' => false, 'message' => 'Foto profil gagal diperbarui.'], 500);
         }
 
-        if (
-            $oldPhoto &&
-            $oldPhoto !== $path &&
-            str_starts_with($oldPhoto, 'foto-profil/')
-        ) {
-            try {
-                $disk->delete($oldPhoto);
-            } catch (\Throwable $exception) {
-                report($exception);
-            }
-        }
-
-        return redirect()
-            ->route('profile.index')
-            ->with('success', 'Foto profil berhasil diperbarui.');
+        return response()->json([
+            'success' => true,
+            'message' => 'Foto profil berhasil disimpan.',
+            'foto_url' => ProfilePhotoService::url($pegawai, $user),
+        ]);
     }
 }

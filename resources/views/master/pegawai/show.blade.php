@@ -6,7 +6,7 @@
     @php
         $role = $pegawai->user->role ?? 'pegawai';
         $isManager = in_array($role, ['atasan', 'kepala_bagian', 'direktur'], true);
-        $roleLabel = match ($role) { 'direktur' => 'Direktur', 'kepala_bagian' => 'Kepala Bagian', 'atasan' => 'Atasan', default => 'Pegawai' };
+        $roleLabel = match ($role) { 'direktur' => 'Direktur', 'kepala_bagian' => 'Kepala Bagian', 'atasan' => 'Kepala Seksi', default => 'Pegawai' };
         $initials = collect(explode(' ', trim($pegawai->nama)))
             ->filter()
             ->map(fn($part) => strtoupper(substr($part, 0, 1)))
@@ -37,8 +37,7 @@
         <section class="master-profile-card">
             <div class="master-profile-accent"></div>
             <div class="master-profile-main">
-                <div class="master-profile-avatar">{{ $initials ?: 'PG' }}<span
-                        class="{{ $pegawai->status === 'aktif' ? 'online' : 'offline' }}"></span></div>
+                <x-person-avatar :pegawai="$pegawai" avatar-class="master-profile-avatar"><span class="{{ $pegawai->status === 'aktif' ? 'online' : 'offline' }}"></span></x-person-avatar>
                 <div class="master-profile-heading">
                     <h2>{{ $pegawai->nama }}</h2>
                     <p>{{ $pegawai->jabatan->nama_jabatan ?? 'Jabatan belum diatur' }}</p>
@@ -75,7 +74,7 @@
                     <div><span>Divisi / Unit</span><strong
                             class="highlight">{{ $pegawai->jabatan->divisi->nama_divisi ?? '-' }}</strong></div>
                     <div><span>Jabatan</span><strong>{{ $pegawai->jabatan->nama_jabatan ?? '-' }}</strong></div>
-                    <div><span>Jenis Pegawai</span><strong>{{ \App\Models\Pegawai::JENIS_PEGAWAI[$pegawai->jenis_pegawai ?? 'pegawai'] ?? 'Pegawai' }}</strong></div>
+                    <div><span>Tipe Kerja</span><strong>{{ $pegawai->workTypeLabel() }}</strong></div><div><span>Jenis Pegawai</span><strong>{{ $pegawai->employmentLabel() }}</strong></div>
                     @if (($pegawai->jenis_pegawai ?? 'pegawai') === 'operator')
                         <div><span>Lokasi IPA Diizinkan</span><strong>{{ collect($pegawai->lokasiIpaDiperbolehkan())->map(fn ($id) => \App\Models\Pegawai::LOKASI_IPA[$id] ?? $id)->implode(', ') ?: '-' }}</strong></div>
                     @endif
@@ -93,8 +92,7 @@
                 <p class="master-section-description">Daftar pegawai dan atasan yang melapor langsung kepada pegawai ini.</p>
                 <div class="master-subordinate-list">
                     @forelse($pegawai->bawahans as $bawahan)
-                        <div class="master-subordinate-item"><span
-                                class="subordinate-avatar">{{ collect(explode(' ', trim($bawahan->nama)))->filter()->map(fn($part) => strtoupper(substr($part, 0, 1)))->take(2)->implode('') }}</span>
+                        <div class="master-subordinate-item"><x-person-avatar :pegawai="$bawahan" avatar-class="subordinate-avatar" />
                             <div>
                                 <strong>{{ $bawahan->nama }}</strong><span>{{ $bawahan->jabatan->nama_jabatan ?? 'Pelaksana' }}</span><small
                                     class="{{ $bawahan->status === 'aktif' ? 'active' : '' }}">{{ ucfirst($bawahan->status ?? 'nonaktif') }}</small>

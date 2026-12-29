@@ -17,7 +17,7 @@
             <h1>Detail Penilaian</h1><a class="edit" href="{{ route($assessmentRoutePrefix . '.edit', $pegawai) }}"><i
                     class="fa-solid fa-pen"></i> Edit</a>
         </div>
-        <section class="kpi-detail-person"><span class="kpi-avatar">PD</span>
+        <section class="kpi-detail-person"><x-person-avatar :pegawai="$pegawai" avatar-class="kpi-avatar" />
             <div>
                 <h2>{{ $pegawai->nama }} <i class="fa-solid fa-circle-check"></i></h2>
                 <p>NIP: {{ $pegawai->nip ?? '-' }}</p>

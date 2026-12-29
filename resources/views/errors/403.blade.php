@@ -1,0 +1,1 @@
+@include('errors.animated', ['code' => 403, 'heading' => 'Akses Anda Dibatasi', 'description' => 'Sepertinya halaman ini berada di luar hak akses akun Anda. Hubungi administrator apabila Anda memerlukan akses ke halaman ini.'])

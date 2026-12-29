@@ -32,10 +32,6 @@
                 @php
                     $inisial = mb_strtoupper(mb_substr($pegawai->nama, 0, 2));
 
-                    $fotoUrl = $pegawai->foto_profil
-                        ? \Illuminate\Support\Facades\Storage::disk('public')->url($pegawai->foto_profil)
-                        : null;
-
 
                 @endphp
 
@@ -48,18 +44,7 @@
 
                     <td>
                         <div class="atasan-team-table-person">
-                            <span class="atasan-team-table-avatar">
-                                {{ $inisial }}
-
-                                @if($fotoUrl)
-                                    <img
-                                        src="{{ $fotoUrl }}"
-                                        alt=""
-                                        loading="lazy"
-                                        onerror="this.remove()"
-                                    >
-                                @endif
-                            </span>
+                            <x-person-avatar :pegawai="$pegawai" avatar-class="atasan-team-table-avatar" />
 
                             <span class="atasan-team-person-copy">
                                 <strong>{{ $pegawai->nama }}</strong>
@@ -120,26 +105,11 @@
         @php
             $inisial = mb_strtoupper(mb_substr($pegawai->nama, 0, 2));
 
-            $fotoUrl = $pegawai->foto_profil
-                ? \Illuminate\Support\Facades\Storage::disk('public')->url($pegawai->foto_profil)
-                : null;
-
         @endphp
 
         <article class="atasan-employee-card">
             <div class="atasan-employee-top">
-                <span class="atasan-employee-avatar">
-                    {{ $inisial }}
-
-                    @if($fotoUrl)
-                        <img
-                            src="{{ $fotoUrl }}"
-                            alt=""
-                            loading="lazy"
-                            onerror="this.remove()"
-                        >
-                    @endif
-                </span>
+                <x-person-avatar :pegawai="$pegawai" avatar-class="atasan-employee-avatar" />
 
                 <div class="atasan-employee-identity">
                     <h3>{{ $pegawai->nama }}</h3>

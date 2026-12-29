@@ -237,20 +237,16 @@ class AtasanJadwalShiftTest extends TestCase
             'kode_shift' => 'I',
             'kode_shift_2' => 'II',
         ])
-            ->assertRedirect();
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
 
-        $this->assertDatabaseHas('jadwal_operator_detail', [
-            'jadwal_operator_id' => $schedule->id,
-            'tanggal' => '2026-12-31',
-            'kode_shift' => 'I',
-            'shift_ke' => 1,
-        ]);
-        $this->assertDatabaseHas('jadwal_operator_detail', [
-            'jadwal_operator_id' => $schedule->id,
-            'tanggal' => '2026-12-31',
-            'kode_shift' => 'II',
-            'shift_ke' => 2,
-        ]);
+        $closingDayShifts = $schedule->details()
+            ->whereDate('tanggal', '2026-12-31')
+            ->orderBy('shift_ke')
+            ->pluck('kode_shift', 'shift_ke')
+            ->all();
+
+        $this->assertSame([1 => 'I', 2 => 'II'], $closingDayShifts);
 
         $this->from(route('atasan.jadwal-shift.index'))
             ->put(route('atasan.jadwal-shift.cell', $schedule), [
@@ -261,11 +257,10 @@ class AtasanJadwalShiftTest extends TestCase
             ->assertRedirect(route('atasan.jadwal-shift.index'))
             ->assertSessionHasErrors('kode_shift_2');
 
-        $this->assertDatabaseMissing('jadwal_operator_detail', [
-            'jadwal_operator_id' => $schedule->id,
-            'tanggal' => '2026-12-30',
-            'shift_ke' => 2,
-        ]);
+        $this->assertFalse($schedule->details()
+            ->whereDate('tanggal', '2026-12-30')
+            ->where('shift_ke', 2)
+            ->exists());
     }
 
     public function test_replacement_is_recorded_without_overwriting_original_assignment(): void
@@ -296,15 +291,15 @@ class AtasanJadwalShiftTest extends TestCase
                 'operator_pengganti_id' => $replacement->id,
                 'alasan' => 'Operator utama tidak masuk.',
             ])
-            ->assertRedirect();
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
 
-        $this->assertDatabaseHas('pergantian_operator', [
-            'jadwal_operator_id' => $schedule->id,
-            'operator_asli_id' => $operator->id,
-            'operator_pengganti_id' => $replacement->id,
-            'tanggal' => '2026-12-01',
-            'shift_digantikan' => 'I',
-        ]);
+        $this->assertTrue($schedule->pergantians()
+            ->where('operator_asli_id', $operator->id)
+            ->where('operator_pengganti_id', $replacement->id)
+            ->whereDate('tanggal', '2026-12-01')
+            ->where('shift_digantikan', 'I')
+            ->exists());
         $this->assertSame('I', $schedule->details()->whereDate('tanggal', '2026-12-01')->value('kode_shift'));
         $this->assertSame('revised', $schedule->fresh()->status);
     }

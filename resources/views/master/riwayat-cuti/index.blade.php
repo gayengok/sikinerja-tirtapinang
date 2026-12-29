@@ -379,6 +379,7 @@
                                     'jenis' => $item->jenisCuti?->nama ?? '-',
                                     'kode' => $item->jenisCuti?->kode ?? '-',
                                     'initials' => $initials ?: '?',
+                                    'photo_url' => \App\Services\ProfilePhotoService::url($item->pegawai),
                                     'tanggal_mulai' => $item->tanggal_mulai?->format('Y-m-d'),
                                     'tanggal_selesai' => $item->tanggal_selesai?->format('Y-m-d'),
                                     'mulai_label' => $item->tanggal_mulai?->format('d/m/Y') ?? '-',
@@ -398,9 +399,7 @@
 
                                 <td class="rc-employee-cell">
                                     <div class="rc-employee">
-                                        <div class="rc-avatar">
-                                            {{ $initials ?: '?' }}
-                                        </div>
+                                        <x-person-avatar :pegawai="$item->pegawai" avatar-class="rc-avatar" />
 
                                         <div>
                                             <div class="rc-name">
@@ -1354,6 +1353,21 @@
             openDialog(formDialog);
         }
 
+        function renderHistoryAvatar(element, data) {
+            element.textContent = data.initials || '?';
+            element.style.position = 'relative';
+            if (!data.photo_url) return;
+            const url = new URL(data.photo_url, location.origin);
+            if (url.origin !== location.origin) return;
+            const image = document.createElement('img');
+            image.alt = '';
+            image.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;display:none';
+            image.onload = () => { image.style.display = 'block'; };
+            image.onerror = () => image.remove();
+            element.append(image);
+            image.src = url.href;
+        }
+
         function openDetail(data) {
             detailDialog.querySelectorAll(
                 '[data-detail]'
@@ -1372,6 +1386,7 @@
                     value = 'NIP: ' + (data.nip || '-');
                 }
 
+                if (key === 'initials') { renderHistoryAvatar(element, data); return; }
                 element.textContent = value || '—';
             });
 
@@ -1387,9 +1402,7 @@
                 data.delete_url
             ).toString();
 
-            deleteDialog.querySelector(
-                '[data-delete="initials"]'
-            ).textContent = data.initials;
+            renderHistoryAvatar(deleteDialog.querySelector('[data-delete="initials"]'), data);
 
             deleteDialog.querySelector(
                 '[data-delete="pegawai"]'

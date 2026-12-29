@@ -11,6 +11,14 @@
         $route = $attendanceRoute . '.kalender-kerja';
         $previous = $month->copy()->subMonthNoOverflow();
         $next = $month->copy()->addMonthNoOverflow();
+        $summaryLabels = ['complete' => 'Tepat waktu', 'incomplete' => 'Setengah', 'warning' => 'Terlambat', 'excused' => 'Izin / Cuti / Sakit', 'overtime' => 'Lembur', 'missing' => 'Tidak absen'];
+        $workdays = collect($days)->where('workday', true)->count();
+        $summary = [];
+        foreach ($summaryLabels as $category => $label) {
+            $summary[$category] = collect($days)->filter(fn ($day) => $category === 'overtime'
+                ? $day['overtime'] !== null
+                : $day['workday'] && str_replace('-verified', '', $day['marker']) === $category)->values()->all();
+        }
         $offset = $month->dayOfWeekIso - 1;
     @endphp
     <div class="work-calendar {{ $operator ? 'work-calendar--operator' : '' }}">
@@ -24,6 +32,15 @@
             </div>
         </header>
 
+        <section class="work-calendar-summary" aria-label="Rekap absensi bulanan">
+            <div class="work-calendar-summary-grid">
+                @foreach ($summaryLabels as $category => $label)
+                    <button type="button" class="work-calendar-summary-button summary-{{ $category }}" data-summary="{{ $category }}">
+                        <strong>{{ count($summary[$category]) }}<small>/{{ $workdays }}</small></strong><span>{{ $label }}</span>
+                    </button>
+                @endforeach
+            </div>
+        </section>
         <section class="work-calendar-card" aria-label="Kalender presensi">
             <div class="work-calendar-toolbar">
                 @if ($previous->year >= 2026)
@@ -61,7 +78,7 @@
                             <span class="work-calendar-shift">{{ $day['shift'] }}</span>
                         @endif
                         @if (! $day['holiday'])
-                            <span class="work-calendar-dot" aria-hidden="true"></span>
+                            <span class="work-calendar-dot" aria-hidden="true">@if (str_ends_with($day['marker'], '-verified'))<i class="fa-solid fa-check"></i>@elseif ($day['marker'] === 'missing')<i class="fa-solid fa-xmark"></i>@endif</span>
                         @endif
                     </button>
                 @endforeach
@@ -74,38 +91,12 @@
         <section class="work-calendar-legend-card" aria-labelledby="workCalendarLegendTitle">
             <h2 class="work-calendar-legend-title" id="workCalendarLegendTitle">Keterangan</h2>
             <div class="work-calendar-legend">
-                <span class="work-calendar-legend-item">
-                    <span class="work-calendar-legend-icon" aria-hidden="true"><i class="work-calendar-key work-calendar-key--pending"></i></span>
-                    <span class="work-calendar-legend-label">Belum absen</span>
-                </span>
-                <span class="work-calendar-legend-item">
-                    <span class="work-calendar-legend-icon" aria-hidden="true"><i class="work-calendar-key work-calendar-key--awaiting"></i></span>
-                    <span class="work-calendar-legend-label">Menunggu absen</span>
-                </span>
-                <span class="work-calendar-legend-item">
-                    <span class="work-calendar-legend-icon" aria-hidden="true"><i class="work-calendar-key work-calendar-key--complete"></i></span>
-                    <span class="work-calendar-legend-label">Absen lengkap</span>
-                </span>
-                <span class="work-calendar-legend-item">
-                    <span class="work-calendar-legend-icon" aria-hidden="true"><i class="work-calendar-key work-calendar-key--warning"></i></span>
-                    <span class="work-calendar-legend-label">Terlambat</span>
-                </span>
-                <span class="work-calendar-legend-item">
-                    <span class="work-calendar-legend-icon" aria-hidden="true"><i class="work-calendar-key work-calendar-key--missing"></i></span>
-                    <span class="work-calendar-legend-label">Tidak absen</span>
-                </span>
-                <span class="work-calendar-legend-item">
-                    <span class="work-calendar-legend-icon" aria-hidden="true"><i class="work-calendar-key work-calendar-key--incomplete"></i></span>
-                    <span class="work-calendar-legend-label">Absen tidak lengkap</span>
-                </span>
-                <span class="work-calendar-legend-item">
-                    <span class="work-calendar-legend-icon" aria-hidden="true"><i class="work-calendar-key work-calendar-key--excused"></i></span>
-                    <span class="work-calendar-legend-label">Cuti / izin / sakit</span>
-                </span>
-                <span class="work-calendar-legend-item">
-                    <span class="work-calendar-legend-icon" aria-hidden="true"><i class="work-calendar-key work-calendar-key--holiday"></i></span>
-                    <span class="work-calendar-legend-label">Hari libur</span>
-                </span>
+                @foreach (['complete'=>'Tepat waktu', 'complete-verified'=>'Tepat waktu terverifikasi', 'warning'=>'Terlambat', 'warning-verified'=>'Terlambat terverifikasi', 'incomplete'=>'Absen setengah', 'incomplete-verified'=>'Setengah terverifikasi', 'pending'=>'Belum absen', 'awaiting'=>'Menunggu absen', 'excused'=>'Izin / Cuti / Sakit', 'missing'=>'Tidak absen', 'holiday'=>'Hari libur'] as $kind => $label)
+                    <span class="work-calendar-legend-item">
+                        <span class="work-calendar-legend-icon" aria-hidden="true"><i class="{{ str_ends_with($kind, '-verified') ? 'fa-solid fa-check' : ($kind === 'missing' ? 'fa-solid fa-xmark' : 'work-calendar-key') }} work-calendar-key--{{ $kind }}"></i></span>
+                        <span class="work-calendar-legend-label">{{ $label }}</span>
+                    </span>
+                @endforeach
             </div>
             @if ($operator)
                 <div class="work-calendar-legend-footer">
@@ -114,6 +105,10 @@
             @endif
         </section>
 
+        <dialog class="work-calendar-dialog" id="workCalendarSummary" aria-labelledby="workCalendarSummaryTitle">
+            <div class="work-calendar-dialog-head"><button type="button" class="work-calendar-close" data-summary-close aria-label="Tutup"><i class="fa-solid fa-xmark"></i></button><p id="workCalendarSummaryTitle">{{ $month->copy()->locale('id')->translatedFormat('F Y') }}</p></div>
+            <div class="work-calendar-dialog-body" id="workCalendarSummaryList"></div>
+        </dialog>
         <dialog class="work-calendar-dialog" id="workCalendarDetail" aria-labelledby="workCalendarDetailTitle">
             <div class="work-calendar-dialog-head">
                 <span class="work-calendar-dialog-icon" id="workCalendarDetailIcon"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i></span>
@@ -144,6 +139,40 @@
     <script>
         (() => {
             const days = @json($days);
+            const summary = @json($summary);
+            const summaryDialog = document.getElementById('workCalendarSummary');
+            const list = document.getElementById('workCalendarSummaryList');
+            let summaryTrigger;
+            const line = (parent, tag, value) => { const el = document.createElement(tag); el.textContent = value; parent.append(el); return el; };
+            document.querySelectorAll('[data-summary]').forEach(button => button.addEventListener('click', () => {
+                const category = button.dataset.summary;
+                summaryTrigger = button;
+                list.replaceChildren();
+                if (!summary[category].length) line(list, 'p', 'Tidak ada data pada bulan ini.');
+                summary[category].forEach(day => {
+                    const item = document.createElement('article'); item.className = 'work-calendar-summary-item'; list.append(item);
+                    line(item, 'strong', day.title);
+                    if (category === 'missing') return;
+                    if (category === 'excused') {
+                        line(item, 'p', day.leave_name || day.label).className = 'summary-leave-name';
+                        return;
+                    }
+                    const punches = document.createElement('div'); punches.className = 'work-calendar-punches'; item.append(punches);
+                    [['Absen masuk', day.entry, day.late_duration], ['Absen pulang', day.exit, day.early_duration]].forEach(([label, value, delay], index) => {
+                        const cell = document.createElement('div'); punches.append(cell); line(cell, 'span', label);
+                        line(cell, 'strong', value || '—').className = value && value !== '—' ? '' : 'summary-empty-punch';
+                        if (value && delay) line(cell, 'small', (index === 0 ? 'Telat ' : 'Pulang awal ') + delay).className = 'summary-delay';
+                        if (index === 1 && value && day.overtime) line(cell, 'small', '+' + day.overtime).className = 'summary-extra';
+                    });
+                    if (day.verified) {
+                        const badge = line(item, 'p', '✓ Sudah terverifikasi'); badge.className = 'summary-verified';
+                    }
+                });
+                summaryDialog.showModal();
+            }));
+            summaryDialog.querySelector('[data-summary-close]').addEventListener('click', () => summaryDialog.close());
+            summaryDialog.addEventListener('click', event => { if (event.target === summaryDialog) summaryDialog.close(); });
+            summaryDialog.addEventListener('close', () => summaryTrigger?.focus());
             const dialog = document.getElementById('workCalendarDetail');
             if (!dialog) return;
             let trigger = null;

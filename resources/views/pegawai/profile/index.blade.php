@@ -185,29 +185,10 @@
 
 @section('content')
     @php
-        $namaPegawai = $pegawai->user->name ?? $pegawai->nama ?? 'Pegawai';
+        $namaPegawai = $pegawai->nama ?: $pegawai->user->name ?? 'Pegawai';
         $inisial = mb_strtoupper(mb_substr($namaPegawai, 0, 1));
 
-        $masaKerja = '-';
-
-        if ($pegawai->tanggal_masuk) {
-            $masuk = \Carbon\Carbon::parse($pegawai->tanggal_masuk)->startOfDay();
-            $sekarang = now()->startOfDay();
-
-            if ($masuk->lessThanOrEqualTo($sekarang)) {
-                $selisih = $masuk->diff($sekarang);
-
-                $masaKerja = $selisih->y . ' tahun '
-                    . $selisih->m . ' bulan '
-                    . $selisih->d . ' hari';
-            } else {
-                $masaKerja = 'Belum mulai bekerja';
-            }
-        }
-
-        $fotoProfil = $pegawai->foto_profil
-            ? '/storage/' . ltrim($pegawai->foto_profil, '/')
-            : null;
+        $masaKerja = $pegawai->masaKerjaLabel();
     @endphp
 
     <div class="pegawai-page profile-page">
@@ -216,73 +197,26 @@
 
             <div class="profile-avatar-wrapper">
 
-                <div class="profile-avatar-circle">
-
-                    <img
-                        id="profile-photo-preview"
-                        @if ($fotoProfil) src="{{ $fotoProfil }}" @endif
-                        alt=""
-                        class="profile-avatar-image"
-                        @if (!$fotoProfil) hidden @endif
-                    >
-
-                    <span
-                        id="profile-avatar-initial"
-                        class="profile-avatar-initial"
-                        @if ($fotoProfil) hidden @endif
-                    >
-                        {{ $inisial }}
-                    </span>
-
-                </div>
-
-                <label
-                    for="foto_profil"
-                    class="profile-avatar-camera"
-                    title="Ganti foto profil"
-                >
+                <x-person-avatar :pegawai="$pegawai" :initial="$inisial" avatar-class="profile-avatar-circle" :account="true" />
+                <button type="button" class="profile-avatar-camera" data-photo-open aria-label="Ganti foto profil">
                     <i class="fa-solid fa-camera"></i>
-                </label>
-
-                <input
-                    type="file"
-                    id="foto_profil"
-                    name="foto_profil"
-                    accept="image/jpeg,image/png,image/webp"
-                    class="profile-photo-input"
-                    aria-label="Pilih foto profil"
-                >
-
+                </button>
             </div>
 
-            <div
-                id="profile-photo-status"
-                class="profile-photo-status"
-                role="status"
-                aria-live="polite"
-                hidden
-            ></div>
-
-            <h1>
-                {{ $namaPegawai }}
-                <small>Pegawai</small>
-            </h1>
-
-            <p>{{ $pegawai->jabatan->nama_jabatan ?? '-' }}</p>
-
-            <span>
-                {{ $pegawai->jabatan->divisi->nama_divisi ?? '-' }}
-                • PDAM Tirta Pinang
-            </span>
+            <h1>{{ $namaPegawai }}</h1>
+            <p class="profile-position">
+                {{ $pegawai->jabatan->nama_jabatan ?? '-' }}
+                @if(in_array($pegawai->status_kepegawaian, ['tetap', 'kontrak'], true))
+                    <small class="profile-employment-badge">{{ $pegawai->status_kepegawaian === 'tetap' ? 'Pegawai' : 'Kontrak' }}</small>
+                @endif
+            </p>
+            <span>{{ $pegawai->jabatan->divisi->nama_divisi ?? '-' }} • PDAM Tirta Pinang</span>
+            <p class="profile-nip">NIP: {{ $pegawai->nip ?: '-' }}</p>
 
             <div class="profile-hero-meta">
-                <b>
+                <b class="{{ $pegawai->status === 'aktif' ? '' : 'is-inactive' }}">
                     <i class="fa-solid fa-circle"></i>
                     {{ ucfirst($pegawai->status ?? 'aktif') }}
-                </b>
-
-                <b>
-                    NIP: {{ $pegawai->nip ?: '-' }}
                 </b>
 
                 <b>
@@ -291,6 +225,7 @@
             </div>
 
         </section>
+        <x-profile-photo-editor :url="route('pegawai.profile.foto', [], false)" field="foto_profil" method="PUT" />
 
         <section class="profile-card">
 
@@ -331,12 +266,20 @@
                 </div>
 
                 <div>
-                    <label>Status Pegawai</label>
-                    <strong class="profile-active">
+                    <label>Status Akun</label>
+                    <strong class="{{ $pegawai->status === 'aktif' ? 'profile-active' : '' }}">
                         ● {{ ucfirst($pegawai->status ?? 'aktif') }}
                     </strong>
                 </div>
 
+                <div>
+                    <label>Tipe Kerja</label>
+                    <strong>{{ $pegawai->workTypeLabel() }}</strong>
+                </div>
+                <div>
+                    <label>Jenis Pegawai</label>
+                    <strong>{{ $pegawai->employmentLabel() }}</strong>
+                </div>
                 <div>
                     <label>Atasan Langsung</label>
                     <strong>
@@ -360,7 +303,7 @@
 
                 <div>
                     <strong>Informasi Akun</strong>
-                    <small>Kelola NIP, identitas akun, dan kata sandi Anda</small>
+                    <small>Kelola NIP dan biodata diri Anda</small>
                 </div>
             </div>
 
@@ -407,6 +350,17 @@
                     <div class="text-danger small">{{ $message }}</div>
                 @enderror
 
+                <label for="tanggal_lahir">Tanggal Lahir</label>
+
+                <div class="profile-input-wrap">
+                    <input type="date" name="tanggal_lahir" id="tanggal_lahir"
+                        value="{{ old('tanggal_lahir', $pegawai->tanggal_lahir?->format('Y-m-d')) }}"
+                        max="{{ now()->toDateString() }}" autocomplete="bday" style="padding-right: 15px">
+                </div>
+                @error('tanggal_lahir')
+                    <div class="text-danger small">{{ $message }}</div>
+                @enderror
+
                 <label for="email">Alamat Email</label>
 
                 <div class="profile-input-wrap">
@@ -424,16 +378,36 @@
                     <div class="text-danger small">{{ $message }}</div>
                 @enderror
 
-                <label for="password">Password Baru</label>
+                <button type="submit">
+                    <i class="fa-solid fa-floppy-disk"></i>
+                    Simpan Biodata
+                </button>
+            </form>
+        </section>
+
+        <section class="profile-card">
+            <div class="profile-card-heading">
+                <i class="fa-solid fa-lock"></i>
+                <div>
+                    <strong>Keamanan Akun</strong>
+                    <small>Ubah kata sandi untuk melindungi akun Anda</small>
+                </div>
+            </div>
+            <form action="{{ route('pegawai.profile.update') }}" method="POST" class="profile-form">
+                @csrf
+                @method('PUT')
+                <input type="hidden" name="profile_section" value="password">
+
+                <label for="password">Kata Sandi Baru</label>
 
                 <div class="profile-input-wrap">
                     <input
                         type="password"
                         name="password"
                         id="password"
-                        placeholder="Kosongkan jika tidak ingin mengubah"
+                        placeholder="Masukkan kata sandi baru"
+                        autocomplete="new-password" required
                     >
-                    <i class="fa-regular fa-eye"></i>
                 </div>
 
                 @error('password')
@@ -441,7 +415,7 @@
                 @enderror
 
                 <label for="password_confirmation">
-                    Konfirmasi Password Baru
+                    Konfirmasi Kata Sandi Baru
                 </label>
 
                 <div class="profile-input-wrap">
@@ -449,14 +423,14 @@
                         type="password"
                         name="password_confirmation"
                         id="password_confirmation"
-                        placeholder="Ketik ulang password baru..."
+                        placeholder="Ketik ulang kata sandi baru"
+                        autocomplete="new-password" required
                     >
-                    <i class="fa-regular fa-eye-slash"></i>
                 </div>
 
                 <button type="submit">
                     <i class="fa-solid fa-floppy-disk"></i>
-                    Simpan
+                    Simpan Kata Sandi
                 </button>
 
             </form>
@@ -609,158 +583,6 @@
 <script src="{{ asset('js/signature-pad.js') }}" defer></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-
-    const input = document.getElementById('foto_profil');
-    const preview = document.getElementById('profile-photo-preview');
-    const initial = document.getElementById('profile-avatar-initial');
-    const status = document.getElementById('profile-photo-status');
-    const camera = document.querySelector('.profile-avatar-camera');
-
-    if (!input || !preview || !status) return;
-
-    let pendingPhotoUrl = null;
-
-    function showStatus(message, type = 'success') {
-        status.textContent = message;
-        status.hidden = false;
-
-        status.classList.remove(
-            'is-success',
-            'is-error',
-            'is-loading'
-        );
-
-        status.classList.add('is-' + type);
-    }
-
-    function setLoading(loading) {
-        input.disabled = loading;
-
-        if (camera) {
-            camera.classList.toggle('is-loading', loading);
-        }
-    }
-
-    input.addEventListener('change', async function () {
-
-        const file = input.files && input.files[0];
-
-        if (!file) return;
-
-        const allowedTypes = [
-            'image/jpeg',
-            'image/png',
-            'image/webp'
-        ];
-
-        if (!allowedTypes.includes(file.type)) {
-            showStatus(
-                'Foto harus JPG, PNG, atau WebP.',
-                'error'
-            );
-
-            input.value = '';
-            return;
-        }
-
-        if (file.size > 2 * 1024 * 1024) {
-            showStatus(
-                'Ukuran foto maksimal 2 MB.',
-                'error'
-            );
-
-            input.value = '';
-            return;
-        }
-
-        const formData = new FormData();
-        formData.append('foto_profil', file);
-        formData.append('_method', 'PUT');
-
-        setLoading(true);
-        showStatus('Sedang mengunggah foto...', 'loading');
-
-        try {
-            const response = await fetch(
-                @json(route('pegawai.profile.foto')),
-                {
-                    method: 'POST',
-                    headers: {
-                        'X-CSRF-TOKEN': @json(csrf_token()),
-                        'Accept': 'application/json',
-                    },
-                    body: formData,
-                    credentials: 'same-origin',
-                }
-            );
-
-            const result = await response.json();
-
-            if (!response.ok || !result.success) {
-                throw new Error(
-                    result.message || 'Upload foto gagal.'
-                );
-            }
-
-            const separator = result.foto_url.includes('?')
-                ? '&'
-                : '?';
-
-            const photoUrl = result.foto_url
-                + separator
-                + 'v='
-                + Date.now();
-
-            pendingPhotoUrl = photoUrl;
-            showStatus('Foto tersimpan. Memuat gambar...', 'loading');
-            preview.src = photoUrl;
-            document.querySelectorAll('[data-account-avatar-image]').forEach(function (avatar) {
-                avatar.src = photoUrl;
-            });
-
-        } catch (error) {
-            showStatus(
-                error.message || 'Terjadi kesalahan saat upload.',
-                'error'
-            );
-        } finally {
-            setLoading(false);
-            input.value = '';
-        }
-
-    });
-
-    function photoLoaded() {
-        if (!preview.getAttribute('src') || !preview.naturalWidth) return;
-        preview.hidden = false;
-        if (initial) initial.hidden = true;
-
-        if (pendingPhotoUrl && preview.getAttribute('src') === pendingPhotoUrl) {
-            pendingPhotoUrl = null;
-            showStatus('Foto profil berhasil disimpan.', 'success');
-        }
-    }
-
-    function photoFailed() {
-        if (!preview.getAttribute('src')) return;
-        preview.hidden = true;
-        if (initial) initial.hidden = false;
-        pendingPhotoUrl = null;
-
-        showStatus(
-            'Foto profil tidak dapat dimuat. Coba muat ulang halaman atau hubungi admin.',
-            'error'
-        );
-    }
-
-    preview.addEventListener('load', photoLoaded);
-    preview.addEventListener('error', photoFailed);
-
-    if (preview.getAttribute('src') && preview.complete) {
-        if (preview.naturalWidth) photoLoaded();
-        else photoFailed();
-    }
-
 
     document.querySelectorAll('[data-signature-confirm]').forEach(function (form) {
         form.addEventListener('submit', function (event) {

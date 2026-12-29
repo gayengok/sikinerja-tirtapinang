@@ -5,43 +5,22 @@
 @push('styles')
     <link rel="stylesheet"
         href="{{ asset('css/atasan/jadwal-shift.css') }}?v={{ file_exists(public_path('css/atasan/jadwal-shift.css')) ? md5_file(public_path('css/atasan/jadwal-shift.css')) : '1' }}">
-    <style>
-        .jadwal-shift-table .action-column {
-            min-width: 18rem;
-        }
-
-        .jadwal-shift-table td.row-actions {
-            display: table-cell;
-            text-align: center;
-        }
-
-        .row-actions-inner {
-            display: flex;
-            flex-flow: row nowrap;
-            align-items: center;
-            justify-content: center;
-            gap: 0.35rem;
-            white-space: nowrap;
-        }
-
-        .row-actions-inner form,
-        .row-actions-inner .jadwal-shift-button {
-            flex: 0 0 auto;
-        }
-    </style>
 @endpush
 
 @section('content')
     <div class="jadwal-shift-page">
         <header class="jadwal-shift-heading">
             <div>
-                <span class="jadwal-shift-kicker"><i class="fa-solid fa-calendar-days"></i> OPERASIONAL OPERATOR</span>
+                <span class="jadwal-shift-kicker"><i class="fa-solid fa-circle" aria-hidden="true"></i> OPERASIONAL OPERATOR</span>
                 <h1>Jadwal Shift Operator</h1>
-                <p>Atur jadwal operator bulanan untuk bawahan langsung Anda.</p>
+                <p>Kelola jadwal kerja bulanan operator dalam tim Anda.</p>
             </div>
             <div class="jadwal-shift-heading-period">
-                <span><i class="fa-solid fa-location-dot"></i> {{ $lokasi_label }}</span>
-                <strong>{{ $nama_bulan }} {{ $tahun }}</strong>
+                <i class="fa-solid fa-calendar-days" aria-hidden="true"></i>
+                <div>
+                    <strong>{{ $nama_bulan }} {{ $tahun }}</strong>
+                    <span>{{ $lokasi_label }}</span>
+                </div>
             </div>
         </header>
 
@@ -59,7 +38,14 @@
             </div>
         @endif
 
-        <section class="jadwal-shift-panel">
+        <section class="jadwal-shift-panel" aria-labelledby="shift-schedule-title">
+            <div class="jadwal-shift-section-heading">
+                <div>
+                    <span class="jadwal-shift-kicker"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i> JADWAL BULANAN</span>
+                    <h2 id="shift-schedule-title">Daftar Jadwal Operator</h2>
+                    <p>Pilih periode dan lokasi IPA untuk mengatur jadwal kerja tim Anda.</p>
+                </div>
+            </div>
             <form method="GET" action="{{ route('atasan.jadwal-shift.index') }}" class="jadwal-shift-filters">
                 <label>
                     <span>Lokasi IPA</span>
@@ -90,7 +76,7 @@
                     </select>
                 </label>
 
-                <button class="jadwal-shift-button is-secondary" type="submit">
+                <button class="jadwal-shift-button is-primary" type="submit">
                     <i class="fa-solid fa-filter"></i> Tampilkan
                 </button>
             </form>
@@ -131,7 +117,7 @@
                 Jam kerja dihitung dari Master Jam Kerja Operator. Jumlah lembur dimasukkan manual per operator per bulan.
             </div>
 
-            <div class="jadwal-shift-table-scroll">
+            <div class="jadwal-shift-table-scroll" tabindex="0" role="region" aria-label="Tabel jadwal shift operator">
                 <table class="jadwal-shift-table">
                     <thead>
                         <tr>
@@ -258,18 +244,18 @@
                 melihat seluruh tanggal dan ringkasan.</p>
         </section>
 
-        <section class="jadwal-shift-panel replacement-panel">
+        <section class="jadwal-shift-panel replacement-panel" aria-labelledby="shift-history-title">
             <div class="jadwal-shift-section-heading">
                 <div>
                     <span class="jadwal-shift-kicker"><i class="fa-solid fa-right-left"></i> CATATAN OPERASIONAL</span>
-                    <h2>Riwayat Pergantian Operator</h2>
+                    <h2 id="shift-history-title">Riwayat Pergantian Operator</h2>
                 </div>
-                <span>{{ $replacements->count() }} pergantian</span>
+                <span class="jadwal-shift-count"><i class="fa-solid fa-right-left" aria-hidden="true"></i> {{ $replacements->count() }} pergantian</span>
             </div>
             @if ($replacements->isEmpty())
                 <p class="replacement-empty">Belum ada pergantian operator pada periode ini.</p>
             @else
-                <div class="replacement-table-scroll">
+                <div class="replacement-table-scroll" tabindex="0" role="region" aria-label="Tabel riwayat pergantian operator">
                     <table class="replacement-table">
                         <thead>
                             <tr>
@@ -322,7 +308,7 @@
                 </select>
             </label>
             @if ($available_operators->isEmpty())
-                <p class="dialog-help">Semua operator bawahan aktif sudah memiliki jadwal di lokasi dan periode ini.</p>
+                <p class="dialog-help">Semua operator aktif dalam tim Anda sudah memiliki jadwal di lokasi dan periode ini.</p>
             @endif
             <div class="dialog-actions">
                 <button type="button" class="jadwal-shift-button is-secondary" data-close-dialog>Batal</button>

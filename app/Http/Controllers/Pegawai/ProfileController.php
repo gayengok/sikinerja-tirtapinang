@@ -7,7 +7,7 @@ use App\Models\TandaTanganPengguna;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
+use App\Services\ProfilePhotoService;
 use Illuminate\Validation\Rule;
 
 class ProfileController extends Controller
@@ -41,7 +41,23 @@ class ProfileController extends Controller
         $pegawai = $this->pegawaiLogin($request);
         $user = $request->user();
 
+        if ($request->input('profile_section') === 'password') {
+            $validated = $request->validate([
+                'password' => ['required', 'string', 'min:6', 'confirmed'],
+            ], [
+                'password.required' => 'Kata sandi baru wajib diisi.',
+                'password.min' => 'Kata sandi minimal 6 karakter.',
+                'password.confirmed' => 'Konfirmasi kata sandi tidak sesuai.',
+            ]);
+
+            $user->update(['password' => Hash::make($validated['password'])]);
+
+            return redirect()->route('pegawai.profile.index')
+                ->with('success', 'Kata sandi berhasil diperbarui.');
+        }
+
         $validated = $request->validate([
+            'tanggal_lahir' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
             'nip' => [
                 'nullable',
                 'string',
@@ -66,6 +82,8 @@ class ProfileController extends Controller
                 'confirmed',
             ],
         ], [
+            'tanggal_lahir.date_format' => 'Format tanggal lahir tidak valid.',
+            'tanggal_lahir.before_or_equal' => 'Tanggal lahir tidak boleh melebihi hari ini.',
             'nip.unique' => 'NIP sudah digunakan pegawai lain.',
             'name.required' => 'Nama wajib diisi.',
             'email.required' => 'Email wajib diisi.',
@@ -87,10 +105,13 @@ class ProfileController extends Controller
 
             $user->update($dataUser);
 
-            $pegawai->update([
-                'nama' => $validated['name'],
-                'nip' => $validated['nip'] ?? null,
-            ]);
+            $dataPegawai = ['nama' => $validated['name']];
+            foreach (['nip', 'tanggal_lahir'] as $field) {
+                if (array_key_exists($field, $validated)) {
+                    $dataPegawai[$field] = $validated[$field];
+                }
+            }
+            $pegawai->update($dataPegawai);
         });
 
         return redirect()
@@ -102,65 +123,21 @@ class ProfileController extends Controller
     {
         $pegawai = $this->pegawaiLogin($request);
 
-        $request->validate([
-            'foto_profil' => [
-                'required',
-                'image',
-                'mimes:jpg,jpeg,png,webp',
-                'max:2048',
-            ],
-        ], [
-            'foto_profil.required' => 'Silakan pilih foto profil.',
-            'foto_profil.image' => 'File harus berupa gambar.',
-            'foto_profil.mimes' => 'Foto harus JPG, PNG, atau WebP.',
-            'foto_profil.max' => 'Ukuran foto maksimal 2 MB.',
-        ]);
-
-        $disk = Storage::disk('public');
-
-        $fotoLama = $pegawai->foto_profil;
-
-        $fotoBaru = $request->file('foto_profil')
-            ->store('foto-profil', 'public');
-
-        if (!$fotoBaru || !$disk->exists($fotoBaru)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Foto gagal disimpan ke Storage.',
-            ], 500);
-        }
+        $validated = $request->validate([
+            'foto_profil' => ProfilePhotoService::RULES,
+        ], ['foto_profil.dimensions' => 'Potong foto menjadi ukuran 512 × 512 piksel.']);
 
         try {
-            $pegawai->update([
-                'foto_profil' => $fotoBaru,
-            ]);
-        } catch (\Throwable $e) {
-            $disk->delete($fotoBaru);
-
-            report($e);
-
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal memperbarui foto profil.',
-            ], 500);
-        }
-
-        if (
-            $fotoLama &&
-            $fotoLama !== $fotoBaru &&
-            str_starts_with($fotoLama, 'foto-profil/')
-        ) {
-            try {
-                $disk->delete($fotoLama);
-            } catch (\Throwable $e) {
-                report($e);
-            }
+            app(ProfilePhotoService::class)->replace($pegawai, $validated['foto_profil']);
+        } catch (\Throwable $exception) {
+            report($exception);
+            return response()->json(['success' => false, 'message' => 'Foto profil gagal diperbarui.'], 500);
         }
 
         return response()->json([
             'success' => true,
             'message' => 'Foto profil berhasil disimpan.',
-            'foto_url' => '/storage/' . $fotoBaru,
+            'foto_url' => ProfilePhotoService::url($pegawai),
         ]);
     }
 

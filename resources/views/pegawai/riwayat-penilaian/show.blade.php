@@ -24,8 +24,7 @@
             <p>Rincian hasil evaluasi kinerja dan tunjangan Anda.</p>
         </div>
         <section class="history-profile-card">
-            <div class="history-profile-main"><span
-                    class="history-avatar">{{ strtoupper(substr(auth()->user()->name, 0, 2)) }}</span>
+            <div class="history-profile-main"><x-person-avatar :pegawai="auth()->user()->pegawai" avatar-class="history-avatar" />
                 <div>
                     <h2>{{ auth()->user()->name }}</h2>
                     <p>NIP: {{ auth()->user()->pegawai->nip ?? '-' }}</p>

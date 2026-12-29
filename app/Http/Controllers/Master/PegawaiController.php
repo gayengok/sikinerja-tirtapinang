@@ -303,8 +303,8 @@ class PegawaiController extends Controller
             'password.min' => 'Password minimal 6 karakter.',
             'role.required' => 'Role wajib dipilih.',
             'role.in' => 'Role yang dipilih tidak valid.',
-            'jenis_pegawai.required' => 'Jenis pegawai wajib dipilih.',
-            'jenis_pegawai.in' => 'Jenis pegawai yang dipilih tidak valid.',
+            'jenis_pegawai.required' => 'Tipe kerja wajib dipilih.',
+            'jenis_pegawai.in' => 'Tipe kerja yang dipilih tidak valid.',
             'lokasi_ipa_diizinkan.required_if' => 'Pilih minimal satu lokasi IPA untuk Operator.',
             'lokasi_ipa_diizinkan.min' => 'Pilih minimal satu lokasi IPA untuk Operator.',
             'lokasi_ipa_diizinkan.max' => 'Operator hanya dapat ditempatkan pada dua lokasi IPA.',
@@ -318,8 +318,8 @@ class PegawaiController extends Controller
             'atasan_id.exists' => 'Atasan yang dipilih tidak valid.',
             'atasan_id.required' => 'Pegawai dan atasan wajib memiliki atasan langsung sesuai divisinya.',
             'atasan_id.not_in' => 'Pegawai tidak boleh menjadi atasan bagi dirinya sendiri.',
-            'status_kepegawaian.required' => 'Status kepegawaian wajib dipilih.',
-            'status_kepegawaian.in' => 'Status kepegawaian tidak valid.',
+            'status_kepegawaian.required' => 'Jenis pegawai wajib dipilih.',
+            'status_kepegawaian.in' => 'Jenis pegawai tidak valid.',
             'status.required' => 'Status wajib dipilih.',
         ];
 

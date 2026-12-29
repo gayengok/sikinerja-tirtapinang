@@ -1,4 +1,4 @@
-<div class="master-attendance-report__table-wrap">
+<div class="master-attendance-report__table-wrap" @if($webReport ?? false) tabindex="0" role="region" aria-label="Tabel rekap absensi pegawai" @endif>
     <table class="master-attendance-report__table">
         <thead>
             <tr>

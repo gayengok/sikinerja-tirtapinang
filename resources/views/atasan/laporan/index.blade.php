@@ -149,7 +149,7 @@
                     @endphp
                     <article class="atasan-report-card">
                         <div class="atasan-report-top">
-                            <span class="atasan-report-avatar">{{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr($pegawai?->nama ?? '?', 0, 2)) }}</span>
+                            <x-person-avatar :pegawai="$pegawai" avatar-class="atasan-report-avatar" />
                             <div class="atasan-report-identity"><h3>{{ $pegawai?->nama ?? 'Pegawai tidak tersedia' }}</h3><p>{{ $pegawai?->jabatan?->divisi?->nama_divisi ?? 'Divisi tidak tersedia' }}</p></div>
                             <span class="atasan-report-status status-{{ $laporan->status }}"><i class="fa-solid fa-circle"></i> {{ $statusText }}</span>
                         </div>

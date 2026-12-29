@@ -11,10 +11,6 @@
 @php
     $inisial = mb_strtoupper(mb_substr($pegawai->nama ?: 'P', 0, 2));
 
-    $foto = $pegawai->foto_profil
-        ? \Illuminate\Support\Facades\Storage::disk('public')->url($pegawai->foto_profil)
-        : null;
-
     $tanggalMasuk = $pegawai->tanggal_masuk
         ? \Carbon\Carbon::parse($pegawai->tanggal_masuk)->translatedFormat('d F Y')
         : '-';
@@ -43,16 +39,7 @@
 
     <section class="atasan-detail-hero">
         <div class="atasan-detail-hero-content">
-            <span class="atasan-detail-avatar">
-                @if($foto)
-                    <img
-                        src="{{ $foto }}"
-                        alt=""
-                        onerror="this.remove()"
-                    >
-                @endif
-                <span>{{ $inisial }}</span>
-            </span>
+            <x-person-avatar :pegawai="$pegawai" avatar-class="atasan-detail-avatar" />
 
             <div class="atasan-detail-hero-identity">
                 <span class="atasan-detail-eyebrow">

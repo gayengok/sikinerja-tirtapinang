@@ -1585,23 +1585,7 @@
                                     )
                                     ->implode('');
 
-                                $foto = $item->pegawai?->foto_profil;
 
-                                $fotoUrl = null;
-
-                                if (
-                                    is_string($foto) &&
-                                    trim($foto) !== ''
-                                ) {
-                                    $foto = ltrim(trim($foto), '/');
-
-                                    $fotoUrl = str_starts_with(
-                                        $foto,
-                                        'storage/'
-                                    )
-                                        ? asset($foto)
-                                        : asset('storage/' . $foto);
-                                }
 
                                 $mulai = $item->tanggal_mulai
                                     ->copy()
@@ -1685,18 +1669,7 @@
 
                                 <td class="ca-cell-person">
                                     <div class="ca-person">
-                                        <span class="ca-avatar">
-                                            {{ $inisial ?: 'P' }}
-
-                                            @if($fotoUrl)
-                                                <img
-                                                    src="{{ $fotoUrl }}"
-                                                    alt=""
-                                                    loading="lazy"
-                                                    data-ca-avatar
-                                                >
-                                            @endif
-                                        </span>
+                                        <x-person-avatar :pegawai="$item->pegawai" avatar-class="ca-avatar" />
 
                                         <div class="ca-person-info">
                                             <strong class="ca-person-name">

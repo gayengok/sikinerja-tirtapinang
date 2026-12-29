@@ -46,7 +46,7 @@
         </div>
 
         <section class="hasil-detail-person">
-            <span class="hasil-avatar">{{ strtoupper(substr($pegawai->nama, 0, 2)) }}</span>
+            <x-person-avatar :pegawai="$pegawai" avatar-class="hasil-avatar" />
             <div class="hasil-detail-person-main">
                 <span class="hasil-detail-person-caption">IDENTITAS PEGAWAI</span>
                 <h2>{{ $pegawai->nama }}</h2>

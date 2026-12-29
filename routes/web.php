@@ -51,6 +51,9 @@ Route::get('/', [AuthenticatedSessionController::class, 'create'])->name('login'
 Route::post('/login', [AuthenticatedSessionController::class, 'store'])->name('login.store');
 
 Route::middleware('auth')->group(function () {
+    Route::get('/foto-profil/{kind}/{id}', \App\Http\Controllers\ProfileImageController::class)
+        ->whereIn('kind', ['pegawai', 'akun'])->whereNumber('id')->middleware('signed:relative')->name('profile.image');
+
     Route::prefix('web-push')->name('web-push.')->middleware('throttle:30,1,web-push')->group(function () {
         Route::post('/weather-location', [\App\Http\Controllers\WeatherLocationController::class, 'store'])->name('weather-location')->middleware('throttle:12,1');
         Route::post('/status', [\App\Http\Controllers\WebPushController::class, 'status'])->name('status');

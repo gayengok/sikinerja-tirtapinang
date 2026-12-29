@@ -98,7 +98,7 @@ class AutomaticResultRecalculationTest extends TestCase
             ->post(route('atasan.absensi.verifikasi', $absensi), [
                 'keputusan' => 'terverifikasi',
             ])
-            ->assertRedirect(route('atasan.absensi.show', $absensi))
+            ->assertRedirect(route('atasan.absensi.index', ['bulan' => $absensi->tanggal->month, 'tahun' => $absensi->tanggal->year, 'tanggal' => $absensi->tanggal->day]))
             ->assertSessionHas(
                 'success',
                 'Data absensi berhasil diverifikasi. Perhitungan tertunda: Master KPI untuk jabatan ini belum tersedia.'

@@ -135,3 +135,35 @@ body.role-master .holiday-master {
     .holiday-dialog-actions { flex-wrap: wrap; }
     .holiday-dialog-actions button { flex: 1 1 auto; }
 }
+
+.holiday-import-actions { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+@media(max-width:600px){.holiday-import-actions{width:100%;}.holiday-import-actions button{flex:1 1 130px;}}
+
+/* Download card inside the Excel import dialog. */
+.holiday-field .holiday-template-download {
+    display: flex; align-items: center; gap: 12px; min-width: 0;
+    padding: 12px; border: 1px solid #d6e9e2; border-radius: 13px;
+    background: #f4faf7; color: #235f48; text-decoration: none;
+    transition: background .18s,border-color .18s;
+}
+.holiday-template-download:hover { background: #eaf6ef; border-color: #afd5c1; }
+.holiday-template-download:focus-visible { outline: 3px solid #80c9a6; outline-offset: 2px; }
+.holiday-template-icon {
+    display: grid; place-items: center; width: 42px; height: 42px; flex: 0 0 42px;
+    background: #deefe6; color: #248059; border-radius: 10px; font-size: 21px;
+}
+.holiday-template-copy { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 3px; }
+.holiday-template-copy strong { color: #245d48; font-size: .88rem; line-height: 1.35; }
+.holiday-template-copy small { color: #5e756d; font-size: .74rem; line-height: 1.4; }
+.holiday-template-cta {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    min-height: 37px; padding: 8px 12px; border-radius: 9px; background: #fff;
+    border: 1px solid #d4e8dc; color: #24754d; font-size: .78rem; font-weight: 700; white-space: nowrap;
+}
+.holiday-template-hint { margin: 4px 0 9px; color: #64748b; font-size: .76rem; line-height: 1.5; }
+@media(max-width:420px) {
+    .holiday-field .holiday-template-download { padding: 10px; gap: 9px; }
+    .holiday-template-icon { width: 35px; height: 35px; flex-basis: 35px; font-size: 18px; }
+    .holiday-template-cta { min-width: 36px; padding: 8px; }
+    .holiday-template-cta span { display: none; }
+}

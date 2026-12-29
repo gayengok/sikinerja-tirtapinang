@@ -38,8 +38,11 @@ class KepalaBagianDashboardTest extends TestCase
             ->assertSee(route('kepala_bagian.laporan.index', ['status' => 'diajukan']), false)
             ->assertSee(route('kepala_bagian.laporan-harian.create'), false)
             ->assertSee(route('kepala_bagian.absensi-saya.index'), false)
-            ->assertSee('Input Data Harian')
-            ->assertSee('Pegawai Atasan');
+            ->assertSeeInOrder(['Aktivitas Saya', 'Presensi Anda', 'Laporan Harian', 'Buat Laporan', 'Akses Kelola Cepat'])
+            ->assertSee(route('kepala_bagian.rekap-data.index'), false)
+            ->assertSee(route('kepala_bagian.persetujuan-cuti.index'), false)
+            ->assertSee(route('kepala_bagian.cuti.index'), false)
+            ->assertSee('Kelola Pegawai');
 
         $this->get(route('kepala_bagian.penilaian-atasan.index'))
             ->assertOk()
@@ -362,9 +365,12 @@ class KepalaBagianDashboardTest extends TestCase
             $this->post(route('login.store'), [
                 'email' => $user->email,
                 'password' => 'password',
-            ])->assertRedirect(route($dashboard));
+            ])->assertRedirect(route($dashboard))->assertSessionHas('sikinerja_splash', 'login');
 
-            $this->post(route('logout'))->assertRedirect(route('login'));
+            $this->post(route('logout'))->assertRedirect(route('login'))
+                ->assertSessionHas('sikinerja_splash', 'logout');
+            $this->get(route('login'))->assertSee('data-splash-event="logout"', false);
+            $this->get(route('login'))->assertSee('data-splash-event=""', false);
         }
     }
 

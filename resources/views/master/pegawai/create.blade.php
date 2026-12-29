@@ -262,6 +262,7 @@
                         @enderror
                     </div>
                     <div class="master-form-two">
+                        <div class="master-field"><label for="tanggal_lahir">Tanggal Lahir (opsional)</label><input type="date" name="tanggal_lahir" id="tanggal_lahir" value="{{ old('tanggal_lahir') }}" max="{{ now()->toDateString() }}"> @error('tanggal_lahir')<small class="text-danger">{{ $message }}</small>@enderror</div>
                         <div class="master-field"><label for="tanggal_masuk">Tanggal Masuk <em>*</em></label><input
                                 type="date" name="tanggal_masuk" id="tanggal_masuk"
                                 value="{{ old('tanggal_masuk') }}" class="@error('tanggal_masuk') invalid @enderror">

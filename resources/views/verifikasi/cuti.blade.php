@@ -377,10 +377,11 @@
             }
         }
     </style>
+    <link rel="stylesheet" href="{{ asset('css/components/page-entrance.css') }}?v={{ filemtime(public_path('css/components/page-entrance.css')) }}">
 </head>
 
 <body>
-    <main class="verification-card">
+    <main class="verification-card sikinerja-page-entrance">
         <header class="verification-header">
             <div class="brand-logo">
                 <svg

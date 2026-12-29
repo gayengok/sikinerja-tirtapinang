@@ -929,3 +929,10 @@
 .attendance-dialog-back { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
 .attendance-cancel-dialog .attendance-cancel-verify { background: #b42335; color: white; border-color: #b42335; }
 @media print { .attendance-cancel-actions { display: none !important; } }
+
+/* Bound portrait and landscape evidence on every viewport, without cropping. */
+.atasan-attendance-detail-page .attendance-review-evidence > * { min-width:0; }
+.atasan-attendance-detail-page .attendance-review-photo { min-width:0; width:100%; box-sizing:border-box; }
+.atasan-attendance-detail-page .attendance-review-photo a { display:grid; place-items:center; width:100%; height:clamp(160px, 34vw, 300px); }
+.atasan-attendance-detail-page .attendance-review-photo a img { display:block; width:100% !important; height:100% !important; max-width:100% !important; max-height:100% !important; min-height:0; object-fit:contain !important; }
+@media(max-width:760px) { .atasan-attendance-detail-page .attendance-review-photo a { height: min(240px, 62vw); } }

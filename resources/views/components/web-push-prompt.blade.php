@@ -18,7 +18,7 @@
             <p class="web-push-prompt-status" data-push-feedback role="status" aria-live="polite" hidden></p>
             <div class="web-push-prompt-actions">
                 <button type="button" class="web-push-prompt-primary" data-push-allow>Izinkan Notifikasi</button>
-                <button type="button" class="web-push-prompt-secondary" data-push-later hidden>Mengerti</button>
+                <button type="button" class="web-push-prompt-secondary" data-push-later>Nanti Saja</button>
             </div>
         </dialog>
     @endif

@@ -1,0 +1,26 @@
+/* A short, stationary cross-fade of the new page content. The header,
+   sidebar and bottom navigation never move or fade. No transform or
+   animation fill mode: avoid jumping content and stacking changes. */
+@keyframes sikinerjaContentEntrance {
+    from { opacity: .92; }
+    to { opacity: 1; }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+    .sikinerja-page-entrance {
+        animation: sikinerjaContentEntrance 200ms ease-out;
+    }
+
+    /* Dialogs and the splash have their own transitions. */
+    html.sikinerja-splash-active .sikinerja-page-entrance,
+    body:has(.modal.show) .sikinerja-page-entrance,
+    body:has(dialog[open]) .sikinerja-page-entrance {
+        animation: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce), print {
+    .sikinerja-page-entrance {
+        animation: none !important;
+    }
+}

@@ -13,6 +13,7 @@
     <meta name="theme-color" content="#0875ad">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    @include('components.pwa-splash-head')
     <title>{{ $loginTitle }} — {{ config('app.name', 'SIKINERJA') }}</title>
     <link rel="manifest" href="{{ asset('manifest.json') }}">
     <link rel="apple-touch-icon" href="{{ asset('img/sikinerja-192.png') }}">
@@ -1187,9 +1188,12 @@
 }
 
     </style>
+    <link rel="stylesheet" href="{{ asset('css/components/page-entrance.css') }}?v={{ filemtime(public_path('css/components/page-entrance.css')) }}">
 </head>
 
 <body>
+    @include('components.pwa-splash')
+
 
     <div class="stage">
 
@@ -1212,7 +1216,7 @@
         </aside>
 
         <!-- ============ FORM / KANAN ============ -->
-        <main class="formside">
+        <main class="formside sikinerja-page-entrance">
             <div class="card">
 
                 <div class="card-head">
@@ -1350,7 +1354,7 @@
     </script>
 
     @include('components.pwa-install')
-    <script src="{{ asset('js/pwa-install.js') }}" defer></script>
+    <script src="{{ asset('js/pwa-install.js') }}?v={{ filemtime(public_path('js/pwa-install.js')) }}" defer></script>
 </body>
 
 </html>

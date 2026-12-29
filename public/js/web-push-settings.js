@@ -40,18 +40,9 @@
 
     function alreadyShown() {
         if (!prompt) return true;
+        if (shown) return true;
+        try { return sessionStorage.getItem(shownKey) === token; } catch {}
         return false;
-        /*
-
-        for (const name of ["localStorage", "sessionStorage"]) {
-            try {
-                if (window[name].getItem(shownKey) === token) {
-                    return true;
-                }
-            } catch {}
-        }
-
-        return false; */
     }
 
     function markShown() {
@@ -59,12 +50,7 @@
 
         if (!token) return;
 
-        for (const name of ["localStorage", "sessionStorage"]) {
-            try {
-                window[name].setItem(shownKey, token);
-                return;
-            } catch {}
-        }
+        try { sessionStorage.setItem(shownKey, token); } catch {}
     }
 
     function display(text = "") {
@@ -104,6 +90,10 @@
     }
 
     function showPrompt(mode, text = "") {
+        if (document.documentElement.classList.contains('sikinerja-splash-active')) {
+            document.addEventListener('sikinerja:splash-ended', () => showPrompt(mode, text), { once: true });
+            return;
+        }
         if (alreadyShown() || active || prompt.open) return;
 
         if (
@@ -116,8 +106,8 @@
 
         promptMode = mode;
         allow.hidden = mode !== "activate";
-        later.hidden = mode === "activate";
-        later.textContent = "Mengerti";
+        later.hidden = false;
+        later.textContent = "Nanti Saja";
 
         display(text);
 
@@ -127,7 +117,7 @@
             prompt.setAttribute("open", "");
         }
 
-        markShown();
+        shown = true;
     }
 
     function showSuccessPrompt() {
@@ -390,17 +380,38 @@
 
             allow.hidden = true;
             later.hidden = false;
-            later.textContent = "Mengerti";
+            later.textContent = "Nanti Saja";
 
             display(deniedMessage);
         }
     });
 
-    later?.addEventListener("click", closePrompt);
+    later?.addEventListener("click", () => { markShown(); closePrompt(); });
 
     prompt?.addEventListener("cancel", (event) => {
-        if (busy || promptMode === "activate") event.preventDefault();
+        if (busy) event.preventDefault(); else markShown();
     });
 
     refresh();
+})();
+
+(() => {
+    const input=document.getElementById('weatherPushLocation');
+    if(!input)return;
+    const key='sikinerja.weather-location:'+input.dataset.account;
+    try{input.checked=localStorage.getItem(key)==='1'}catch{}
+    input.addEventListener('change',async()=>{
+        const hint=document.getElementById('weatherPushLocationHint');
+        try {
+            if(input.checked){
+                localStorage.setItem(key,'1');
+                hint.textContent='Aktif. Buka dashboard dan izinkan lokasi agar cuaca perangkat diperbarui.';
+            }else{
+                localStorage.removeItem(key);
+                const r=await fetch(input.dataset.url,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':input.dataset.csrf},body:JSON.stringify({enabled:false})});
+                if(!r.ok)throw Error();
+                hint.textContent='Cuaca menggunakan lokasi kantor.';
+            }
+        }catch{hint.textContent='Preferensi belum sepenuhnya diperbarui. Lokasi sebelumnya kedaluwarsa maksimal dua jam.'}
+    });
 })();

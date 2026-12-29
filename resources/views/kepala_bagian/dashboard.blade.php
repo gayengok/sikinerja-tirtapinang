@@ -12,7 +12,7 @@
     @endphp
 
     <div class="kepala-bagian-dashboard">
-        <section class="kb-hero live-weather-hero" data-live-weather>
+        <section class="kb-hero live-weather-hero" data-live-weather data-weather-account="{{ auth()->id() }}" data-weather-push-url="{{ route('web-push.weather-location', [], false) }}" data-weather-csrf="{{ csrf_token() }}">
  @include('components.live-weather-scene')
             <div class="kb-hero-top">
                 <div class="kb-hero-intro">
@@ -49,80 +49,7 @@
                 </div>
             </div>
 
-            <div class="kb-hero-activities">
-                <div class="kb-activities-heading">
-                    <h2>
-                        <i class="fa-solid fa-bolt"></i>
-                        Akses Cepat
-                    </h2>
-
-                    <span>Kelola tim dan penilaian atasan</span>
-                </div>
-
-                <div class="kb-quick-grid">
-                    <a href="{{ route('kepala_bagian.pegawai.index') }}" class="kb-quick-card">
-                        <span class="kb-quick-icon">
-                            <i class="fa-solid fa-users"></i>
-                        </span>
-
-                        <span class="kb-quick-content">
-                            <strong>Pegawai Atasan</strong>
-                            <small>Lihat dan kelola atasan dalam tanggung jawab Anda.</small>
-                        </span>
-
-                        <span class="kb-quick-arrow">
-                            <i class="fa-solid fa-arrow-right"></i>
-                        </span>
-                    </a>
-
-                    <a href="{{ route('kepala_bagian.absensi.index') }}" class="kb-quick-card">
-                        <span class="kb-quick-icon">
-                            <i class="fa-solid fa-calendar-check"></i>
-                        </span>
-
-                        <span class="kb-quick-content">
-                            <strong>Data Absensi</strong>
-                            <small>Pantau kehadiran pegawai dalam tim atasan.</small>
-                        </span>
-
-                        <span class="kb-quick-arrow">
-                            <i class="fa-solid fa-arrow-right"></i>
-                        </span>
-                    </a>
-
-                    <a href="{{ route('kepala_bagian.laporan.index', ['status' => 'diajukan']) }}" class="kb-quick-card">
-                        <span class="kb-quick-icon">
-                            <i class="fa-solid fa-file-circle-check"></i>
-                        </span>
-
-                        <span class="kb-quick-content">
-                            <strong>Approval Laporan</strong>
-                            <small>Tinjau dan verifikasi laporan yang diajukan.</small>
-                        </span>
-
-                        <span class="kb-quick-arrow">
-                            <i class="fa-solid fa-arrow-right"></i>
-                        </span>
-                    </a>
-
-                    <a href="{{ route('kepala_bagian.penilaian-atasan.index') }}" class="kb-quick-card">
-                        <span class="kb-quick-icon">
-                            <i class="fa-solid fa-chart-line"></i>
-                        </span>
-
-                        <span class="kb-quick-content">
-                            <strong>Penilaian KPI</strong>
-                            <small>Berikan penilaian kinerja kepada atasan.</small>
-                        </span>
-
-                        <span class="kb-quick-arrow">
-                            <i class="fa-solid fa-arrow-right"></i>
-                        </span>
-                    </a>
-                </div>
-
-                @include('kepala_bagian.partials.dashboard-actions')
-            </div>
+            @include('kepala_bagian.partials.dashboard-actions')
         </section>
 
         <section class="kb-period-panel">
@@ -369,5 +296,5 @@
 <link rel="stylesheet" href="{{ asset('css/live-weather.css') }}?v=1">
 @endpush
 @push('scripts')
-<script src="{{ asset('js/live-weather.js') }}?v=1" defer></script>
+<script src="{{ asset('js/live-weather.js') }}?v={{ filemtime(public_path('js/live-weather.js')) }}" defer></script>
 @endpush

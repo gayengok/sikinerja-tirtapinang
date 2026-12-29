@@ -105,6 +105,7 @@ class PegawaiController extends Controller
                 'lokasi_kantor' => $validated['lokasi_kantor'],
                 'lokasi_absensi_kantor' => $validated['lokasi_absensi_kantor'] ?? [$validated['lokasi_kantor']],
                 'atasan_id' => $validated['atasan_id'] ?? null,
+                'tanggal_lahir' => $validated['tanggal_lahir'] ?? null,
                 'tanggal_masuk' => $validated['tanggal_masuk'] ?? null,
                 'status_kepegawaian' => $validated['status_kepegawaian'],
                 'status' => $validated['status'],
@@ -159,6 +160,7 @@ class PegawaiController extends Controller
                 'lokasi_kantor' => $validated['lokasi_kantor'],
                 'lokasi_absensi_kantor' => $validated['lokasi_absensi_kantor'] ?? [$validated['lokasi_kantor']],
                 'atasan_id' => $validated['atasan_id'] ?? null,
+                'tanggal_lahir' => $validated['tanggal_lahir'] ?? null,
                 'tanggal_masuk' => $validated['tanggal_masuk'] ?? null,
                 'status_kepegawaian' => $validated['status_kepegawaian'],
                 'status' => $validated['status'],
@@ -286,6 +288,7 @@ class PegawaiController extends Controller
                     }
                 },
             ],
+            'tanggal_lahir' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
             'tanggal_masuk' => ['nullable', 'date'],
             'status_kepegawaian' => ['required', Rule::in(['tetap', 'kontrak'])],
             'status' => ['required', Rule::in(['aktif', 'nonaktif'])],

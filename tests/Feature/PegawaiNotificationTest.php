@@ -74,7 +74,10 @@ class PegawaiNotificationTest extends TestCase
 
         $this->post(route('atasan.absensi.verifikasi', $absensi), [
             'keputusan' => 'terverifikasi',
-        ])->assertRedirect(route('atasan.absensi.show', $absensi));
+        ])->assertRedirect(route('atasan.absensi.index', ['bulan' => $absensi->tanggal->month, 'tahun' => $absensi->tanggal->year, 'tanggal' => $absensi->tanggal->day]));
+
+        $this->post(route('atasan.absensi.verifikasi', $absensi), ['keputusan'=>'batalkan'])
+            ->assertRedirect(route('atasan.absensi.show', $absensi));
 
         $this->post(route('atasan.absensi.verifikasi', $absensi), [
             'keputusan' => 'perlu_klarifikasi',
@@ -85,11 +88,12 @@ class PegawaiNotificationTest extends TestCase
             ->orderBy('id')
             ->get();
 
-        $this->assertCount(4, $notifications);
+        $this->assertCount(5, $notifications);
         $this->assertSame('Laporan disetujui', $notifications[0]->judul);
         $this->assertSame('Laporan ditolak', $notifications[1]->judul);
         $this->assertSame('Absensi terverifikasi', $notifications[2]->judul);
-        $this->assertSame('Absensi perlu diperbaiki', $notifications[3]->judul);
+        $this->assertSame('Verifikasi dibatalkan', $notifications[3]->judul);
+        $this->assertSame('Absensi perlu diperbaiki', $notifications[4]->judul);
         $this->assertSame(
             route('pegawai.laporan-harian.create', [
                 'tanggal' => $laporanDisetujui->tanggal->toDateString(),

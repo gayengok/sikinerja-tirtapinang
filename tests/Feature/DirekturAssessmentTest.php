@@ -241,7 +241,7 @@ class DirekturAssessmentTest extends TestCase
         $this->post(route('direktur.absensi.verifikasi', $absensi), [
             'keputusan' => 'terverifikasi',
         ])
-            ->assertRedirect(route('direktur.absensi.show', $absensi));
+            ->assertRedirect(route('direktur.absensi.index', ['bulan' => $absensi->tanggal->month, 'tahun' => $absensi->tanggal->year, 'tanggal' => $absensi->tanggal->day]));
 
         $this->assertDatabaseHas('absensis', [
             'id' => $absensi->id,

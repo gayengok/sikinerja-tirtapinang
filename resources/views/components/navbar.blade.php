@@ -2,6 +2,7 @@
 @php
     $user = auth()->user();
     $role = $user?->role;
+    $teamProfile = in_array($role, ['atasan', 'kepala_bagian'], true);
 
     $labelRole = match ($role) {
         'master' => 'Admin',
@@ -164,7 +165,7 @@
             </button>
 
             <div
-                class="dropdown-menu dropdown-menu-end sikinerja-profile-dropdown"
+                class="dropdown-menu dropdown-menu-end sikinerja-profile-dropdown {{ $teamProfile ? 'team-profile-dropdown' : '' }}"
                 aria-labelledby="navbarProfileTrigger"
             >
                 <div class="sikinerja-profile-header">
@@ -172,7 +173,9 @@
 
                     <div class="sikinerja-profile-info">
                         <strong>{{ $user?->name ?? 'Pengguna' }}</strong>
-                        <span>{{ $labelRole }}</span>
+                        @unless ($teamProfile)
+                            <span>{{ $labelRole }}</span>
+                        @endunless
                         @if ($user?->email)
                             <small>{{ $user->email }}</small>
                         @endif
@@ -204,7 +207,7 @@
 
                 @if ($cutiRoute)
                     <a href="{{ route($cutiRoute) }}"
-                       class="sikinerja-profile-item d-md-none {{ request()->routeIs($role . '.cuti.*') ? 'is-active' : '' }}"
+                       class="sikinerja-profile-item {{ request()->routeIs($role . '.cuti.*') ? 'is-active' : '' }}"
                        @if (request()->routeIs($role . '.cuti.*')) aria-current="page" @endif>
                         <span class="sikinerja-profile-item-icon">
                             <i class="fa-regular fa-calendar-days"></i>
@@ -222,8 +225,10 @@
                             <span class="sikinerja-profile-item-icon">
                                 <i class="fa-solid fa-arrow-right-from-bracket"></i>
                             </span>
-                            <span>Keluar</span>
-                            <i class="fa-solid fa-chevron-right ms-auto"></i>
+                            <span>{{ $teamProfile ? 'Logout' : 'Keluar' }}</span>
+                            @unless ($teamProfile)
+                                <i class="fa-solid fa-chevron-right ms-auto"></i>
+                            @endunless
                         </button>
                     </form>
                 @endif

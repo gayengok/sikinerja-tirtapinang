@@ -125,6 +125,7 @@ class AttendanceWebPushTest extends TestCase
             $this->assertStringContainsString('data-public-key="test-public-key"', $html);
             $this->assertStringNotContainsString('private-key-never-rendered', $html);
             $this->assertStringContainsString('Izinkan Notifikasi', $html);
+            $this->assertStringContainsString('Nanti Saja', $html);
         }
 
         config(['webpush.enabled' => false]);

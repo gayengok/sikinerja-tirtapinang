@@ -5,14 +5,14 @@
         'diajukan' => 'Laporan Terkirim',
         'disetujui', 'diverifikasi' => 'Sudah Diverifikasi',
         'ditolak' => 'Perbaiki Laporan',
-        default => 'Isi Laporan Harian',
+        default => 'Buat Laporan',
     };
     $laporanKepalaBagianDescription = match ($statusLaporanKepalaBagian) {
         'draft' => 'Draf laporan belum dikirim. Lanjutkan pengisian untuk mengajukannya.',
-        'diajukan' => 'Laporan sudah dikirim dan sedang menunggu verifikasi Direktur.',
-        'disetujui', 'diverifikasi' => 'Laporan sudah diverifikasi oleh Direktur.',
-        'ditolak' => 'Laporan perlu diperbaiki sebelum dikirim kembali ke Direktur.',
-        default => 'Isi laporan kegiatan harian Anda untuk diverifikasi Direktur.',
+        'diajukan' => 'Laporan sudah dikirim dan sedang menunggu verifikasi.',
+        'disetujui', 'diverifikasi' => 'Laporan sudah diverifikasi dan disetujui.',
+        'ditolak' => 'Laporan perlu diperbaiki sebelum dikirim kembali.',
+        default => 'Isi dan ajukan laporan kegiatan harian Anda.',
     };
     $laporanKepalaBagianUrl = in_array($statusLaporanKepalaBagian, ['draft', 'ditolak'], true)
         ? route('kepala_bagian.laporan-harian.edit', $laporanKepalaBagianHariIni)
@@ -30,45 +30,20 @@
     $absensiKepalaBagianDescription = $absensiKepalaBagianLengkap
         ? ($absensiKepalaBagianHariIni?->status_verifikasi === 'terverifikasi'
             ? 'Absensi harian sudah diverifikasi Direktur.'
-            : 'Presensi masuk dan pulang tercatat, menunggu verifikasi Direktur.')
+            : 'Presensi masuk dan pulang hari ini sudah tercatat.')
         : (filled($absensiKepalaBagianHariIni?->jam_masuk)
             ? 'Presensi masuk tercatat. Lengkapi dengan presensi pulang.'
-            : 'Catat kehadiran harian menggunakan lokasi dan foto.');
+            : 'Catat kehadiran harian Anda dengan verifikasi lokasi dan foto.');
+    $activities = [
+        ['url' => route('kepala_bagian.absensi-saya.index'), 'title' => 'Presensi Anda', 'description' => $absensiKepalaBagianDescription,
+            'icon' => 'fa-calendar-check', 'action' => $absensiKepalaBagianLabel,
+            'state' => $absensiKepalaBagianLengkap ? 'attendance-complete' : ''],
+        ['url' => $laporanKepalaBagianUrl, 'title' => 'Laporan Harian', 'description' => $laporanKepalaBagianDescription,
+            'icon' => 'fa-file-lines', 'action' => $laporanKepalaBagianLabel,
+            'state' => match ($statusLaporanKepalaBagian) {
+                'diajukan', 'disetujui', 'diverifikasi' => 'report-submitted', 'ditolak' => 'report-rejected', default => '',
+            }],
+    ];
 @endphp
 
-<section class="kb-daily-entry" aria-label="Input data harian Kepala Bagian">
-    <div class="kb-daily-entry-heading">
-        <h3><i class="fa-solid fa-pen-to-square"></i> Input Data Harian</h3>
-        <span>Laporan dan absensi Anda akan diverifikasi Direktur</span>
-    </div>
-
-    <div class="kb-daily-entry-grid">
-        <a href="{{ $laporanKepalaBagianUrl }}" class="kb-daily-entry-card">
-            <span class="kb-daily-entry-icon">
-                <i class="fa-solid fa-file-lines"></i>
-            </span>
-            <span class="kb-daily-entry-copy">
-                <strong>Laporan Harian</strong>
-                <small>{{ $laporanKepalaBagianDescription }}</small>
-            </span>
-            <span class="kb-daily-entry-cta">
-                {{ $laporanKepalaBagianLabel }}
-                <i class="fa-solid fa-arrow-right"></i>
-            </span>
-        </a>
-
-        <a href="{{ route('kepala_bagian.absensi-saya.index') }}" class="kb-daily-entry-card">
-            <span class="kb-daily-entry-icon">
-                <i class="fa-solid fa-calendar-check"></i>
-            </span>
-            <span class="kb-daily-entry-copy">
-                <strong>Absensi Harian</strong>
-                <small>{{ $absensiKepalaBagianDescription }}</small>
-            </span>
-            <span class="kb-daily-entry-cta">
-                {{ $absensiKepalaBagianLabel }}
-                <i class="fa-solid fa-arrow-right"></i>
-            </span>
-        </a>
-    </div>
-</section>
+@include('components.team-dashboard-shortcuts', ['activities' => $activities])

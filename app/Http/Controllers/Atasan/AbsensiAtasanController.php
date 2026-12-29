@@ -546,6 +546,11 @@ class AbsensiAtasanController extends Controller
             'Catatan verifikasi maksimal 1000 karakter.',
         ]);
 
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:150'],
+            'status' => ['nullable', 'in:hadir,izin,sakit,alpa,tidak_hadir,cuti,dinas_luar,shift_1,shift_2,shift_3'],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ]);
         $reviewerLabel = match ($request->user()->role) {
             'direktur' => 'Direktur',
             'kepala_bagian' => 'Kepala Bagian',
@@ -569,6 +574,11 @@ class AbsensiAtasanController extends Controller
                     'diverifikasi_oleh' => null,
                     'diverifikasi_pada' => null,
                 ])->save();
+                $dataAbsensi->loadMissing('pegawai.user');
+                $recipient = $dataAbsensi->pegawai->user;
+                if ($recipient) $notifications->send($dataAbsensi->pegawai, 'absensi', 'Verifikasi dibatalkan',
+                    'Status verifikasi presensi tanggal '.$dataAbsensi->tanggal->format('d/m/Y').' telah dibatalkan.',
+                    route(\App\Services\WebPushService::attendanceRoute($recipient).'.show',$dataAbsensi,false));
                 return;
             }
             abort_if($statusVerifikasiSebelumnya === 'terverifikasi', 409);
@@ -611,10 +621,15 @@ class AbsensiAtasanController extends Controller
         });
 
         $dataAbsensi = Absensi::with('pegawai')->findOrFail($dataAbsensi->id);
-        $sync = $hasilPenilaianService->syncForDate(
-            $dataAbsensi->pegawai,
-            $dataAbsensi->tanggal->toDateString()
-        );
+        try {
+            $sync = $hasilPenilaianService->syncForDate(
+                $dataAbsensi->pegawai,
+                $dataAbsensi->tanggal->toDateString()
+            );
+        } catch (\Throwable $e) {
+            report($e);
+            $sync = ['result' => null, 'issue' => 'Verifikasi tersimpan; sinkronisasi KPI/Tukin perlu diperiksa.'];
+        }
         $pesan = $validated['keputusan'] === 'terverifikasi'
             ? 'Data absensi berhasil diverifikasi.'
             : ($validated['keputusan'] === 'batalkan' ? 'Verifikasi berhasil dibatalkan.' : 'Data absensi ditandai perlu klarifikasi.');
@@ -622,9 +637,20 @@ class AbsensiAtasanController extends Controller
             ? ' Hasil Tukin diperbarui otomatis.'
             : ' Perhitungan tertunda: ' . $sync['issue'];
 
-        return to_route(
-            $teamVisibility->routePrefix($request->user()) . '.absensi.show',
-            $dataAbsensi
-        )->with('success', $pesan);
+        if ($validated['keputusan'] === 'terverifikasi') {
+            if (\App\Services\WebPushService::configured()) {
+                app(\App\Services\WebPushService::class)->enqueue($request->user(),
+                    'review-saved:'.$dataAbsensi->id.':'.$dataAbsensi->diverifikasi_pada?->timestamp,
+                    'information',$dataAbsensi->tanggal->toDateString(),'Verifikasi tersimpan',
+                    'Verifikasi presensi '.$dataAbsensi->pegawai->nama.' berhasil disimpan.',
+                    route($teamVisibility->routePrefix($request->user()).'.absensi.index',[],false),now()->addHour());
+            }
+            return to_route($teamVisibility->routePrefix($request->user()).'.absensi.index', array_merge(
+                ['bulan' => $dataAbsensi->tanggal->month, 'tahun' => $dataAbsensi->tanggal->year, 'tanggal' => $dataAbsensi->tanggal->day],
+                array_filter($filters, fn ($value) => filled($value))
+            ))->with('success', $pesan);
+        }
+        return to_route($teamVisibility->routePrefix($request->user()).'.absensi.show', $dataAbsensi)
+            ->with('success', $pesan);
     }
 }

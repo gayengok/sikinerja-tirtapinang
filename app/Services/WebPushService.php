@@ -82,12 +82,13 @@ class WebPushService
             "Absensi tanggal {$date} sudah diverifikasi pukul ".$time->format('H:i:s').' WIB.',
             route(self::attendanceRoute($user).'.show', $absensi, false),
             now()->addDay(),
+            $absensi->id,
         );
     }
 
     public function enqueue(User $user, string $event, string $kind, string $date, string $title, string $body, string $url, Carbon $expiry, ?int $attendanceId = null): void
     {
-        if (! $user->web_push_enabled || $expiry->lte(now())) {
+        if (! $user->web_push_enabled || !self::eligible($user) || !app(NotificationPolicy::class)->allows($user,$kind) || $expiry->lte(now())) {
             return;
         }
 
@@ -144,6 +145,7 @@ class WebPushService
                 $subscription = $delivery->subscription;
                 $user = $subscription?->user;
                 if (! $user || ! self::eligible($user) || ! $user->web_push_enabled
+                    || ! app(NotificationPolicy::class)->allows($user,$delivery->kind)
                     || ! self::allowedEndpoint($subscription->endpoint)
                     || $delivery->expires_at->lte(now())
                     || (in_array($delivery->kind, ['masuk', 'pulang', 'verified'], true) && ! self::personalAttendanceEligible($user))
@@ -152,6 +154,24 @@ class WebPushService
                     continue;
                 }
 
+                if ($delivery->kind === 'team_missing' &&
+                    ! app(DailyPushService::class)->missingStillNeeded($user, $delivery)) {
+                    $delivery->update(['status' => 'cancelled']);
+                    continue;
+                }
+
+                if ($delivery->kind === 'verified' && $delivery->attendance_id &&
+                    !Absensi::whereKey($delivery->attendance_id)->where('pegawai_id',$user->pegawai?->id)->where('status_verifikasi','terverifikasi')->exists()) {
+                    $delivery->update(['status'=>'cancelled']);
+                    continue;
+                }
+                if ($delivery->kind === 'overtime' && (! $delivery->attendance_id
+                    || !($record = Absensi::find($delivery->attendance_id))
+                    || $record->pegawai_id !== $user->pegawai?->id
+                    || !$record->lemburAktifPada(Carbon::now('Asia/Jakarta')))) {
+                    $delivery->update(['status'=>'cancelled']);
+                    continue;
+                }
                 $body = $delivery->body;
                 $url = $delivery->url;
                 if (in_array($delivery->kind, ['team_attendance', 'review_reminder'], true)) {

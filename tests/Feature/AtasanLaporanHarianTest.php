@@ -29,7 +29,10 @@ class AtasanLaporanHarianTest extends TestCase
             ->get(route('atasan.dashboard'))
             ->assertOk()
             ->assertSee(route('atasan.laporan-harian.create'), false)
-            ->assertSee('Laporan Harian ke Kepala Bagian')
+            ->assertSeeInOrder(['Aktivitas Saya', 'Presensi Anda', 'Laporan Harian', 'Akses Kelola Cepat'])
+            ->assertSee(route('atasan.persetujuan-cuti.index'), false)
+            ->assertSee(route('atasan.hasil-penilaian.index'), false)
+            ->assertSee(route('atasan.cuti.index'), false)
             ->assertSee('Buat Laporan')
             ->assertDontSee('Input Laporan Saya')
             ->assertDontSee('Belum ada laporan pribadi');
@@ -79,7 +82,7 @@ class AtasanLaporanHarianTest extends TestCase
             ->assertDontSee(route('atasan.laporan-harian.show', $laporan), false)
             ->assertSee('is-report-submitted', false)
             ->assertSee('Laporan Terkirim')
-            ->assertSee('Laporan sudah dikirim dan sedang menunggu verifikasi Kepala Bagian.')
+            ->assertSee('Laporan sudah dikirim dan sedang menunggu verifikasi.')
             ->assertDontSee('Buat Laporan');
 
         $this->get(route('atasan.laporan-harian.show', $laporan))
@@ -122,7 +125,7 @@ class AtasanLaporanHarianTest extends TestCase
             ->assertOk()
             ->assertSee('is-report-submitted', false)
             ->assertSee('Laporan Terkirim')
-            ->assertSee('Laporan sudah dikirim dan sedang menunggu verifikasi Kepala Bagian.')
+            ->assertSee('Laporan sudah dikirim dan sedang menunggu verifikasi.')
             ->assertDontSee('Buat Laporan');
     }
 

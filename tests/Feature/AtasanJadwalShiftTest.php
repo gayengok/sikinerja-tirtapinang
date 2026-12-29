@@ -29,6 +29,12 @@ class AtasanJadwalShiftTest extends TestCase
             ->assertSee('Operator akses')
             ->assertSee(route('atasan.jadwal-shift.index'), false);
 
+        $this->get(route('atasan.dashboard'))
+            ->assertOk()
+            ->assertSee('Akses Kelola Cepat')
+            ->assertSee('Atur Jadwal Shift')
+            ->assertSee(route('atasan.jadwal-shift.index'), false);
+
         $unauthorizedUser = $this->createAtasanWithoutOperator('tanpa-operator');
 
         $this->actingAs($unauthorizedUser)

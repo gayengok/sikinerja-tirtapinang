@@ -45,6 +45,10 @@
     }
 
     function showPrompt() {
+        if (document.documentElement.classList.contains('sikinerja-splash-active')) {
+            document.addEventListener('sikinerja:splash-ended', () => showPrompt(), { once: true });
+            return;
+        }
         if (!modal || isInstalled() || readPreference(installedKey) === 'true' ||
             readPreference(dismissalKey) === 'true') {
             return;

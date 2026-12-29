@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#0875ad">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    @include('components.pwa-splash-head')
 
     <title>@yield('title', 'Dashboard') - {{ config('app.name', 'SIKINERJA') }}</title>
 
@@ -19,11 +20,12 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <link href="{{ asset('css/pegawai/dashboard.css') }}" rel="stylesheet">
-    <link href="{{ asset('css/pegawai/navigation.css') }}" rel="stylesheet">
+    <link href="{{ asset('css/pegawai/navigation.css') }}?v={{ filemtime(public_path('css/pegawai/navigation.css')) }}" rel="stylesheet">
     <link href="{{ asset('css/pegawai/theme.css') }}" rel="stylesheet">
 
     <link rel="stylesheet" href="{{ asset('css/components/web-push-settings.css') }}?v={{ filemtime(public_path('css/components/web-push-settings.css')) }}">
     @stack('styles')
+    <link rel="stylesheet" href="{{ asset('css/components/page-entrance.css') }}?v={{ filemtime(public_path('css/components/page-entrance.css')) }}">
 </head>
 
 @php
@@ -37,7 +39,7 @@
             'active' => request()->routeIs('pegawai.dashboard'),
         ],
         [
-            'label' => 'Laporan',
+            'label' => 'Laporan Harian',
             'icon' => 'fa-solid fa-file-lines',
             'routes' => [
                 'pegawai.laporan-harian.create',
@@ -49,7 +51,7 @@
             ),
         ],
         [
-            'label' => 'Absensi',
+            'label' => 'Presensi',
             'icon' => 'fa-solid fa-calendar-check',
             'routes' => [
                 'pegawai.absensi.index',
@@ -107,6 +109,8 @@
 @endphp
 
 <body class="pegawai-app-body {{ request()->routeIs('pegawai.laporan-harian.create') ? 'role-pegawai' : '' }}">
+    @include('components.pwa-splash')
+
     <div class="pegawai-app-layout" id="pegawaiAppLayout">
 
         <nav class="pegawai-navigation" aria-label="Navigasi utama">
@@ -239,7 +243,7 @@
             </button>
         </nav>
 
-        <main class="pegawai-app-main" id="mainContent">
+        <main class="pegawai-app-main sikinerja-page-entrance" id="mainContent">
             @include('components.alerts')
             @yield('content')
         </main>
@@ -467,6 +471,6 @@
     @include('components.web-push-prompt')
     <script src="{{ asset('js/web-push-settings.js') }}?v={{ filemtime(public_path('js/web-push-settings.js')) }}" defer></script>
     @stack('scripts')
-    <script src="{{ asset('js/pwa-install.js') }}" defer></script>
+    <script src="{{ asset('js/pwa-install.js') }}?v={{ filemtime(public_path('js/pwa-install.js')) }}" defer></script>
 </body>
 </html>

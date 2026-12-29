@@ -34,7 +34,7 @@
 @section('content')
 <div class="pegawai-dashboard-shell">
 
-    <section class="pegawai-hero-panel live-weather-hero" data-live-weather>
+    <section class="pegawai-hero-panel live-weather-hero" data-live-weather data-weather-account="{{ auth()->id() }}" data-weather-push-url="{{ route('web-push.weather-location', [], false) }}" data-weather-csrf="{{ csrf_token() }}">
         @include('components.live-weather-scene')
         <div class="hero-topline">
             <span class="hero-chip">
@@ -434,5 +434,5 @@ document.addEventListener('DOMContentLoaded', function () {
 <link rel="stylesheet" href="{{ asset('css/live-weather.css') }}?v=1">
 @endpush
 @push('scripts')
-<script src="{{ asset('js/live-weather.js') }}?v=1" defer></script>
+<script src="{{ asset('js/live-weather.js') }}?v={{ filemtime(public_path('js/live-weather.js')) }}" defer></script>
 @endpush

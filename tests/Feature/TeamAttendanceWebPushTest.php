@@ -156,6 +156,30 @@ class TeamAttendanceWebPushTest extends TestCase
         $this->travelBack();
     }
 
+    public function test_missing_attendance_is_rechecked_before_delivery(): void
+    {
+        [$reviewer, $reviewerEmployee] = $this->person('atasan', 'MissingReviewer');
+        [$other, $otherEmployee] = $this->person('atasan', 'MissingOther');
+        [, $staff] = $this->person('pegawai', 'MissingStaff', $reviewerEmployee);
+        $this->subscription($reviewer);
+        $this->schedule();
+        $now = $this->at('2026-12-23 10:45:00');
+        $daily = app(\App\Services\DailyPushService::class);
+        $daily->generate($now);
+        $daily->generate($now);
+        $this->assertSame(1, WebPushDelivery::where('kind', 'team_missing')->count());
+        $delivery = WebPushDelivery::where('kind', 'team_missing')->firstOrFail();
+        $this->assertTrue($daily->missingStillNeeded($reviewer, $delivery));
+        $this->assertFalse($daily->missingStillNeeded($other, $delivery));
+
+        $staff->update(['atasan_id' => $otherEmployee->id]);
+        $this->assertFalse($daily->missingStillNeeded($reviewer, $delivery));
+        $staff->update(['atasan_id' => $reviewerEmployee->id]);
+        $this->attendance($staff);
+        $this->assertFalse($daily->missingStillNeeded($reviewer, $delivery));
+        $this->travelBack();
+    }
+
     public function test_master_can_enable_device_but_is_not_an_attendance_reviewer(): void
     {
         $master = User::create([

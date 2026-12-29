@@ -171,3 +171,37 @@
         transition: none !important;
     }
 }
+
+/* Single text node per team shortcut. Full names remain available via aria-label. */
+@media (max-width: 767.98px) {
+    html body #mobileBottomNav.team-mobile-nav .mobile-nav-link {
+        height: 60px !important;
+        min-height: 60px !important;
+        padding: 5px 1px !important;
+        gap: 5px !important;
+    }
+    html body #mobileBottomNav.team-mobile-nav .nav-icon-wrapper {
+        width: 24px !important;
+        height: 24px !important;
+        min-height: 24px !important;
+    }
+    html body #mobileBottomNav.team-mobile-nav .mobile-nav-link > .team-nav-label {
+        display: block !important;
+        white-space: nowrap !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+        font-size: clamp(8.5px, 2.5vw, 11px) !important;
+        line-height: 1.2 !important;
+        text-align: center;
+    }
+    html body #mobileBottomNav.employee-mobile-nav .mobile-nav-link > span {
+        white-space: nowrap !important;
+        font-size: clamp(9px, 2.6vw, 11px) !important;
+    }
+}
+@media (max-width: 360px) {
+    html body #mobileBottomNav.team-mobile-nav .mobile-nav-link { height: 56px !important; min-height: 56px !important; }
+}
+@media (min-width: 768px) {
+    html body #mobileBottomNav.team-mobile-nav { display: none !important; }
+}

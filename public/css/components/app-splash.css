@@ -1,0 +1,202 @@
+/* White launch canvas, matching the native PWA startup screen. */
+.sikinerja-app-splash[hidden] { display: none !important; }
+html.sikinerja-splash-active .sikinerja-app-splash {
+    display: grid !important;
+    place-items: center;
+    position: fixed;
+    inset: 0;
+    z-index: 2147483000;
+    overflow: hidden;
+    background: #fff;
+    color: #18364b;
+    opacity: 1;
+    visibility: visible;
+    text-align: center;
+    font-family: Inter, system-ui, -apple-system, sans-serif;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    box-sizing: border-box;
+    transition: opacity 380ms cubic-bezier(.4,0,.2,1), visibility 0s linear 380ms;
+    /* Independent escape hatch if a later script fails. */
+    animation: sikinerjaSplashSafety 0s 5s forwards;
+}
+html.sikinerja-splash-active.sikinerja-splash-exit .sikinerja-app-splash {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+html.sikinerja-splash-active .sikinerja-page-entrance { animation: none; }
+
+.sikinerja-splash-inner {
+    --mark-size: clamp(112px, 35vw, 152px);
+    --mark-start-scale: 2.5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 9px;
+    width: min(320px, 87vw);
+    transform: translateY(-8px);
+}
+.sikinerja-splash-logo {
+    width: var(--mark-size);
+    height: var(--mark-size);
+    margin-bottom: 22px;
+    position: relative;
+    display: grid;
+    place-items: center;
+    perspective: 650px;
+    isolation: isolate;
+}
+/* The halo and ring occupy separate layers; the opaque white logo file
+   cannot obscure the circular loading indicator. */
+.sikinerja-splash-logo::before {
+    content: '';
+    position: absolute;
+    inset: -30px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(37, 161, 225, .15), rgba(37, 161, 225, .045) 47%, transparent 72%);
+    pointer-events: none;
+    z-index: -1;
+}
+.sikinerja-splash-mark {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    overflow: hidden;
+    transform-origin: center;
+    transform: scale(1);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+}
+.sikinerja-splash-mark img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+.sikinerja-splash-mark::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(112deg, transparent 32%, rgba(214, 239, 255, .65) 48%, rgba(255,255,255,.8) 51%, transparent 66%);
+    mix-blend-mode: screen;
+    transform: translateX(-120%);
+    pointer-events: none;
+}
+.sikinerja-splash-orbit {
+    position: absolute;
+    inset: -12px;
+    border: 2px solid #e7f4fc;
+    border-top-color: #0877bb;
+    border-right-color: #3ca5e3;
+    border-radius: 50%;
+    box-sizing: border-box;
+    pointer-events: none;
+    z-index: 1;
+}
+.sikinerja-splash-inner strong {
+    font-size: clamp(23px, 6.8vw, 30px);
+    font-weight: 850;
+    letter-spacing: .035em;
+    line-height: 1.2;
+    color: #18364b;
+}
+.sikinerja-splash-brand { font-size: 10px; font-weight: 650; color: #637b8d; letter-spacing: .16em; }
+.sikinerja-splash-greeting { font-size: 14px; color: #416474; margin-top: 13px; font-weight: 500; }
+.sikinerja-splash-progress {
+    width: 110px;
+    height: 4px;
+    border-radius: 999px;
+    background: #e5f1fa;
+    margin-top: 17px;
+    overflow: hidden;
+}
+.sikinerja-splash-progress i {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, #076dad, #279cdd);
+    border-radius: 999px;
+}
+
+@keyframes sikinerjaSplashSafety { to { visibility: hidden; opacity: 0; pointer-events: none; } }
+@keyframes sikinerjaSplashOrbit { to { transform: rotate(360deg); } }
+@keyframes sikinerjaSplashBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+/* Start near the viewer and settle straight-on. Only the mark moves,
+   never the text or the whole page. No bounce, spin or hard cuts. */
+@keyframes sikinerjaMarkArrival {
+    0% { opacity: .55; transform: translateZ(100px) scale(var(--mark-start-scale)) rotateY(-18deg) rotateX(8deg); }
+    32% { opacity: 1; transform: translateZ(40px) scale(1.65) rotateY(-8deg) rotateX(3deg); }
+    100% { opacity: 1; transform: translateZ(0) scale(1) rotateY(0) rotateX(0); }
+}
+@keyframes sikinerjaLogoShine {
+    0% { transform: translateX(-115%); }
+    100% { transform: translateX(115%); }
+}
+@keyframes sikinerjaTitleShine {
+    0% { background-position: 100% center; }
+    100% { background-position: 0% center; }
+}
+@keyframes sikinerjaSoftReveal {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    html.sikinerja-splash-active .sikinerja-splash-mark {
+        animation: sikinerjaMarkArrival 1050ms cubic-bezier(.2, .65, .3, 1) both;
+    }
+    html.sikinerja-splash-active .sikinerja-splash-mark::after {
+        animation: sikinerjaLogoShine 1120ms ease-in-out 900ms both;
+    }
+    html.sikinerja-splash-active .sikinerja-splash-logo::before {
+        animation: sikinerjaSoftReveal 800ms ease-out 350ms both;
+    }
+    html.sikinerja-splash-active .sikinerja-splash-orbit {
+        animation: sikinerjaSoftReveal 420ms ease-out 650ms both, sikinerjaSplashOrbit 1.65s linear 650ms infinite;
+    }
+    html.sikinerja-splash-active .sikinerja-splash-inner strong {
+        animation: sikinerjaSoftReveal 520ms ease-out 520ms both;
+    }
+    @supports ((background-clip: text) or (-webkit-background-clip: text)) {
+        html.sikinerja-splash-active .sikinerja-splash-inner strong {
+            background-image: linear-gradient(105deg, #18364b 36%, #249edc 48%, #89d7ff 50%, #249edc 52%, #18364b 64%);
+            background-size: 260% 100%;
+            background-position: 100% center;
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: sikinerjaSoftReveal 520ms ease-out 520ms both, sikinerjaTitleShine 1350ms ease-in-out 1050ms both;
+        }
+    }
+    html.sikinerja-splash-active .sikinerja-splash-brand {
+        animation: sikinerjaSoftReveal 420ms ease-out 720ms both;
+    }
+    html.sikinerja-splash-active .sikinerja-splash-greeting {
+        animation: sikinerjaSoftReveal 500ms ease-out 850ms both;
+    }
+    html.sikinerja-splash-active .sikinerja-splash-progress {
+        animation: sikinerjaSoftReveal 300ms ease-out 850ms both;
+    }
+    html.sikinerja-splash-active .sikinerja-splash-progress i {
+        transform-origin: left;
+        animation: sikinerjaSplashBar 2500ms cubic-bezier(.2,.6,.3,1) 850ms both;
+    }
+
+    /* No scale/bounce on ordinary navigation or buttons. */
+    :is(.team-shortcut-card, .mobile-nav-link, .pegawai-navigation-link, .sidebar-link, .sikinerja-profile-item):not(:disabled):not([aria-disabled="true"]):active {
+        filter: brightness(.96);
+    }
+}
+@media (min-width: 700px) and (min-height: 500px) {
+    .sikinerja-splash-inner { --mark-start-scale: 3.6; }
+}
+@media (max-height: 420px) {
+    .sikinerja-splash-inner { --mark-size: 86px; --mark-start-scale: 1.8; gap: 5px; transform: none; }
+    .sikinerja-splash-logo { margin-bottom: 10px; }
+    .sikinerja-splash-greeting, .sikinerja-splash-progress { margin-top: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    html.sikinerja-splash-active .sikinerja-app-splash { transition: none; }
+    .sikinerja-splash-orbit, .sikinerja-splash-progress, .sikinerja-splash-mark::after { display: none; }
+}
+@media print { .sikinerja-app-splash { display: none !important; } }

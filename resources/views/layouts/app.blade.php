@@ -4,9 +4,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#026aa7">
+    <meta name="theme-color" content="#0875ad">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    @include('components.pwa-splash-head')
 
     <title>@yield('title', 'Dashboard') - {{ config('app.name', 'SIKINERJA') }}</title>
 
@@ -78,10 +79,13 @@
             href="{{ asset('css/admin-desktop-layout.css') }}?v={{ file_exists(public_path('css/admin-desktop-layout.css')) ? md5_file(public_path('css/admin-desktop-layout.css')) : now()->timestamp }}"
             rel="stylesheet">
     @endif
+    <link rel="stylesheet" href="{{ asset('css/components/page-entrance.css') }}?v={{ filemtime(public_path('css/components/page-entrance.css')) }}">
 </head>
 
 <body data-role="{{ auth()->user()->role ?? 'guest' }}"
     class="mobile-only-mode role-{{ auth()->user()->role ?? 'guest' }} {{ in_array(auth()->user()?->role, ['kepala_bagian', 'direktur'], true) ? 'role-atasan' : '' }} {{ request()->routeIs('atasan.absensi.*', 'atasan.absensi-saya.*', 'kepala_bagian.absensi.*') ? 'desktop-atasan-attendance' : '' }}">
+    @include('components.pwa-splash')
+
 
     <script>
         (function() {
@@ -106,7 +110,7 @@
 
         @include('components.navbar')
 
-        <main class="main-content" id="mainContent">
+        <main class="main-content sikinerja-page-entrance" id="mainContent">
 
             @include('components.alerts')
 
@@ -141,7 +145,7 @@
     <script
         src="{{ asset('js/components/notification-modal.js') }}?v={{ file_exists(public_path('js/components/notification-modal.js')) ? filemtime(public_path('js/components/notification-modal.js')) : '1' }}">
     </script>
-    <script src="{{ asset('js/pwa-install.js') }}" defer></script>
+    <script src="{{ asset('js/pwa-install.js') }}?v={{ filemtime(public_path('js/pwa-install.js')) }}" defer></script>
 
     @include('components.web-push-prompt')
     <script src="{{ asset('js/web-push-settings.js') }}?v={{ filemtime(public_path('js/web-push-settings.js')) }}" defer></script>

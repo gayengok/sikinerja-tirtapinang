@@ -129,8 +129,8 @@ class AtasanAbsensiIndexTest extends TestCase
                 'keputusan' => 'terverifikasi',
                 'catatan_verifikasi' => 'Foto dan koordinat sesuai.',
             ])
-            ->assertRedirect(route('atasan.absensi.show', $absensi))
-            ->assertSessionHas('success', 'Data absensi berhasil diverifikasi.');
+            ->assertRedirect(route('atasan.absensi.index', ['bulan' => $absensi->tanggal->month, 'tahun' => $absensi->tanggal->year, 'tanggal' => $absensi->tanggal->day]))
+            ->assertSessionHas('success', fn ($message) => str_starts_with($message, 'Data absensi berhasil diverifikasi.'));
 
         $this->assertDatabaseHas('absensis', [
             'id' => $absensi->id,
@@ -147,13 +147,15 @@ class AtasanAbsensiIndexTest extends TestCase
             ])
             ->assertSessionHasErrors('catatan_verifikasi');
 
+        $this->post(route('atasan.absensi.verifikasi', $absensi), ['keputusan'=>'batalkan'])
+            ->assertRedirect(route('atasan.absensi.show', $absensi));
         $this->actingAs($atasanUser)
             ->post(route('atasan.absensi.verifikasi', $absensi), [
                 'keputusan' => 'perlu_klarifikasi',
                 'catatan_verifikasi' => 'Mohon konfirmasi lokasi presensi.',
             ])
             ->assertRedirect(route('atasan.absensi.show', $absensi))
-            ->assertSessionHas('success', 'Data absensi ditandai perlu klarifikasi.');
+            ->assertSessionHas('success', fn ($message) => str_starts_with($message, 'Data absensi ditandai perlu klarifikasi.'));
 
         $this->assertDatabaseHas('absensis', [
             'id' => $absensi->id,

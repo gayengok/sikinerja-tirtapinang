@@ -1077,7 +1077,7 @@ class AbsensiOutsideOfficeTest extends TestCase
             $this->actingAs($user)
                 ->get(route('atasan.dashboard'))
                 ->assertOk()
-                ->assertSee('Presensi Atasan')
+                ->assertSee('Presensi Anda')
                 ->assertSee(route('atasan.absensi-saya.index'), false)
                 ->assertSee('Isi Absensi');
 

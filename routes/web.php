@@ -52,6 +52,7 @@ Route::post('/login', [AuthenticatedSessionController::class, 'store'])->name('l
 
 Route::middleware('auth')->group(function () {
     Route::prefix('web-push')->name('web-push.')->middleware('throttle:30,1,web-push')->group(function () {
+        Route::post('/weather-location', [\App\Http\Controllers\WeatherLocationController::class, 'store'])->name('weather-location')->middleware('throttle:12,1');
         Route::post('/status', [\App\Http\Controllers\WebPushController::class, 'status'])->name('status');
         Route::post('/subscribe', [\App\Http\Controllers\WebPushController::class, 'subscribe'])->name('subscribe');
         Route::patch('/preference', [\App\Http\Controllers\WebPushController::class, 'preference'])->name('preference');
@@ -77,13 +78,15 @@ Route::middleware(['auth', 'role:master'])
         Route::resource('periode-penilaian', PeriodePenilaianController::class)->parameters(['periode-penilaian' => 'periodePenilaian']);
         Route::resource('master-kpi', MasterKpiController::class)->parameters(['master-kpi' => 'masterKpi']);
         Route::resource('template-laporan', TemplateLaporanController::class)->parameters(['template-laporan' => 'templateLaporan']);
+        Route::get('hari-libur/template', [\App\Http\Controllers\Master\HariLiburController::class, 'template'])->name('hari-libur.template');
+        Route::post('hari-libur/import', [\App\Http\Controllers\Master\HariLiburController::class, 'import'])->name('hari-libur.import');
         Route::resource('hari-libur', \App\Http\Controllers\Master\HariLiburController::class)
             ->only(['index', 'store', 'update', 'destroy'])->parameters(['hari-libur' => 'hariLibur']);
         Route::resource('jam-kerja', JamKerjaController::class)->parameters(['jam-kerja' => 'jamKerja']);
         Route::resource('jenis-potongan', JenisPotonganController::class)->parameters(['jenis-potongan' => 'jenisPotongan']);
     });
 
-Route::middleware(['auth', 'role:atasan'])
+Route::middleware(['auth', 'role:atasan', 'module.maintenance'])
     ->prefix('atasan')
     ->name('atasan.')
     ->group(function () {
@@ -152,7 +155,7 @@ Route::middleware(['auth', 'role:atasan'])
         });
     });
 
-Route::middleware(['auth', 'role:kepala_bagian'])
+Route::middleware(['auth', 'role:kepala_bagian', 'module.maintenance'])
     ->prefix('kepala-bagian')
     ->name('kepala_bagian.')
     ->group(function () {
@@ -228,7 +231,7 @@ Route::middleware(['auth', 'role:direktur'])
         });
     });
 
-Route::middleware(['auth', 'role:pegawai'])
+Route::middleware(['auth', 'role:pegawai', 'module.maintenance'])
     ->prefix('pegawai')
     ->name('pegawai.')
     ->group(function () {

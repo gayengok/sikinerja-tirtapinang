@@ -3,7 +3,7 @@
 @endphp
 
 @if ($role === 'pegawai')
-    <div class="mobile-bottom-nav" id="mobileBottomNav">
+    <div class="mobile-bottom-nav employee-mobile-nav" id="mobileBottomNav">
         <div class="container-fluid px-2">
             <ul class="nav nav-justified align-items-center">
                 <li class="nav-item">
@@ -21,7 +21,7 @@
                         <div class="nav-icon-wrapper">
                             <i class="fa-solid fa-file-lines"></i>
                         </div>
-                        <span>Laporan</span>
+                        <span>Laporan Harian</span>
                     </a>
                 </li>
                 <li class="nav-item">
@@ -30,7 +30,7 @@
                         <div class="nav-icon-wrapper">
                             <i class="fa-solid fa-calendar-check"></i>
                         </div>
-                        <span>Absensi</span>
+                        <span>Presensi</span>
                     </a>
                 </li>
                 <li class="nav-item">
@@ -46,28 +46,24 @@
         </div>
     </div>
 
-    {{-- BAGIAN NAV ATASAN --}}
-@elseif ($role === 'kepala_bagian')
-    <div class="mobile-bottom-nav" id="mobileBottomNav">
+@elseif (in_array($role, ['atasan', 'kepala_bagian'], true))
+    <nav class="mobile-bottom-nav team-mobile-nav" id="mobileBottomNav" aria-label="Navigasi utama">
         <div class="container-fluid px-2">
             <ul class="nav nav-justified align-items-center">
-                <li class="nav-item">
-                    <a href="{{ route('kepala_bagian.dashboard') }}"
-                        class="mobile-nav-link {{ request()->routeIs('kepala_bagian.dashboard') ? 'active' : '' }}">
-                        <div class="nav-icon-wrapper"><i class="fa-solid fa-house"></i></div>
-                        <span>Beranda</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a href="{{ route('kepala_bagian.penilaian-atasan.index') }}"
-                        class="mobile-nav-link {{ request()->routeIs('kepala_bagian.penilaian-atasan.*') ? 'active' : '' }}">
-                        <div class="nav-icon-wrapper"><i class="fa-solid fa-chart-line"></i></div>
-                        <span>Penilaian</span>
-                    </a>
-                </li>
+                @foreach (\App\Support\TeamDashboardMenu::mobileLinks(auth()->user()) as $item)
+                    @php($active = request()->routeIs($item['active']))
+                    <li class="nav-item">
+                        <a href="{{ $item['url'] }}" class="mobile-nav-link {{ $active ? 'active' : '' }}"
+                            aria-label="{{ $item['label'] ?? $item['title'] }}" title="{{ $item['label'] ?? $item['title'] }}"
+                            @if ($active) aria-current="page" @endif>
+                            <div class="nav-icon-wrapper"><i class="fa-solid {{ $item['icon'] }}" aria-hidden="true"></i></div>
+                            <span class="team-nav-label">{{ $item['compact'] ?? $item['title'] }}</span>
+                        </a>
+                    </li>
+                @endforeach
             </ul>
         </div>
-    </div>
+    </nav>
 
     @elseif ($role === 'direktur')
         <div class="mobile-bottom-nav" id="mobileBottomNav">
@@ -104,65 +100,6 @@
                 </ul>
             </div>
         </div>
-
-    {{-- BAGIAN NAV ATASAN --}}
-@elseif ($role === 'atasan')
-    <div class="mobile-bottom-nav" id="mobileBottomNav">
-        <div class="container-fluid px-2">
-            <ul class="nav nav-justified align-items-center">
-                <li class="nav-item">
-                    <a href="{{ route('atasan.dashboard') }}"
-                        class="mobile-nav-link {{ request()->routeIs('atasan.dashboard') ? 'active' : '' }}">
-                        <div class="nav-icon-wrapper">
-                            <i class="fa-solid fa-house"></i>
-                        </div>
-                        <span>Beranda</span>
-                    </a>
-                </li>
-
-                <li class="nav-item">
-                    <a href="{{ route('atasan.laporan.index') }}"
-                        class="mobile-nav-link {{ request()->routeIs('atasan.laporan.*') ? 'active' : '' }}">
-                        <div class="nav-icon-wrapper">
-                            <i class="fa-solid fa-clipboard-check"></i>
-                        </div>
-                        <span>Approval</span>
-                    </a>
-                </li>
-
-                <li class="nav-item">
-                    <a href="{{ route('atasan.absensi.index') }}"
-                        class="mobile-nav-link {{ request()->routeIs('atasan.absensi.*') ? 'active' : '' }}">
-                        <div class="nav-icon-wrapper">
-                            <i class="fa-solid fa-calendar-check"></i>
-                        </div>
-                        <span>Absen</span>
-                    </a>
-                </li>
-
-                <li class="nav-item">
-                    <a href="{{ route('atasan.pegawai.index') }}"
-                        class="mobile-nav-link {{ request()->routeIs('atasan.pegawai.*') ? 'active' : '' }}">
-                        <div class="nav-icon-wrapper">
-                            <i class="fa-solid fa-users"></i>
-                        </div>
-                        <span>Bawahan</span>
-                    </a>
-                </li>
-
-                <li class="nav-item">
-                    <a href="{{ route('atasan.hasil-penilaian.index') }}"
-                        class="mobile-nav-link {{ request()->routeIs('atasan.hasil-penilaian.*') ? 'active' : '' }}">
-                        <div class="nav-icon-wrapper">
-                            <i class="fa-solid fa-chart-pie"></i>
-                        </div>
-                        <span>Hasil</span>
-                    </a>
-                </li>
-            </ul>
-        </div>
-    </div>
-
 
     {{-- BAGIAN NAV MASTER --}}
 @elseif ($role === 'master')

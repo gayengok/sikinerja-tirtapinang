@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Http;
 
 class WeatherService
 {
-    public function card(?string $office, string $greeting): array
+    public function card(?string $office, string $greeting, ?array $locationOverride = null): array
     {
         $period = match ($greeting) {
             'Selamat pagi' => 'morning',
@@ -15,7 +15,7 @@ class WeatherService
             'Selamat sore' => 'evening',
             default => 'night',
         };
-        $officeConfig = config('weather.offices.'.($office ?? ''));
+        $officeConfig = $locationOverride ?? config('weather.offices.'.($office ?? ''));
         $fallback = [
             'period' => $period,
             'condition' => 'unknown',
@@ -53,10 +53,12 @@ class WeatherService
             $code = (int) $current['weather_code'];
             [$condition, $label] = match (true) {
                 $code === 0 => ['clear', 'Cerah'],
-                in_array($code, [1, 2, 3], true) => ['cloud', 'Berawan'],
+                in_array($code, [1, 2], true) => ['cloud', 'Cerah berawan'],
+                $code === 3 => ['cloud', 'Mendung'],
                 in_array($code, [45, 48], true) => ['fog', 'Berkabut'],
-                in_array($code, [51, 53, 55, 56, 57, 61, 66, 80], true) => ['rain', 'Hujan ringan'],
-                in_array($code, [63, 65, 67, 81, 82], true) => ['heavy-rain', 'Hujan'],
+                in_array($code, [51, 53, 55, 56, 57], true) => ['rain', 'Gerimis'],
+                in_array($code, [61, 66, 80], true) => ['rain', 'Hujan ringan'],
+                in_array($code, [63, 65, 67, 81, 82], true) => ['heavy-rain', 'Hujan deras'],
                 in_array($code, [95, 96, 99], true) => ['storm', 'Hujan petir'],
                 default => ['unknown', 'Cuaca lainnya'],
             };

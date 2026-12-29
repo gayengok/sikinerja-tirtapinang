@@ -780,3 +780,39 @@ html body nav.navbar.navbar-sikinerja .sikinerja-profile-trigger {
         transform: translateY(-3px);
     }
 }
+
+/* Match the Pegawai profile panel for both team roles; retain Bootstrap placement. */
+html body .navbar-sikinerja .navbar-user .dropdown-menu.team-profile-dropdown {
+    width: min(310px, calc(100vw - 24px)) !important;
+    padding: 12px !important;
+    border: 1px solid #e2eaf3 !important;
+    border-radius: 18px !important;
+    background: #fff !important;
+    box-shadow: 0 20px 50px rgba(19,46,74,.18) !important;
+}
+.team-profile-dropdown .sikinerja-profile-header { gap: 12px; padding: 8px; }
+.team-profile-dropdown .sikinerja-profile-avatar {
+    width: 42px; height: 42px; flex: 0 0 42px;
+    border-radius: 50%; background: #0875ad;
+    font-size: 17px;
+}
+.team-profile-dropdown .sikinerja-profile-info { gap: 4px; }
+.team-profile-dropdown .sikinerja-profile-info strong { color: #1f2a37; font-size: 13px; font-weight: 700; }
+.team-profile-dropdown .sikinerja-profile-info small { color: #7c8da2; font-size: 11px; }
+.team-profile-dropdown .sikinerja-profile-divider { margin: 10px 0; background: #e9eef5; }
+.team-profile-dropdown .sikinerja-profile-item {
+    gap: 12px; min-height: 43px; padding: 11px 12px;
+    color: #344256; font-size: 12px; font-weight: 700;
+}
+.team-profile-dropdown .sikinerja-profile-item-icon {
+    width: 18px; height: auto; flex: 0 0 18px;
+    background: transparent; border-radius: 0; color: #0875ad; font-size: 14px;
+}
+.team-profile-dropdown .sikinerja-profile-item > i:last-child { font-size: 10px; }
+.team-profile-dropdown .sikinerja-profile-item:hover,
+.team-profile-dropdown .sikinerja-profile-item.is-active { background: #eef7fd; color: #0875ad; }
+.team-profile-dropdown .sikinerja-profile-item.is-logout,
+.team-profile-dropdown .sikinerja-profile-item.is-logout .sikinerja-profile-item-icon {
+    color: #dc3545; background: transparent;
+}
+.team-profile-dropdown .sikinerja-profile-item.is-logout:hover { background: #fff1f2; }

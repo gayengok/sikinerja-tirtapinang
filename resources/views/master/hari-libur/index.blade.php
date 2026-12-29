@@ -20,9 +20,10 @@
             <p>Kelola kalender libur pegawai non-shift. Operator tetap mengikuti jadwal shift.</p>
         </div>
         @if ($siap)
+            <div class="holiday-import-actions"><button class="holiday-primary holiday-add" type="button" id="holidayImportButton"><i class="fa-solid fa-file-excel" aria-hidden="true"></i> Impor Excel</button>
             <button class="holiday-primary holiday-add" type="button" id="holidayAddButton">
                 <i class="fa-solid fa-plus" aria-hidden="true"></i> Tambah Hari Libur
-            </button>
+            </button></div>
         @endif
     </header>
 
@@ -33,6 +34,7 @@
             <div class="holiday-field">
                 <label for="holidayMonth">Bulan</label>
                 <select name="bulan" id="holidayMonth" class="form-select">
+                    <option value="0" @selected($bulan === 0)>Semua Bulan</option>
                     @foreach (range(1, 12) as $nomorBulan)
                         <option value="{{ $nomorBulan }}" @selected($bulan === $nomorBulan)>{{ $awal->copy()->month($nomorBulan)->locale('id')->translatedFormat('F') }}</option>
                     @endforeach
@@ -41,7 +43,7 @@
             <div class="holiday-field holiday-year-field">
                 <label for="holidayYear">Tahun</label>
                 <select name="tahun" id="holidayYear" class="form-select">
-                    @foreach (range(2026, 2100) as $nomorTahun)
+                    @foreach (range(1900, 2100) as $nomorTahun)
                         <option value="{{ $nomorTahun }}" @selected($tahun === $nomorTahun)>{{ $nomorTahun }}</option>
                     @endforeach
                 </select>
@@ -50,7 +52,7 @@
         </form>
 
         <div class="holiday-list-heading">
-            <span>Daftar Hari Libur · {{ $awal->locale('id')->translatedFormat('F Y') }}</span>
+            <span>Daftar Hari Libur · {{ $bulan === 0 ? 'Tahun ' . $tahun : $awal->locale('id')->translatedFormat('F Y') }}</span>
             <span class="holiday-count">{{ $liburs->where('aktif', true)->count() }} aktif / {{ $liburs->count() }} tanggal</span>
         </div>
 
@@ -110,11 +112,42 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="holiday-empty"><i class="fa-regular fa-calendar-xmark" aria-hidden="true"></i> Belum ada tanggal libur untuk bulan ini.</td></tr>
+                        <tr><td colspan="6" class="holiday-empty"><i class="fa-regular fa-calendar-xmark" aria-hidden="true"></i> Belum ada tanggal libur untuk periode ini.</td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
+
+        <dialog class="holiday-dialog" id="holidayImportDialog" aria-labelledby="holidayImportTitle">
+            <div class="holiday-dialog-header">
+                <span class="holiday-dialog-icon"><i class="fa-solid fa-file-excel"></i></span>
+                <div><h2 id="holidayImportTitle">Impor Hari Libur</h2><p>Tambahkan beberapa tanggal sekaligus menggunakan file Excel (.xlsx).</p></div>
+                <button type="button" class="holiday-dialog-close" data-import-close aria-label="Tutup"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form method="POST" action="{{ route('master.hari-libur.import') }}" enctype="multipart/form-data" class="holiday-form">
+                @csrf
+                <input type="hidden" name="tahun" value="{{ $tahun }}">
+                <div class="holiday-field holiday-wide">
+                    <a class="holiday-template-download" href="{{ route('master.hari-libur.template') }}">
+                        <span class="holiday-template-icon"><i class="fa-solid fa-file-excel" aria-hidden="true"></i></span>
+                        <span class="holiday-template-copy">
+                            <strong>Unduh Template Excel</strong>
+                            <small>Format .xlsx · dilengkapi contoh pengisian</small>
+                        </span>
+                        <span class="holiday-template-cta"><i class="fa-solid fa-download" aria-hidden="true"></i><span>Unduh</span></span>
+                    </a>
+                    <p class="holiday-template-hint">Lihat sheet <strong>Contoh Pengisian</strong>, lalu masukkan data sebenarnya pada sheet <strong>Hari Libur</strong>. Contoh tidak ikut diimpor.</p>
+                    <label for="holidayExcel">File Excel (maks. 2 MB)</label>
+                    <input type="file" id="holidayExcel" name="file" accept=".xlsx" class="form-control" required>
+                    @error('file') <span class="text-danger">{{ $message }}</span> @enderror
+                </div>
+                <p class="holiday-warning holiday-wide">Tanggal yang sudah ada dilewati. File hanya dibaca sementara dan tidak disimpan. Maksimal 1.000 baris data. Data lampau dapat memengaruhi perhitungan presensi dan cuti.</p>
+                <div class="holiday-dialog-actions holiday-wide">
+                    <button type="button" class="holiday-cancel" data-import-close>Batal</button>
+                    <button type="submit" class="holiday-primary"><i class="fa-solid fa-file-import"></i> Impor Hari Libur</button>
+                </div>
+            </form>
+        </dialog>
 
         <dialog class="holiday-dialog" id="holidayDialog" aria-labelledby="holidayDialogTitle" data-open="{{ ($formFailed || $formEdit) ? '1' : '0' }}">
             <div class="holiday-dialog-header">
@@ -143,7 +176,7 @@
 
                 <div class="holiday-field">
                     <label for="holidayDate">Tanggal libur</label>
-                    <input type="date" id="holidayDate" name="tanggal" class="form-control" min="2026-01-01" max="2100-12-31" value="{{ $formFailed ? old('tanggal') : ($formEdit?->tanggal->toDateString() ?? $defaultDate) }}" required>
+                    <input type="date" id="holidayDate" name="tanggal" class="form-control" min="1900-01-01" max="2100-12-31" value="{{ $formFailed ? old('tanggal') : ($formEdit?->tanggal->toDateString() ?? $defaultDate) }}" required>
                 </div>
                 <div class="holiday-field">
                     <label for="holidayType">Jenis libur</label>
@@ -218,6 +251,13 @@
             if (typeof filter.requestSubmit === 'function') filter.requestSubmit();
             else filter.submit();
         });
+
+        const importDialog = document.getElementById('holidayImportDialog');
+        document.getElementById('holidayImportButton')?.addEventListener('click', () => importDialog.showModal());
+        importDialog?.querySelectorAll('[data-import-close]').forEach(button => button.addEventListener('click', () => importDialog.close()));
+        @if ($errors->has('file'))
+            importDialog?.showModal();
+        @endif
 
         const dialog = document.getElementById('holidayDialog');
         const form = document.getElementById('holidayForm');

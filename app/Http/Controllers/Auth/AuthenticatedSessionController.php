@@ -58,7 +58,9 @@ class AuthenticatedSessionController extends Controller
         $request->session()->regenerate();
         \App\Http\Controllers\WebPushController::detachDevice($request, true);
 
-        return $this->redirectByRole($request->user());
+        $response = $this->redirectByRole($request->user());
+
+        return Auth::check() ? $response->with('sikinerja_splash', 'login') : $response;
     }
 
     /**
@@ -72,7 +74,8 @@ class AuthenticatedSessionController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login')->with('success', 'Anda berhasil logout.');
+        return redirect()->route('login')->with('success', 'Anda berhasil logout.')
+            ->with('sikinerja_splash', 'logout');
     }
 
     /**

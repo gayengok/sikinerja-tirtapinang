@@ -1,16 +1,5 @@
 @php
     $role = auth()->user()?->role;
-    $atasanJadwalPegawai = $role === 'atasan' ? auth()->user()?->pegawai : null;
-    $hasJadwalShiftAccess = $atasanJadwalPegawai
-        && $atasanJadwalPegawai->status === 'aktif'
-        && $atasanJadwalPegawai->jabatan?->divisi_id
-        && $atasanJadwalPegawai->bawahans()
-            ->where('status', 'aktif')
-            ->where('jenis_pegawai', 'operator')
-            ->whereHas('user', fn ($query) => $query->where('role', 'pegawai'))
-            ->whereHas('jabatan', fn ($query) => $query
-                ->where('divisi_id', $atasanJadwalPegawai->jabatan->divisi_id))
-            ->exists();
 @endphp
 
 <aside class="sidebar sikinerja-sidebar" id="sidebar">
@@ -169,28 +158,19 @@
                 </div>
             </details>
 
-        @elseif ($role === 'kepala_bagian')
+        @elseif (in_array($role, ['atasan', 'kepala_bagian'], true))
 
-            <a href="{{ route('kepala_bagian.dashboard') }}"
-                class="sidebar-link {{ request()->routeIs('kepala_bagian.dashboard') ? 'active' : '' }}">
-                <span class="sidebar-link-icon"><i class="fa-solid fa-gauge-high"></i></span>
-                <span class="sidebar-link-text">Dashboard</span>
-                @if(request()->routeIs('kepala_bagian.dashboard'))
-                    <span class="sidebar-active-indicator"></span>
-                @endif
-            </a>
-
-            <a href="{{ route('kepala_bagian.penilaian-atasan.index') }}"
-                class="sidebar-link {{ request()->routeIs('kepala_bagian.penilaian-atasan.*') ? 'active' : '' }}">
-                <span class="sidebar-link-icon"><i class="fa-solid fa-chart-line"></i></span>
-                <span class="sidebar-link-text">Penilaian</span>
-            </a>
-
-            <a href="{{ route('kepala_bagian.rekap-data.index') }}"
-                class="sidebar-link {{ request()->routeIs('kepala_bagian.rekap-data.*') ? 'active' : '' }}">
-                <span class="sidebar-link-icon"><i class="fa-solid fa-table-list"></i></span>
-                <span class="sidebar-link-text">Rekap Data</span>
-            </a>
+            @foreach (\App\Support\TeamDashboardMenu::sidebarLinks(auth()->user()) as $item)
+                @php($active = request()->routeIs($item['active']))
+                <a href="{{ $item['url'] }}"
+                    class="sidebar-link team-sidebar-link {{ $active ? 'active' : '' }}"
+                    title="{{ $item['title'] }}"
+                    @if ($active) aria-current="page" @endif>
+                    <span class="sidebar-link-icon"><i class="fa-solid {{ $item['icon'] }}" aria-hidden="true"></i></span>
+                    <span class="sidebar-link-text">{{ $item['title'] }}</span>
+                    @if ($active)<span class="sidebar-active-indicator"></span>@endif
+                </a>
+            @endforeach
 
         @elseif ($role === 'direktur')
 
@@ -213,41 +193,6 @@
                 class="sidebar-link {{ request()->routeIs('direktur.rekap-data.*') ? 'active' : '' }}">
                 <span class="sidebar-link-icon"><i class="fa-solid fa-table-list"></i></span>
                 <span class="sidebar-link-text">Rekap Data</span>
-            </a>
-
-        @elseif ($role === 'atasan')
-
-            <a href="{{ route('atasan.dashboard') }}"
-                class="sidebar-link {{ request()->routeIs('atasan.dashboard') ? 'active' : '' }}">
-                <span class="sidebar-link-icon"><i class="fa-solid fa-gauge-high"></i></span>
-                <span class="sidebar-link-text">Dashboard</span>
-                @if(request()->routeIs('atasan.dashboard'))
-                    <span class="sidebar-active-indicator"></span>
-                @endif
-            </a>
-
-            <a href="{{ route('atasan.pegawai.index') }}"
-                class="sidebar-link {{ request()->routeIs('atasan.pegawai.*') ? 'active' : '' }}">
-                <span class="sidebar-link-icon"><i class="fa-solid fa-users"></i></span>
-                <span class="sidebar-link-text">Pegawai</span>
-            </a>
-
-            <a href="{{ route('atasan.absensi.index') }}"
-                class="sidebar-link {{ request()->routeIs('atasan.absensi.*') ? 'active' : '' }}">
-                <span class="sidebar-link-icon"><i class="fa-solid fa-calendar-check"></i></span>
-                <span class="sidebar-link-text">Data Absensi</span>
-            </a>
-
-            <a href="{{ route('atasan.laporan.index') }}"
-                class="sidebar-link {{ request()->routeIs('atasan.laporan.*') ? 'active' : '' }}">
-                <span class="sidebar-link-icon"><i class="fa-solid fa-file-circle-check"></i></span>
-                <span class="sidebar-link-text">Approval</span>
-            </a>
-
-            <a href="{{ route('atasan.hasil-penilaian.index') }}"
-                class="sidebar-link {{ request()->routeIs('atasan.hasil-penilaian.*') ? 'active' : '' }}">
-                <span class="sidebar-link-icon"><i class="fa-solid fa-chart-line"></i></span>
-                <span class="sidebar-link-text">Hasil Penilaian</span>
             </a>
 
         @elseif ($role === 'pegawai')
@@ -278,19 +223,11 @@
 
         @endif
 
-        @if (in_array($role, ['pegawai', 'atasan', 'kepala_bagian'], true))
+        @if ($role === 'pegawai')
                 <a href="{{ route($role . '.cuti.index') }}" class="sidebar-link {{ request()->routeIs($role . '.cuti.*') ? 'active' : '' }}"><span class="sidebar-link-icon"><i class="fa-solid fa-calendar-days"></i></span><span class="sidebar-link-text">Cuti Saya</span></a>
         @endif
-        @if(in_array($role, ['atasan', 'kepala_bagian', 'direktur'], true))
+        @if ($role === 'direktur')
             <a href="{{ route($role . '.persetujuan-cuti.index') }}" class="sidebar-link {{ request()->routeIs($role . '.persetujuan-cuti.*') ? 'active' : '' }}"><span class="sidebar-link-icon"><i class="fa-solid fa-file-circle-check"></i></span><span class="sidebar-link-text">Persetujuan Cuti</span></a>
-        @endif
-        @if ($hasJadwalShiftAccess)
-            <a href="{{ route('atasan.jadwal-shift.index') }}"
-                class="sidebar-link {{ request()->routeIs('atasan.jadwal-shift.*') ? 'active' : '' }}"
-                @if (request()->routeIs('atasan.jadwal-shift.*')) aria-current="page" @endif>
-                <span class="sidebar-link-icon"><i class="fa-solid fa-calendar-days"></i></span>
-                <span class="sidebar-link-text">Jadwal Shift</span>
-            </a>
         @endif
     </nav>
 

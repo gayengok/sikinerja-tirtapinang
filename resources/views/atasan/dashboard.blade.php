@@ -5,6 +5,24 @@
 
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/atasan/dashboard.css') }}?v=20261119-7">
+<script>
+    // A refresh of Beranda starts at the hero, not the previous scroll position.
+    (function () {
+        if (location.hash) return;
+        const navigation = window.performance?.getEntriesByType?.('navigation')?.[0];
+        const reload = navigation
+            ? navigation.type === 'reload'
+            : window.performance?.navigation?.type === 1;
+        if (!reload) return;
+
+        if ('scrollRestoration' in history) {
+            history.scrollRestoration = 'manual';
+        }
+        document.addEventListener('DOMContentLoaded', function () {
+            window.scrollTo(0, 0);
+        }, { once: true });
+    })();
+</script>
 @endpush
 
 @section('content')
@@ -36,10 +54,10 @@
     };
     $laporanAtasanDescription = match ($statusLaporanAtasan) {
         'draft' => 'Draf laporan belum dikirim. Lanjutkan pengisian untuk mengajukannya.',
-        'diajukan' => 'Laporan sudah dikirim dan sedang menunggu verifikasi Kepala Bagian.',
-        'disetujui' => 'Laporan sudah diverifikasi dan disetujui Kepala Bagian.',
-        'ditolak' => 'Laporan perlu diperbaiki sebelum dikirim kembali ke Kepala Bagian.',
-        default => 'Isi dan ajukan laporan kegiatan Anda untuk diverifikasi Kepala Bagian.',
+        'diajukan' => 'Laporan sudah dikirim dan sedang menunggu verifikasi.',
+        'disetujui' => 'Laporan sudah diverifikasi dan disetujui.',
+        'ditolak' => 'Laporan perlu diperbaiki sebelum dikirim kembali.',
+        default => 'Isi dan ajukan laporan kegiatan harian Anda.',
     };
     $laporanAtasanActionClass = match ($statusLaporanAtasan) {
         'diajukan', 'disetujui' => 'is-report-submitted',
@@ -63,7 +81,7 @@
         ? 'Presensi masuk dan pulang hari ini sudah tercatat.'
         : (filled($presensiAtasanHariIni?->jam_masuk)
             ? 'Presensi masuk tercatat. Lengkapi dengan presensi pulang.'
-            : 'Catat kehadiran Anda dengan verifikasi lokasi dan foto.');
+            : 'Catat kehadiran harian Anda dengan verifikasi lokasi dan foto.');
 
     $routeAbsensi = \Illuminate\Support\Facades\Route::has('atasan.absensi-saya.index')
         ? route('atasan.absensi-saya.index')
@@ -71,11 +89,15 @@
             ? route('atasan.absensi.index')
             : null);
 
-    $menuCepat = [
-        ['judul' => 'Pegawai Bawahan', 'deskripsi' => 'Lihat daftar dan informasi staf.', 'icon' => 'fa-users', 'route' => 'atasan.pegawai.index'],
-        ['judul' => 'Presensi Bawahan', 'deskripsi' => 'Pantau catatan kehadiran pegawai.', 'icon' => 'fa-calendar-check', 'route' => 'atasan.absensi.index'],
-        ['judul' => 'Approval Laporan', 'deskripsi' => 'Periksa laporan yang diajukan.', 'icon' => 'fa-clipboard-check', 'route' => 'atasan.approval.index'],
-        ['judul' => 'Evaluasi Performa', 'deskripsi' => 'Lihat hasil penilaian bawahan.', 'icon' => 'fa-chart-line', 'route' => 'atasan.penilaian.index'],
+    $activities = [
+        ['url' => $routeAbsensi, 'title' => 'Presensi Anda', 'description' => $presensiAtasanDescription,
+            'icon' => 'fa-calendar-check', 'action' => $presensiAtasanLabel,
+            'state' => $presensiAtasanSelesai ? 'attendance-complete' : ''],
+        ['url' => $routeLaporan, 'title' => 'Laporan Harian', 'description' => $laporanAtasanDescription,
+            'icon' => 'fa-file-lines', 'action' => $laporanAtasanLabel,
+            'state' => match ($laporanAtasanActionClass) {
+                'is-report-submitted' => 'report-submitted', 'is-report-rejected' => 'report-rejected', default => '',
+            }],
     ];
 
     $laporanAwal = collect($grafikLaporan)->firstWhere('tanggal', $tanggalHariIni) ?? end($grafikLaporan);
@@ -99,7 +121,7 @@
 
 <div class="atasan-dashboard">
 
-    <section class="atasan-hero live-weather-hero" data-live-weather>
+    <section class="atasan-hero live-weather-hero" data-live-weather data-weather-account="{{ auth()->id() }}" data-weather-push-url="{{ route('web-push.weather-location', [], false) }}" data-weather-csrf="{{ csrf_token() }}">
  @include('components.live-weather-scene')
         <div class="atasan-hero-top">
             <div class="atasan-hero-intro">
@@ -134,53 +156,7 @@
             </div>
         </div>
 
-        <div class="atasan-hero-actions">
-            <div class="atasan-hero-actions-title">
-                <strong>
-                    <i class="fa-solid fa-bolt"></i>
-                    Aktivitas Saya
-                </strong>
-                <span>Laporan harian dan presensi pribadi</span>
-            </div>
-
-            <div class="atasan-hero-action-grid">
-                @if($routeLaporan)
-                    <a href="{{ $routeLaporan }}" class="atasan-hero-action {{ $laporanAtasanActionClass }}">
-                        <span class="atasan-hero-action-icon">
-                            <i class="fa-solid {{ $statusLaporanAtasan === 'disetujui' ? 'fa-clipboard-check' : 'fa-clipboard-question' }}"></i>
-                        </span>
-
-                        <span class="atasan-hero-action-copy">
-                            <strong>Laporan Harian ke Kepala Bagian</strong>
-                            <small>{{ $laporanAtasanDescription }}</small>
-                        </span>
-
-                        <span class="atasan-hero-action-button">
-                            {{ $laporanAtasanLabel }}
-                            <i class="fa-solid fa-arrow-right"></i>
-                        </span>
-                    </a>
-                @endif
-
-                @if($routeAbsensi)
-                    <a href="{{ $routeAbsensi }}" class="atasan-hero-action {{ $presensiAtasanSelesai ? 'is-attendance-complete' : '' }}">
-                        <span class="atasan-hero-action-icon">
-                            <i class="fa-regular fa-calendar-check"></i>
-                        </span>
-
-                        <span class="atasan-hero-action-copy">
-                            <strong>Presensi Atasan</strong>
-                            <small>{{ $presensiAtasanDescription }}</small>
-                        </span>
-
-                        <span class="atasan-hero-action-button">
-                            {{ $presensiAtasanLabel }}
-                            <i class="fa-solid fa-arrow-right"></i>
-                        </span>
-                    </a>
-                @endif
-            </div>
-        </div>
+        @include('components.team-dashboard-shortcuts', ['activities' => $activities])
     </section>
 
     <section class="atasan-period-section">
@@ -228,7 +204,7 @@
             <div>
                 <span class="atasan-kicker">OVERVIEW</span>
                 <h2>Ringkasan Kinerja Tim</h2>
-                <p>Statistik laporan dan aktivitas bawahan bulan {{ $namaBulan }}.</p>
+                <p>Statistik laporan dan aktivitas tim Anda bulan {{ $namaBulan }}.</p>
             </div>
 
             <span class="atasan-update-note">
@@ -245,7 +221,7 @@
 
                 <div class="atasan-stat-content">
                     <strong class="atasan-stat-number">{{ $jumlahBawahan }}</strong>
-                    <h3>Bawahan Langsung</h3>
+                    <h3>Anggota Tim Anda</h3>
                     <p>Jumlah pegawai dalam tim Anda.</p>
                 </div>
 
@@ -301,7 +277,7 @@
             <div class="atasan-panel-heading">
                 <div>
                     <span class="atasan-kicker">ANALISIS LAPORAN</span>
-                    <h2>Status Laporan Bawahan</h2>
+                    <h2>Status Laporan Tim Anda</h2>
                     <p>Distribusi laporan pada tanggal yang dipilih.</p>
                 </div>
 
@@ -401,7 +377,7 @@
             <div class="atasan-panel-heading">
                 <div>
                     <span class="atasan-kicker">MONITORING PRESENSI</span>
-                    <h2>Absensi Bawahan</h2>
+                    <h2>Presensi Tim Anda</h2>
                     <p>Catatan absensi selama {{ $namaBulan }}.</p>
                 </div>
 
@@ -483,35 +459,6 @@
                 Geser grafik dan pilih tanggal untuk melihat rincian. Belum tercatat bukan berarti tidak hadir.
             </div>
         </article>
-    </section>
-
-    <section class="atasan-quick-section">
-        <div class="atasan-section-title">
-            <div>
-                <span class="atasan-kicker">NAVIGASI</span>
-                <h2>Aksi Cepat Atasan</h2>
-                <p>Akses fitur pengelolaan tim.</p>
-            </div>
-        </div>
-
-        <div class="atasan-quick-grid">
-            @foreach($menuCepat as $menu)
-                @if(\Illuminate\Support\Facades\Route::has($menu['route']))
-                    <a href="{{ route($menu['route']) }}" class="atasan-quick-link">
-                        <span class="atasan-quick-icon">
-                            <i class="fa-solid {{ $menu['icon'] }}"></i>
-                        </span>
-
-                        <span class="atasan-quick-copy">
-                            <strong>{{ $menu['judul'] }}</strong>
-                            <small>{{ $menu['deskripsi'] }}</small>
-                        </span>
-
-                        <i class="fa-solid fa-chevron-right"></i>
-                    </a>
-                @endif
-            @endforeach
-        </div>
     </section>
 
 </div>
@@ -614,6 +561,25 @@ document.addEventListener('DOMContentLoaded', function () {
         indexAbsensiAktif = Math.max(0, dataAbsensi.length - 1);
     }
 
+    function geserGrafikKeTanggal(index, animate = true) {
+        const container = elemen('atasan-absensi-scroll');
+        const button = tombolTanggal[index];
+        if (!container || !button || !container.clientWidth) return;
+
+        // Only scroll the chart horizontally; scrollIntoView also moves the page.
+        const area = container.getBoundingClientRect();
+        const tab = button.getBoundingClientRect();
+        const target = container.scrollLeft + tab.left - area.left
+            - container.clientLeft - (container.clientWidth - tab.width) / 2;
+        const left = Math.max(0, Math.min(target, container.scrollWidth - container.clientWidth));
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        try {
+            container.scrollTo({ left, behavior: animate && !reduceMotion ? 'smooth' : 'instant' });
+        } catch {
+            container.scrollLeft = left;
+        }
+    }
+
     function tampilkanAbsensi(index, geser = true) {
         const data = dataAbsensi[index];
 
@@ -653,12 +619,8 @@ document.addEventListener('DOMContentLoaded', function () {
             next.disabled = index >= dataAbsensi.length - 1;
         }
 
-        if (geser && tombolTanggal[index]) {
-            tombolTanggal[index].scrollIntoView({
-                behavior: 'smooth',
-                block: 'nearest',
-                inline: 'center'
-            });
+        if (geser) {
+            geserGrafikKeTanggal(index);
         }
     }
 
@@ -683,11 +645,7 @@ document.addEventListener('DOMContentLoaded', function () {
         tampilkanAbsensi(indexAbsensiAktif, false);
 
         requestAnimationFrame(function () {
-            tombolTanggal[indexAbsensiAktif]?.scrollIntoView({
-                behavior: 'instant',
-                block: 'nearest',
-                inline: 'center'
-            });
+            geserGrafikKeTanggal(indexAbsensiAktif, false);
         });
     }
 });
@@ -698,5 +656,5 @@ document.addEventListener('DOMContentLoaded', function () {
 <link rel="stylesheet" href="{{ asset('css/live-weather.css') }}?v=1">
 @endpush
 @push('scripts')
-<script src="{{ asset('js/live-weather.js') }}?v=1" defer></script>
+<script src="{{ asset('js/live-weather.js') }}?v={{ filemtime(public_path('js/live-weather.js')) }}" defer></script>
 @endpush

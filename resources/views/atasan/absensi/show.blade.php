@@ -285,6 +285,9 @@
                         method="POST"
                         action="{{ route($routePrefix . '.absensi.verifikasi', $absensi) }}">
                         @csrf
+                        @foreach (request()->only(['search','status','page']) as $filterKey => $filterValue)
+                            @if(is_scalar($filterValue)) <input type="hidden" name="{{ $filterKey }}" value="{{ $filterValue }}"> @endif
+                        @endforeach
 
                         <label for="catatan_verifikasi">
                             Catatan pemeriksaan
@@ -338,7 +341,7 @@
 
 @push('styles')
     <link rel="stylesheet"
-        href="{{ asset('css/atasan/absensi/show.css') }}">
+        href="{{ asset('css/atasan/absensi/show.css') }}?v={{ filemtime(public_path('css/atasan/absensi/show.css')) }}">
 @endpush
 
 @push('scripts')

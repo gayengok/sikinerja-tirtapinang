@@ -24,7 +24,14 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('web-push:dispatch --reminders-only')
             ->everyMinute()
             ->timezone('Asia/Jakarta')
-            ->withoutOverlapping(15);
+            ->withoutOverlapping(5)
+            ->runInBackground();
+
+        $schedule->command('web-push:dispatch --weather-only')
+            ->everyFiveMinutes()
+            ->timezone('Asia/Jakarta')
+            ->withoutOverlapping(15)
+            ->runInBackground();
 
         $schedule->command('web-push:dispatch --deliver-only')
             ->everyTenSeconds()
@@ -40,7 +47,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->alias([
             'role' => RoleMiddleware::class,
+            'module.maintenance' => \App\Http\Middleware\ModuleMaintenance::class,
         ]);
+        // Display module maintenance before model lookups for dynamic URLs.
+        $middleware->prependToPriorityList(\Illuminate\Routing\Middleware\SubstituteBindings::class, \App\Http\Middleware\ModuleMaintenance::class);
         $middleware->trustProxies(at: '*');
     })
     ->withExceptions(function (Exceptions $exceptions): void {})->create();

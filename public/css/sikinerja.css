@@ -6835,3 +6835,16 @@ html body .sidebar .sidebar-link:hover:not(.active) i {
         font-size: 9px !important;
     }
 }
+
+/* Team navigation includes personal activities and all permitted management links. */
+@media (min-width: 768px) {
+    html body:is(.role-atasan,.role-kepala_bagian) .sidebar .team-sidebar-link {
+        min-width: 0;
+    }
+    html body:is(.role-atasan,.role-kepala_bagian):not(.sidebar-collapsed) .sidebar .team-sidebar-link .sidebar-link-text {
+        min-width: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        line-height: 1.35;
+    }
+}

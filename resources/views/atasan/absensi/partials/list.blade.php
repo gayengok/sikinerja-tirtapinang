@@ -176,7 +176,7 @@
             <div class="atasan-attendance-footer">
                 @if ($absensi)
                     <a
-                        href="{{ route($routePrefix . '.absensi.show', $absensi) }}"
+                        href="{{ route($routePrefix . '.absensi.show', ['absensi' => $absensi] + array_filter(['search' => $search ?? null, 'status' => $status ?? null, 'page' => $pegawais->currentPage() > 1 ? $pegawais->currentPage() : null])) }}"
                         class="attendance-mobile-detail-button">
                         <i class="fa-regular fa-eye"></i>
                         Lihat Detail & Verifikasi
@@ -354,7 +354,7 @@
                         @if ($absensi)
                             <a
                                 class="attendance-view-employee"
-                                href="{{ route($routePrefix . '.absensi.show', $absensi) }}"
+                                href="{{ route($routePrefix . '.absensi.show', ['absensi' => $absensi] + array_filter(['search' => $search ?? null, 'status' => $status ?? null, 'page' => $pegawais->currentPage() > 1 ? $pegawais->currentPage() : null])) }}"
                                 aria-label="Lihat detail absensi {{ $pegawai->nama }}"
                                 title="Lihat detail dan verifikasi">
                                 <i class="fa-regular fa-eye"></i>

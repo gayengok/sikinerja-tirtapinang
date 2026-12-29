@@ -47,6 +47,7 @@ class Pegawai extends Model
         'lokasi_kantor',
         'lokasi_absensi_kantor',
         'atasan_id',
+        'tanggal_lahir',
         'tanggal_masuk',
         'status',
     ];
@@ -54,6 +55,7 @@ class Pegawai extends Model
     protected function casts(): array
     {
         return [
+            'tanggal_lahir' => 'date',
             'tanggal_masuk' => 'date',
             'shift_operator' => 'integer',
             'lokasi_absensi_kantor' => 'array',

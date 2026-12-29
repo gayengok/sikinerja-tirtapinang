@@ -69,13 +69,28 @@ class TeamAttendancePushService
         $location = $outside ? 'di luar kantor' : 'di kantor';
         $name = $employee->nama;
         $time = $at->format('H:i:s');
+        $schedule = MasterJamKerja::untukPegawaiPadaTanggal($employee, Carbon::parse($workDate,'Asia/Jakarta'), $employee->jenis_pegawai === 'operator' ? $attendance->status : 'hadir');
+        $timing = '';
+        if (in_array($attendance->status,['izin','sakit','alpa'],true)) {
+            $timing = ' Status: '.ucfirst($attendance->status).'.';
+        } elseif ($schedule && $kind === 'masuk') {
+            $limit = Carbon::parse($workDate,'Asia/Jakarta')->setTimeFromTimeString($schedule->jam_masuk)->addMinutes((int)$schedule->toleransi_menit);
+            $timing = $at->gt($limit) ? ' Status: terlambat.' : ' Status: tepat waktu.';
+        } elseif ($kind === 'pulang' && $attendance->lemburSelesai()) {
+            $timing = ' Status: pulang lembur.';
+        } elseif ($schedule && $kind === 'pulang') {
+            $end = Carbon::parse($workDate,'Asia/Jakarta')->setTimeFromTimeString($schedule->jam_pulang);
+            if ($schedule->isOvernight()) $end->addDay();
+            $timing = $at->lt($end) ? ' Status: pulang lebih awal.' : ' Status: pulang sesuai jadwal.';
+        }
+
         $this->push->enqueue(
             $reviewer,
             "team-attendance:{$attendance->id}:{$kind}",
             'team_attendance',
             $workDate,
             'Presensi '.$kind.' bawahan',
-            "{$name} telah melakukan absen {$kind} {$location} pada {$date} pukul {$time} WIB. Jangan lupa verifikasi.",
+            "{$name} telah melakukan absen {$kind} {$location} pada {$date} pukul {$time} WIB.{$timing} Jangan lupa verifikasi.",
             route($this->visibility->routePrefix($reviewer).'.absensi.show', $attendance, false),
             $at->copy()->addHours(6),
             $attendance->id,

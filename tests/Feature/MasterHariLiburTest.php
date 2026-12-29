@@ -127,15 +127,15 @@ class MasterHariLiburTest extends TestCase
         ));
     }
 
-    public function test_year_filter_and_holiday_input_are_limited_to_2026_through_2100(): void
+    public function test_year_filter_and_holiday_input_are_limited_to_1900_through_2100(): void
     {
         $this->actingAs($this->account('master'));
         $this->get(route('master.hari-libur.index', ['bulan' => 1, 'tahun' => 2026]))
-            ->assertOk()->assertSee('value="2026"', false)->assertSee('value="2100"', false)
-            ->assertDontSee('value="2025"', false);
-        $this->getJson(route('master.hari-libur.index', ['bulan' => 1, 'tahun' => 2025]))
+            ->assertOk()->assertSee('value="1900"', false)->assertSee('value="2100"', false)
+            ->assertSee('value="2025"', false);
+        $this->getJson(route('master.hari-libur.index', ['bulan' => 1, 'tahun' => 1899]))
             ->assertUnprocessable()->assertJsonValidationErrors('tahun');
-        $this->post(route('master.hari-libur.store'), array_replace($this->data(), ['tanggal' => '2025-12-31']))
+        $this->post(route('master.hari-libur.store'), array_replace($this->data(), ['tanggal' => '1899-12-31']))
             ->assertSessionHasErrors('tanggal');
         $this->post(route('master.hari-libur.store'), array_replace($this->data(), ['tanggal' => '2101-01-01']))
             ->assertSessionHasErrors('tanggal');
@@ -152,4 +152,64 @@ class MasterHariLiburTest extends TestCase
         $this->assertNotNull(HariLibur::detail('2027-01-02')); // Saturday
         $this->assertNotNull(HariLibur::detail('2027-01-03')); // Sunday
     }
+    public function test_excel_template_has_blank_import_sheet_and_separate_examples(): void
+    {
+        $book = app(\App\Services\HariLiburExcelService::class)->templateWorkbook();
+        $file = tempnam(sys_get_temp_dir(), 'holiday-template');
+        try {
+            $this->assertSame('Hari Libur', $book->getSheet(0)->getTitle());
+            $this->assertSame('tanggal', $book->getSheet(0)->getCell('A1')->getValue());
+            $this->assertNull($book->getSheet(0)->getCell('A2')->getValue());
+            $example = $book->getSheetByName('Contoh Pengisian');
+            $this->assertNotNull($example);
+            $this->assertSame('nasional', $example->getCell('B2')->getValue());
+            $this->assertSame('daerah', $example->getCell('B3')->getValue());
+            $this->assertSame('cuti_bersama', $example->getCell('B4')->getValue());
+            $this->assertSame(0, (int) $example->getCell('F4')->getValue());
+            $this->assertNotNull($book->getSheetByName('Petunjuk'));
+
+            (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book))->save($file);
+            $this->actingAs($this->account('master'));
+            $upload = new \Illuminate\Http\UploadedFile($file, 'template-hari-libur.xlsx',
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+            $this->post(route('master.hari-libur.import'), ['file' => $upload, 'tahun' => 2027])
+                ->assertSessionHasErrors('file');
+            $this->assertDatabaseCount('master_hari_liburs', 0);
+
+            $this->get(route('master.hari-libur.index'))
+                ->assertOk()->assertSee('Unduh Template Excel')->assertSee('Contoh Pengisian');
+        } finally {
+            $book->disconnectWorksheets();
+            @unlink($file);
+        }
+    }
+
+    public function test_excel_import_skips_existing_dates_and_lists_full_year(): void
+    {
+        $this->actingAs($this->account('master'));
+        MasterHariLibur::create($this->data());
+        $book = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $book->getActiveSheet()->fromArray([
+            ['tanggal', 'jenis', 'keterangan', 'sumber', 'tautan_sumber', 'aktif'],
+            ['2027-01-04', 'nasional', 'Tidak boleh menimpa', 'Dokumen', null, 1],
+            ['2027-11-20', 'daerah', 'Libur baru', 'Dokumen', null, 1],
+        ]);
+        $file = tempnam(sys_get_temp_dir(), 'holiday');
+        try {
+            (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book))->save($file);
+            $upload = new \Illuminate\Http\UploadedFile($file, 'hari-libur.xlsx',
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+            $this->post(route('master.hari-libur.import'), ['file' => $upload, 'tahun' => 2027])
+                ->assertSessionHasNoErrors()
+                ->assertRedirect(route('master.hari-libur.index', ['bulan' => 0, 'tahun' => 2027]));
+            $this->assertDatabaseHas('master_hari_liburs', ['tanggal' => '2027-01-04', 'keterangan' => 'Simulasi libur daerah']);
+            $this->assertDatabaseHas('master_hari_liburs', ['tanggal' => '2027-11-20', 'keterangan' => 'Libur baru']);
+            $this->get(route('master.hari-libur.index', ['bulan' => 0, 'tahun' => 2027]))
+                ->assertOk()->assertSee('Simulasi libur daerah')->assertSee('Libur baru');
+        } finally {
+            $book->disconnectWorksheets();
+            @unlink($file);
+        }
+    }
+
 }

@@ -10,42 +10,47 @@ use Illuminate\Support\Facades\Cache;
 
 class AdditionalPushReminderService
 {
-    public function generate(Carbon $now): void
+    public function generate(Carbon $now, bool $weatherOnly = false): void
     {
         $now = $now->copy()->timezone('Asia/Jakarta');
         $clock = $now->format('H:i');
-        $weatherSlot = ['06:05'=>'pagi','12:05'=>'siang','15:35'=>'sore'][$clock] ?? null;
-        $checkWeather = $weatherSlot || ((int)$now->minute % 5 === 0 && $now->hour >= 6 && $now->hour < 19);
+        $weatherPolicy = app(NotificationPolicy::class);
+        $weatherSlot = in_array($clock,$weatherPolicy->times('weather'),true) ? ($now->hour<11?'pagi':($now->hour<15?'siang':'sore')) : null;
+        $checkWeather = $weatherOnly && ($weatherSlot || ((int)$now->minute % 5 === 0 && $now->hour >= 6 && $now->hour < 19));
+        if ($weatherOnly && ! $checkWeather) return;
         User::query()->where('web_push_enabled', true)
             ->whereIn('role', ['pegawai','atasan','kepala_bagian'])
             ->whereIn('id', WebPushSubscription::query()->select('user_id'))
             ->whereHas('pegawai', fn($q) => $q->where('status','aktif'))
-            ->with('pegawai')->chunkById(100, function($users) use ($now,$clock,$weatherSlot,$checkWeather) {
+            ->with('pegawai')->chunkById(100, function($users) use ($now,$clock,$weatherSlot,$checkWeather,$weatherOnly) {
                 foreach ($users as $user) {
                     $p = $user->pegawai;
                     $url = route(WebPushService::attendanceRoute($user).'.index', [], false);
                     $push = app(WebPushService::class);
                     $day = $now->toDateString();
-                    if ($checkWeather && $p->lokasi_kantor) {
+                    $gps=Cache::get('weather-location:'.$user->id);
+                    if ($checkWeather && ($gps || $p->lokasi_kantor) && app(NotificationPolicy::class)->allows($user,'weather')) {
                         $office = $p->lokasi_kantor;
-                        $card = app(WeatherService::class)->card($office, 'Selamat '.($weatherSlot ?? 'siang'));
+                        $card = app(WeatherService::class)->card($office, 'Selamat '.($weatherSlot ?? 'siang'),$gps);
                         if ($card['condition'] !== 'unknown') {
-                            $key = 'push-weather-state:'.$user->id.':'.$office;
+                            $key = 'push-weather-state:'.$user->id;
+                            $source = hash('sha256', $gps ? $gps['latitude'].','.$gps['longitude'] : (string)$office);
                             $previous = Cache::get($key);
+                            if (($previous['source'] ?? null) !== $source) $previous = null;
                             $changed = $previous && $previous['condition'] !== $card['condition'];
                             $severe = in_array($card['condition'], ['storm','heavy-rain'], true);
                             if ($weatherSlot || ($changed && ($severe || $now->timestamp - $previous['sent'] >= 1800))) {
-                                $event = $weatherSlot ? 'slot:'.$weatherSlot : 'change:'.$now->format('Hi');
+                                $event = $weatherSlot ? 'slot:'.$clock : 'change:'.$now->format('Hi');
                                 $push->enqueue($user, 'weather:'.$day.':'.$event, 'weather', $day,
                                     $weatherSlot ? 'Cuaca '.$weatherSlot : 'Perubahan cuaca',
-                                    $card['location'].': '.$card['label'].', '.$card['temperature'].'°C. '.$card['message'], $url, $now->copy()->addMinutes(15));
-                                Cache::put($key, ['condition'=>$card['condition'],'sent'=>$now->timestamp], 86400);
+                                    $card['location'].': '.$card['label'].', '.$card['temperature'].'°C. '.app(NotificationPolicy::class)->message('weather',[$card['message'], in_array($card['condition'],['rain','heavy-rain','storm'],true) ? 'Jaga keselamatan dan tetap semangat.' : 'Semoga hari ini berjalan lancar!']), $url, $now->copy()->addMinutes(15));
+                                Cache::put($key, ['condition'=>$card['condition'],'sent'=>$now->timestamp,'source'=>$source], $gps ? 7200 : 86400);
                             } elseif (!$previous) {
-                                Cache::put($key, ['condition'=>$card['condition'],'sent'=>0], 86400);
+                                Cache::put($key, ['condition'=>$card['condition'],'sent'=>0,'source'=>$source], $gps ? 7200 : 86400);
                             }
                         }
                     }
-                    if ($p->jenis_pegawai !== 'operator') continue;
+                    if ($weatherOnly || $p->jenis_pegawai !== 'operator') continue;
                     foreach ([$now->copy()->startOfDay(),$now->copy()->addDay()->startOfDay()] as $date) {
                         $d = $date->toDateString();
                         if (app(PresensiCutiService::class)->tanggalDisetujui($p->id,$d,$d)) continue;

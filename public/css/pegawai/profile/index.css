@@ -655,3 +655,33 @@
         font-size: 13px;
     }
 }
+
+/* Native date controls can exceed their container's width on iOS Safari. */
+.profile-page .profile-input-wrap input.profile-birthday-input {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    flex: 1 1 0;
+    padding-right: 15px;
+    -webkit-appearance: none;
+    appearance: none;
+    text-align: left;
+}
+
+.profile-page .profile-input-wrap input.profile-birthday-input::-webkit-date-and-time-value {
+    min-height: 1.2em;
+    margin: 0;
+    text-align: left;
+}
+
+.profile-page .profile-input-wrap input.profile-birthday-input::-webkit-datetime-edit {
+    padding: 0;
+}
+
+@media (max-width: 767.98px) {
+    .profile-page .profile-input-wrap input.profile-birthday-input {
+        font-size: 16px;
+    }
+}

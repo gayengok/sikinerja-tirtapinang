@@ -1,0 +1,1 @@
+@include('errors.animated', ['code' => 404, 'heading' => 'Sepertinya Kita Salah Arah', 'description' => 'Hmm, halaman yang Anda cari belum berhasil ditemukan. Mungkin halaman tersebut telah dipindahkan atau tidak lagi tersedia.'])

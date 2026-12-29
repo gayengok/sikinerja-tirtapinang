@@ -3,7 +3,7 @@
 @section('title', 'Profil Saya')
 
 @push('styles')
-    <link rel="stylesheet" href="{{ asset('css/pegawai/profile/index.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/pegawai/profile/index.css') }}?v={{ md5_file(public_path('css/pegawai/profile/index.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/pegawai/profile/avatar-autosave.css') }}">
 
     <style>
@@ -353,9 +353,9 @@
                 <label for="tanggal_lahir">Tanggal Lahir</label>
 
                 <div class="profile-input-wrap">
-                    <input type="date" name="tanggal_lahir" id="tanggal_lahir"
+                    <input type="date" class="profile-birthday-input" name="tanggal_lahir" id="tanggal_lahir"
                         value="{{ old('tanggal_lahir', $pegawai->tanggal_lahir?->format('Y-m-d')) }}"
-                        max="{{ now()->toDateString() }}" autocomplete="bday" style="padding-right: 15px">
+                        max="{{ now()->toDateString() }}" autocomplete="bday">
                 </div>
                 @error('tanggal_lahir')
                     <div class="text-danger small">{{ $message }}</div>

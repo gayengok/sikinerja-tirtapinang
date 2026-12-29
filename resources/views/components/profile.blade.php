@@ -4,7 +4,7 @@
 @section('title', 'Profil Saya')
 
 @push('styles')
-    <link href="{{ asset('css/profile/index.css') }}?v={{ file_exists(public_path('css/profile/index.css')) ? filemtime(public_path('css/profile/index.css')) : '1' }}" rel="stylesheet">
+    <link href="{{ asset('css/profile/index.css') }}?v={{ file_exists(public_path('css/profile/index.css')) ? md5_file(public_path('css/profile/index.css')) : '1' }}" rel="stylesheet">
 
     <style>
         .account-signature-content {
@@ -479,9 +479,9 @@
                     <div class="account-profile-form-group">
                         <label for="profileBirthday">Tanggal Lahir</label>
                         <div class="account-profile-input-wrap">
-                            <input type="date" name="tanggal_lahir" id="profileBirthday"
+                            <input type="date" class="profile-birthday-input" name="tanggal_lahir" id="profileBirthday"
                                 value="{{ old('tanggal_lahir', $pegawai->tanggal_lahir?->format('Y-m-d')) }}"
-                                max="{{ now()->toDateString() }}" autocomplete="bday" style="padding-right: 17px">
+                                max="{{ now()->toDateString() }}" autocomplete="bday">
                         </div>
                         @error('tanggal_lahir')
                             <small class="account-profile-error">{{ $message }}</small>

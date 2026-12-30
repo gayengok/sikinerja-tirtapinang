@@ -170,7 +170,7 @@ class AbsensiController extends Controller
         }
         $attendanceCalendarMonth = $waktuSekarang->copy()->startOfMonth();
 
-        $attendanceCalendar = in_array($request->user()->role, ['atasan', 'kepala_bagian'], true)
+        $attendanceCalendar = in_array($request->user()->role, ['atasan', 'kepala_bagian', 'direktur'], true)
             ? $pegawai->absensis()
             ->whereBetween('tanggal', [
                 $attendanceCalendarMonth->toDateString(),
@@ -581,6 +581,7 @@ class AbsensiController extends Controller
         return match ($request->user()->role) {
             'atasan' => 'atasan.absensi-saya',
             'kepala_bagian' => 'kepala_bagian.absensi-saya',
+            'direktur' => 'direktur.absensi-saya',
             default => 'pegawai.absensi',
         };
     }
@@ -590,6 +591,7 @@ class AbsensiController extends Controller
         return match ($request->user()->role) {
             'atasan' => 'Atasan',
             'kepala_bagian' => 'Kepala Bagian',
+            'direktur' => 'Direktur',
             default => 'Pegawai',
         };
     }
@@ -599,6 +601,7 @@ class AbsensiController extends Controller
         return match ($request->user()->role) {
             'atasan' => 'atasan.dashboard',
             'kepala_bagian' => 'kepala_bagian.dashboard',
+            'direktur' => 'direktur.dashboard',
             default => 'pegawai.dashboard',
         };
     }

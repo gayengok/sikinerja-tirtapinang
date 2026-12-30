@@ -73,7 +73,7 @@
                             <b>{{ $message }}</b>
                         @enderror
                     </div>
-                </div><small class="master-kpi-total">Total bobot seluruh KPI per jabatan wajib tepat 100% saat perhitungan.</small>
+                </div><small class="master-kpi-total">Total bobot KPI per jabatan harus tepat 60% atau 100%; bobot dinormalisasi sebelum porsi KPI 60% diterapkan.</small>
 
                 <div class="master-kpi-create-two">
                     <div class="master-kpi-create-field"><label for="arah_capaian">Arah Capaian</label>

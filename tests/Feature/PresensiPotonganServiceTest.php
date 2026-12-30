@@ -36,6 +36,7 @@ class PresensiPotonganServiceTest extends TestCase
                 'jam_masuk' => '08:10:00',
                 'jam_pulang' => '15:30:00',
                 'status' => 'hadir',
+                'status_verifikasi' => 'terverifikasi',
             ]);
             $service = app(PresensiPotonganService::class);
             $service->syncForPegawai($pegawai, $periode);
@@ -47,14 +48,12 @@ class PresensiPotonganServiceTest extends TestCase
                 ->get()
                 ->keyBy(fn (PresensiPotongan $potongan) => $potongan->jenisPotongan->nama_potongan);
 
-            $this->assertCount(3, $potongans);
-            $this->assertSame(1, $potongans['Terlambat Ringan']->jumlah_kejadian);
-            $this->assertEquals(1, (float) $potongans['Terlambat Ringan']->persen_potongan);
+            $this->assertCount(2, $potongans);
+            $this->assertSame(1, $potongans['Terlambat Sedang']->jumlah_kejadian);
+            $this->assertEquals(1, (float) $potongans['Terlambat Sedang']->persen_potongan);
             $this->assertSame(1, $potongans['Pulang Sebelum Waktu (Ringan)']->jumlah_kejadian);
             $this->assertEquals(1, (float) $potongans['Pulang Sebelum Waktu (Ringan)']->persen_potongan);
-            $this->assertSame(1, $potongans['Tanpa Keterangan']->jumlah_kejadian);
-            $this->assertEquals(5, (float) $potongans['Tanpa Keterangan']->persen_potongan);
-            $this->assertEquals(7, (float) $potongans->sum('persen_potongan'));
+            $this->assertEquals(2, (float) $potongans->sum('persen_potongan'));
         } finally {
             Carbon::setTestNow();
         }
@@ -71,6 +70,7 @@ class PresensiPotonganServiceTest extends TestCase
                 'pegawai_id' => $pegawai->id,
                 'tanggal' => '2026-09-28',
                 'status' => 'hadir',
+                'status_verifikasi' => 'terverifikasi',
             ]);
 
             app(PresensiPotonganService::class)->syncForPegawai($pegawai, $periode);
@@ -82,13 +82,13 @@ class PresensiPotonganServiceTest extends TestCase
 
             $this->assertSame('Tidak Absen', $potongan->jenisPotongan->nama_potongan);
             $this->assertSame(2, $potongan->jumlah_kejadian);
-            $this->assertEquals(2, (float) $potongan->persen_potongan);
+            $this->assertEquals(4, (float) $potongan->persen_potongan);
         } finally {
             Carbon::setTestNow();
         }
     }
 
-    public function test_it_accepts_legacy_alpa_rule_when_tanpa_keterangan_is_not_configured_yet(): void
+    public function test_only_a_verified_alpa_is_counted_with_the_legacy_alpa_rule(): void
     {
         Carbon::setTestNow('2026-09-29 17:00:00');
 
@@ -97,6 +97,12 @@ class PresensiPotonganServiceTest extends TestCase
             $this->createSchedule($pegawai);
             MasterJenisPotongan::where('nama_potongan', 'Tanpa Keterangan')
                 ->update(['nama_potongan' => 'Alpa']);
+            Absensi::create([
+                'pegawai_id' => $pegawai->id,
+                'tanggal' => '2026-09-28',
+                'status' => 'alpa',
+                'status_verifikasi' => 'terverifikasi',
+            ]);
 
             app(PresensiPotonganService::class)->syncForPegawai($pegawai, $periode);
 
@@ -108,6 +114,39 @@ class PresensiPotonganServiceTest extends TestCase
             $this->assertSame('Alpa', $potongan->jenisPotongan->nama_potongan);
             $this->assertSame(1, $potongan->jumlah_kejadian);
             $this->assertEquals(5, (float) $potongan->persen_potongan);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_unverified_alpa_is_ignored_until_the_supervisor_verifies_it(): void
+    {
+        Carbon::setTestNow('2026-09-29 17:00:00');
+
+        try {
+            [$pegawai, $periode] = $this->createPayrollData('2026-09-28', '2026-09-28');
+            $this->createSchedule($pegawai);
+            $absensi = Absensi::create([
+                'pegawai_id' => $pegawai->id,
+                'tanggal' => '2026-09-28',
+                'status' => 'alpa',
+            ]);
+            $service = app(PresensiPotonganService::class);
+
+            $service->syncForPegawai($pegawai, $periode);
+            $this->assertDatabaseMissing('presensi_potongans', [
+                'pegawai_id' => $pegawai->id,
+                'periode_id' => $periode->id,
+            ]);
+
+            $absensi->update(['status_verifikasi' => 'terverifikasi']);
+            $service->syncForPegawai($pegawai, $periode);
+
+            $this->assertDatabaseHas('presensi_potongans', [
+                'pegawai_id' => $pegawai->id,
+                'periode_id' => $periode->id,
+                'jumlah_kejadian' => 1,
+            ]);
         } finally {
             Carbon::setTestNow();
         }
@@ -126,6 +165,7 @@ class PresensiPotonganServiceTest extends TestCase
                 'jam_masuk' => '08:11:00',
                 'jam_pulang' => '15:29:00',
                 'status' => 'hadir',
+                'status_verifikasi' => 'terverifikasi',
             ]);
             Absensi::create([
                 'pegawai_id' => $pegawai->id,
@@ -133,11 +173,13 @@ class PresensiPotonganServiceTest extends TestCase
                 'jam_masuk' => '08:21:00',
                 'jam_pulang' => '16:00:00',
                 'status' => 'hadir',
+                'status_verifikasi' => 'terverifikasi',
             ]);
             Absensi::create([
                 'pegawai_id' => $pegawai->id,
                 'tanggal' => '2026-09-30',
                 'status' => 'izin',
+                'status_verifikasi' => 'terverifikasi',
             ]);
 
             app(PresensiPotonganService::class)->syncForPegawai($pegawai, $periode);
@@ -148,9 +190,9 @@ class PresensiPotonganServiceTest extends TestCase
                 ->get()
                 ->keyBy(fn (PresensiPotongan $potongan) => $potongan->jenisPotongan->nama_potongan);
 
-            $this->assertCount(3, $potongans);
-            $this->assertEquals(2, (float) $potongans['Terlambat Sedang']->persen_potongan);
-            $this->assertEquals(5, (float) $potongans['Terlambat Berat']->persen_potongan);
+            $this->assertCount(2, $potongans);
+            $this->assertSame(2, $potongans['Terlambat Berat']->jumlah_kejadian);
+            $this->assertEquals(2, (float) $potongans['Terlambat Berat']->persen_potongan);
             $this->assertEquals(5, (float) $potongans['Pulang Sebelum Waktu (Berat)']->persen_potongan);
         } finally {
             Carbon::setTestNow();
@@ -169,11 +211,13 @@ class PresensiPotonganServiceTest extends TestCase
                 'tanggal' => '2026-09-28',
                 'jam_masuk' => '08:10:00',
                 'status' => 'hadir',
+                'status_verifikasi' => 'terverifikasi',
             ]);
             Absensi::create([
                 'pegawai_id' => $pegawai->id,
                 'tanggal' => '2026-09-29',
                 'status' => 'hadir',
+                'status_verifikasi' => 'terverifikasi',
             ]);
 
             app(PresensiPotonganService::class)->syncForPegawai($pegawai, $periode);
@@ -185,16 +229,16 @@ class PresensiPotonganServiceTest extends TestCase
                 ->keyBy(fn (PresensiPotongan $potongan) => $potongan->jenisPotongan->nama_potongan);
 
             $this->assertSame(3, $potongans['Tidak Absen']->jumlah_kejadian);
-            $this->assertEquals(3, (float) $potongans['Tidak Absen']->persen_potongan);
-            $this->assertEquals(1, (float) $potongans['Terlambat Ringan']->persen_potongan);
-            $this->assertEquals(5, (float) $potongans['Tanpa Keterangan']->persen_potongan);
-            $this->assertEquals(9, (float) $potongans->sum('persen_potongan'));
+            $this->assertEquals(6, (float) $potongans['Tidak Absen']->persen_potongan);
+            $this->assertEquals(1, (float) $potongans['Terlambat Sedang']->persen_potongan);
+            $this->assertSame(2, $potongans->count());
+            $this->assertEquals(7, (float) $potongans->sum('persen_potongan'));
         } finally {
             Carbon::setTestNow();
         }
     }
 
-    public function test_operator_missing_attendance_waits_for_their_configured_overnight_shift_to_end(): void
+    public function test_missing_attendance_is_not_counted_as_an_alpa_for_operator(): void
     {
         Carbon::setTestNow('2026-09-28 23:30:00');
 
@@ -222,10 +266,9 @@ class PresensiPotonganServiceTest extends TestCase
             Carbon::setTestNow('2026-09-29 08:00:00');
             $service->syncForPegawai($pegawai, $periode);
 
-            $this->assertDatabaseHas('presensi_potongans', [
+            $this->assertDatabaseMissing('presensi_potongans', [
                 'pegawai_id' => $pegawai->id,
                 'periode_id' => $periode->id,
-                'jumlah_kejadian' => 1,
             ]);
         } finally {
             Carbon::setTestNow();

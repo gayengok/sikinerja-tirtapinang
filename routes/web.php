@@ -31,6 +31,7 @@ use App\Http\Controllers\Pegawai\JadwalShiftSayaController;
 use App\Http\Controllers\Pegawai\LaporanHarianController;
 use App\Http\Controllers\Pegawai\PegawaiNotificationController;
 use App\Http\Controllers\Pegawai\ProfileController;
+use App\Http\Controllers\Pegawai\RiwayatPenilaianController;
 use Illuminate\Support\Facades\Route;
 
 
@@ -91,6 +92,8 @@ Route::middleware(['auth', 'role:atasan', 'module.maintenance'])
     ->name('atasan.')
     ->group(function () {
         Route::get('dashboard', [DashboardAtasanController::class, 'index'])->name('dashboard');
+        Route::get('riwayat-penilaian', [RiwayatPenilaianController::class, 'index'])->name('riwayat-penilaian.index');
+        Route::get('riwayat-penilaian/{hasilPenilaian}', [RiwayatPenilaianController::class, 'show'])->name('riwayat-penilaian.show');
         Route::prefix('jadwal-shift')->name('jadwal-shift.')->group(function () {
             Route::get('/', [JadwalShiftController::class, 'index'])->name('index');
             Route::post('/', [JadwalShiftController::class, 'store'])->name('store');
@@ -160,6 +163,8 @@ Route::middleware(['auth', 'role:kepala_bagian', 'module.maintenance'])
     ->name('kepala_bagian.')
     ->group(function () {
         Route::get('dashboard', [DashboardKepalaBagianController::class, 'index'])->name('dashboard');
+        Route::get('riwayat-penilaian', [RiwayatPenilaianController::class, 'index'])->name('riwayat-penilaian.index');
+        Route::get('riwayat-penilaian/{hasilPenilaian}', [RiwayatPenilaianController::class, 'show'])->name('riwayat-penilaian.show');
         Route::get('pegawai', [PegawaiTimController::class, 'index'])->name('pegawai.index');
         Route::get('absensi', [AbsensiAtasanController::class, 'index'])->name('absensi.index');
         Route::get('rekap-data/pdf', [RekapDataController::class, 'downloadPdf'])->name('rekap-data.pdf');
@@ -207,6 +212,24 @@ Route::middleware(['auth', 'role:direktur'])
     ->name('direktur.')
     ->group(function () {
         Route::get('dashboard', [DashboardDirekturController::class, 'index'])->name('dashboard');
+        Route::get('riwayat-penilaian', [RiwayatPenilaianController::class, 'index'])->name('riwayat-penilaian.index');
+        Route::get('riwayat-penilaian/{hasilPenilaian}', [RiwayatPenilaianController::class, 'show'])->name('riwayat-penilaian.show');
+        Route::prefix('laporan-harian')->name('laporan-harian.')->group(function () {
+            Route::get('/create', [LaporanHarianController::class, 'create'])->name('create');
+            Route::post('/', [LaporanHarianController::class, 'store'])->name('store');
+            Route::get('/{laporanHarian}/image', [LaporanHarianController::class, 'image'])->name('image');
+            Route::get('/{laporanHarian}', [LaporanHarianController::class, 'show'])->name('show');
+            Route::get('/{laporanHarian}/edit', [LaporanHarianController::class, 'edit'])->name('edit');
+            Route::put('/{laporanHarian}', [LaporanHarianController::class, 'update'])->name('update');
+            Route::delete('/{laporanHarian}', [LaporanHarianController::class, 'destroy'])->name('destroy');
+            Route::post('/{laporanHarian}/ajukan', [LaporanHarianController::class, 'ajukan'])->name('ajukan');
+        });
+        Route::prefix('absensi-saya')->name('absensi-saya.')->group(function () {
+            Route::get('/', [AbsensiController::class, 'index'])->name('index');
+            Route::post('/', [AbsensiController::class, 'store'])->name('store');
+            Route::get('/kalender-kerja', [AbsensiController::class, 'kalender'])->name('kalender-kerja');
+            Route::get('/{absensi}', [AbsensiController::class, 'show'])->name('show');
+        });
         Route::get('absensi', [AbsensiAtasanController::class, 'index'])->name('absensi.index');
         Route::get('absensi/{absensi}/foto', [AbsensiAtasanController::class, 'foto'])->name('absensi.foto');
         Route::post('absensi/{absensi}/verifikasi', [AbsensiAtasanController::class, 'verifikasi'])->name('absensi.verifikasi');
@@ -238,6 +261,10 @@ Route::middleware(['auth', 'role:pegawai', 'module.maintenance'])
 
         Route::get('dashboard', [DashboardPegawaiController::class, 'index'])
             ->name('dashboard');
+        Route::get('riwayat-penilaian', [RiwayatPenilaianController::class, 'index'])
+            ->name('riwayat-penilaian.index');
+        Route::get('riwayat-penilaian/{hasilPenilaian}', [RiwayatPenilaianController::class, 'show'])
+            ->name('riwayat-penilaian.show');
 
         Route::get('jadwal-shift-saya', [JadwalShiftSayaController::class, 'index'])
             ->name('jadwal-shift-saya.index');

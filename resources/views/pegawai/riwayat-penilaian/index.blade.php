@@ -4,8 +4,8 @@
 
 @section('content')
     @php
-        $currentResult = $hasilPenilaians->first();
-        $statusLabel = fn ($status) => $status === 'dikirim' ? 'Dikirim' : 'Draft';
+        $routePrefix = $routePrefix ?? 'pegawai';
+        $statusLabel = fn ($hasil) => $hasil->periode?->status === 'final' ? 'Final' : 'Sementara';
         $predicateClass = fn ($predikat) => match ($predikat) {
             'Istimewa' => 'assessment-excellent',
             'Baik' => 'assessment-good',
@@ -24,6 +24,21 @@
             </div>
         </div>
 
+        @if (!$currentResult && $calculationIssues !== [])
+            <section class="assessment-current-card">
+                <div class="assessment-current-top"><span><i class="fa-solid fa-circle-info"></i> TUKIN PERIODE INI</span><b>Belum tersedia</b></div>
+                <div class="assessment-current-details">
+                    <div><span>Base Tukin Jabatan (Tukin Penuh)</span><strong>{{ $baseTukin > 0 ? 'Rp ' . number_format($baseTukin, 0, ',', '.') : 'Belum diisi' }}</strong></div>
+                    <div><span>Tukin diterima</span><strong>Belum tersedia</strong></div>
+                </div>
+                <ul>
+                    @foreach ($calculationIssues as $issue)
+                        <li>{{ $issue }}</li>
+                    @endforeach
+                </ul>
+            </section>
+        @endif
+
         <div class="assessment-filter-tabs" aria-label="Filter periode">
             <span class="active">Tahun {{ now()->year }}</span>
             <span>Tahun {{ now()->year - 1 }}</span>
@@ -35,13 +50,13 @@
             <section class="assessment-current-card">
                 <div class="assessment-current-top">
                     <span><i class="fa-solid fa-circle"></i> PENILAIAN TERBARU</span>
-                    <b>{{ $statusLabel($currentResult->status) }}</b>
+                    <b>{{ $statusLabel($currentResult) }}</b>
                 </div>
                 <div class="assessment-current-main">
                     <div>
                         <span>{{ $currentResult->periode->nama_periode ?? 'Periode Penilaian' }}</span>
                         <strong>Rp {{ number_format($currentResult->tukin_neto ?? 0, 0, ',', '.') }}</strong>
-                        <small>Tunjangan Kinerja Bersih</small>
+                        <small>Tukin diterima</small>
                     </div>
                     <div class="assessment-score">
                         <span>Nilai Akhir</span>
@@ -50,16 +65,17 @@
                     </div>
                 </div>
                 <div class="assessment-current-details">
+                    <div><span>Base Tukin Jabatan (Tukin Penuh)</span><strong>{{ $currentResult->base_tukin_digunakan !== null ? 'Rp ' . number_format($currentResult->base_tukin_digunakan, 0, ',', '.') : 'Belum tersedia' }}</strong></div>
                     <div><span>Tunjangan KPI</span><strong>{{ $currentResult->tunjangan_kpi !== null ? 'Rp ' . number_format($currentResult->tunjangan_kpi, 0, ',', '.') : 'Rincian lama tidak tersedia' }}</strong></div>
                     <div><span>Tunjangan Disiplin</span><strong>{{ $currentResult->tunjangan_disiplin !== null ? 'Rp ' . number_format($currentResult->tunjangan_disiplin, 0, ',', '.') : 'Rincian lama tidak tersedia' }}</strong></div>
                     <div><span>Potongan Disiplin</span><strong>{{ number_format((float) ($currentResult->total_potongan_presensi ?? 0), 2) }}% · {{ $currentResult->potongan_disiplin_nominal !== null ? 'Rp ' . number_format($currentResult->potongan_disiplin_nominal, 0, ',', '.') : 'Rincian nominal lama tidak tersedia' }}</strong></div>
-                    @if (($currentResult->hari_kerja_payroll ?? 0) > 0)
-                        <div><span>Prorata laporan</span><strong>{{ $currentResult->jumlah_laporan_disetujui }}/{{ $currentResult->hari_kerja_payroll }} hari · {{ number_format((float) $currentResult->persentase_prorata_tukin, 2, ',', '.') }}%</strong></div>
+                    @if (($currentResult->jumlah_laporan_disetujui ?? 0) > 0)
+                        <div><span>Laporan disetujui</span><strong>{{ $currentResult->jumlah_laporan_disetujui }} hari</strong></div>
                     @endif
                 </div>
                 <div class="assessment-current-footer">
                     <span><i class="fa-regular fa-calendar"></i> {{ $currentResult->periode->nama_periode ?? '-' }}</span>
-                    <a href="{{ route('pegawai.riwayat-penilaian.show', $currentResult) }}">Lihat detail <i class="fa-solid fa-arrow-right"></i></a>
+                    <a href="{{ route($routePrefix . '.riwayat-penilaian.show', $currentResult) }}">Lihat detail <i class="fa-solid fa-arrow-right"></i></a>
                 </div>
             </section>
         @endif
@@ -84,18 +100,19 @@
                     </div>
                     <div class="assessment-card-tags">
                         <span class="{{ $predicateClass($hasil->predikat) }}">{{ $hasil->predikat ?? '-' }}</span>
-                        <span class="assessment-status-{{ $hasil->status }}">{{ $statusLabel($hasil->status) }}</span>
+                        <span class="assessment-status-{{ $hasil->status }}">{{ $statusLabel($hasil) }}</span>
                     </div>
                     <div class="assessment-money-row">
                         <div><span>Tunjangan KPI</span><strong>{{ $hasil->tunjangan_kpi !== null ? 'Rp ' . number_format($hasil->tunjangan_kpi, 0, ',', '.') : 'Rincian lama tidak tersedia' }}</strong></div>
                         <div><span>Tunjangan Disiplin</span><strong>{{ $hasil->tunjangan_disiplin !== null ? 'Rp ' . number_format($hasil->tunjangan_disiplin, 0, ',', '.') : 'Rincian lama tidak tersedia' }}</strong></div>
                         <div><span>Potongan Disiplin</span><strong class="deduction">{{ $hasil->potongan_disiplin_nominal !== null ? '-Rp ' . number_format($hasil->potongan_disiplin_nominal, 0, ',', '.') : 'Rincian nominal lama tidak tersedia' }}</strong></div>
-                        @if (($hasil->hari_kerja_payroll ?? 0) > 0)
-                            <div><span>Prorata laporan</span><strong>{{ $hasil->jumlah_laporan_disetujui }}/{{ $hasil->hari_kerja_payroll }} hari · {{ number_format((float) $hasil->persentase_prorata_tukin, 2, ',', '.') }}%</strong></div>
+                        @if (($hasil->jumlah_laporan_disetujui ?? 0) > 0)
+                            <div><span>Laporan disetujui</span><strong>{{ $hasil->jumlah_laporan_disetujui }} hari</strong></div>
                         @endif
-                        <div><span>Total Tukin</span><strong>Rp {{ number_format($hasil->tukin_neto ?? 0, 0, ',', '.') }}</strong></div>
+                        <div><span>Base Tukin Jabatan (Tukin Penuh)</span><strong>{{ $hasil->base_tukin_digunakan !== null ? 'Rp ' . number_format($hasil->base_tukin_digunakan, 0, ',', '.') : 'Belum tersedia' }}</strong></div>
+                        <div><span>Tukin diterima</span><strong>Rp {{ number_format($hasil->tukin_neto ?? 0, 0, ',', '.') }}</strong></div>
                     </div>
-                    <a href="{{ route('pegawai.riwayat-penilaian.show', $hasil) }}" class="assessment-detail-button">
+                    <a href="{{ route($routePrefix . '.riwayat-penilaian.show', $hasil) }}" class="assessment-detail-button">
                         <i class="fa-regular fa-eye"></i> Lihat Rincian Nilai & Tukin
                     </a>
                 </article>

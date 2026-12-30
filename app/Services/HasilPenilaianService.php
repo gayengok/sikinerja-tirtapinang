@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\HasilPenilaian;
+use App\Models\Absensi;
 use App\Models\LaporanHarian;
 use App\Models\MasterKpi;
 use App\Models\Pegawai;
@@ -78,7 +79,7 @@ class HasilPenilaianService
 
         $hariKerjaPayroll = $this->presensiPotonganService
             ->scheduledWorkdaysInPayrollMonths($pegawai, $periode);
-        $blockers = $this->calculationBlockers($pegawai, $periode, $masterKpis, $hariKerjaPayroll);
+        $blockers = $this->calculationBlockers($pegawai, $periode, $masterKpis);
         if ($blockers !== []) {
             return null;
         }
@@ -111,8 +112,12 @@ class HasilPenilaianService
         }
 
         $skorKpi = TukinCalculator::weightedKpiScore($capaianPerKpi);
+        $totalBobotKpi = array_sum(array_map(
+            fn (array $indicator) => (float) $indicator['weight'],
+            $capaianPerKpi
+        ));
         $skorKpiMaksimum = round(array_sum(array_map(
-            fn (array $indicator) => (float) $indicator['weight'] * (float) $indicator['cap'] / 100,
+            fn (array $indicator) => (float) $indicator['weight'] / $totalBobotKpi * (float) $indicator['cap'],
             $capaianPerKpi
         )), 2);
         $predikat = TukinCalculator::predicate($skorKpi);
@@ -131,11 +136,24 @@ class HasilPenilaianService
             $totalPotonganPersen
         );
         $jumlahLaporanDisetujui = $this->approvedReportDays($pegawai, $periode);
-        $allowances = TukinCalculator::prorateAllowances(
-            $allowances,
-            $jumlahLaporanDisetujui,
-            $hariKerjaPayroll
-        );
+        if ($hariKerjaPayroll > 0) {
+            $allowances = TukinCalculator::prorateAllowances(
+                $allowances,
+                $jumlahLaporanDisetujui,
+                $hariKerjaPayroll
+            );
+        } else {
+            foreach ([
+                'tunjangan_kpi',
+                'tunjangan_disiplin',
+                'potongan_disiplin_nominal',
+                'tukin_bruto',
+                'tukin_neto',
+            ] as $amount) {
+                $allowances[$amount] = 0.0;
+            }
+            $allowances['persentase_prorata_tukin'] = 0.0;
+        }
 
         return DB::transaction(function () use (
             $pegawai,
@@ -184,16 +202,46 @@ class HasilPenilaianService
     public function calculationBlockers(
         Pegawai $pegawai,
         PeriodePenilaian $periode,
-        ?Collection $masterKpis = null,
-        ?int $hariKerjaPayroll = null
+        ?Collection $masterKpis = null
     ): array {
         $masterKpis ??= MasterKpi::where('jabatan_id', $pegawai->jabatan_id)->orderBy('urutan')->get();
         $issues = [];
 
         if ($masterKpis->isEmpty()) {
             $issues[] = 'Master KPI untuk jabatan ini belum tersedia.';
-        } elseif (round((float) $masterKpis->sum('bobot'), 2) !== 100.0) {
-            $issues[] = 'Total bobot KPI harus tepat 100%.';
+        } elseif (! in_array(round((float) $masterKpis->sum('bobot'), 2), [60.0, 100.0], true)) {
+            $issues[] = 'Total bobot KPI harus tepat 60% atau 100% per jabatan.';
+        }
+
+        $pegawai->loadMissing(['jabatan', 'user']);
+        $directorHasNoVerifier = $pegawai->user?->role === 'direktur';
+        if ((float) ($pegawai->jabatan?->base_tukin ?? 0) <= 0) {
+            $issues[] = 'Tukin Penuh untuk jabatan ini belum diisi.';
+        }
+
+        $laporanMenunggu = LaporanHarian::query()
+            ->where('pegawai_id', $pegawai->id)
+            ->where('status', 'diajukan')
+            ->whereBetween('tanggal', [$periode->tanggal_mulai, $periode->tanggal_selesai])
+            ->count();
+        if ($laporanMenunggu > 0) {
+            $issues[] = $directorHasNoVerifier
+                ? "{$laporanMenunggu} laporan Direktur belum diverifikasi karena verifikator belum ditetapkan."
+                : "{$laporanMenunggu} laporan masih menunggu verifikasi atasan.";
+        }
+
+        $absensiMenunggu = Absensi::query()
+            ->where('pegawai_id', $pegawai->id)
+            ->whereBetween('tanggal', [$periode->tanggal_mulai, $periode->tanggal_selesai])
+            ->where(function ($query) {
+                $query->whereNull('status_verifikasi')
+                    ->orWhere('status_verifikasi', '!=', 'terverifikasi');
+            })
+            ->count();
+        if ($absensiMenunggu > 0) {
+            $issues[] = $directorHasNoVerifier
+                ? "{$absensiMenunggu} data absensi Direktur belum diverifikasi karena verifikator belum ditetapkan."
+                : "{$absensiMenunggu} data absensi masih menunggu verifikasi.";
         }
 
         $assessments = PenilaianKpi::where('pegawai_id', $pegawai->id)
@@ -212,12 +260,6 @@ class HasilPenilaianService
         if ($missingSchedules !== []) {
             $issues[] = 'Master Jam Kerja belum tersedia untuk data absensi pada tanggal: '
                 . implode(', ', $missingSchedules) . '.';
-        }
-
-        $hariKerjaPayroll ??= $this->presensiPotonganService
-            ->scheduledWorkdaysInPayrollMonths($pegawai, $periode);
-        if ($hariKerjaPayroll < 1) {
-            $issues[] = 'Tidak ada hari kerja terjadwal pada bulan payroll untuk pembagi Tukin harian.';
         }
 
         return $issues;
@@ -264,6 +306,25 @@ class HasilPenilaianService
 
         foreach ($masterKpis as $masterKpi) {
             if (! array_key_exists($masterKpi->id, $realisasiPerKpi)) {
+                $penilaian = PenilaianKpi::query()
+                    ->where('pegawai_id', $pegawai->id)
+                    ->where('periode_id', $periode->id)
+                    ->where('master_kpi_id', $masterKpi->id)
+                    ->first();
+
+                if (
+                    $penilaian
+                    && $penilaian->realisasi_otomatis !== null
+                    && (float) $penilaian->realisasi_final === (float) $penilaian->realisasi_otomatis
+                ) {
+                    $penilaian->update([
+                        'realisasi_otomatis' => null,
+                        'realisasi_final' => null,
+                        'persen_capaian' => null,
+                        'skor' => null,
+                    ]);
+                }
+
                 continue;
             }
 

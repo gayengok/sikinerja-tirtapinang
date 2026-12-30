@@ -8,9 +8,7 @@
         $assessmentRoutePrefix = $assessmentRoutePrefix ?? 'kepala_bagian.penilaian-atasan';
         $targetLabel = $targetLabel ?? 'Atasan';
         $periodeId = $periode?->id;
-        $statusTunjangan = $hasilTunjangan?->status === 'dikirim'
-            ? 'Menunggu Verifikasi Final'
-            : 'Draft / Meninjau Ulang';
+        $statusTunjangan = $periode?->status === 'final' ? 'Final' : 'Sementara';
         $nilaiAkhir = max(0, (float) ($hasilTunjangan?->nilai_akhir ?? 0));
         $hasNewCalculation = $hasNewCalculation ?? false;
         $tukinBruto = (float) ($hasilTunjangan?->tukin_bruto ?? 0);
@@ -226,7 +224,7 @@
             @if ($hasilTunjangan)
                 <div class="kepala-kpi-result-money-content">
                     <div class="kepala-kpi-result-money-row">
-                        <span>Base Tukin Jabatan</span>
+                        <span>Base Tukin Jabatan (Tukin Penuh)</span>
                         <strong>
                             Rp {{ number_format((float) $baseTukin, 0, ',', '.') }}
                         </strong>
@@ -310,11 +308,10 @@
 
                     <div class="kepala-kpi-result-net">
                         <div>
-                            <small>TUKIN NETO DITERIMA</small>
+                            <small>TUKIN DITERIMA</small>
                             <span>
                                 @if (($hasilTunjangan->hari_kerja_payroll ?? 0) > 0)
-                                    Prorata {{ $hasilTunjangan->jumlah_laporan_disetujui }}/{{ $hasilTunjangan->hari_kerja_payroll }}
-                                    hari kerja ({{ number_format((float) $hasilTunjangan->persentase_prorata_tukin, 2, ',', '.') }}%)
+                                    {{ $hasilTunjangan->jumlah_laporan_disetujui }} hari laporan disetujui
                                 @else
                                     Jumlah tunjangan setelah potongan presensi
                                 @endif
@@ -341,9 +338,19 @@
                     <div>
                         <strong>Hasil tunjangan belum tersedia</strong>
                         <p>
-                            Hasil Tukin akan muncul setelah penilaian KPI
-                            dan absensi pegawai tersedia.
+                            Base Tukin Jabatan (Tukin Penuh):
+                            {{ $baseTukin > 0 ? 'Rp ' . number_format($baseTukin, 0, ',', '.') : 'Belum diisi' }}
                         </p>
+                        <p>Tukin diterima belum tersedia sampai data penilaian dan verifikasi lengkap.</p>
+                        @if (!empty($calculationIssues))
+                            <ul>
+                                @foreach ($calculationIssues as $issue)
+                                    <li>{{ $issue }}</li>
+                                @endforeach
+                            </ul>
+                        @elseif ($periode?->status === 'final')
+                            <p>Periode final tidak dihitung ulang otomatis.</p>
+                        @endif
                     </div>
                 </div>
             @endif

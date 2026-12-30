@@ -4,7 +4,7 @@
 @section('title', 'Profil Saya')
 
 @push('styles')
-    <link href="{{ asset('css/profile/index.css') }}?v={{ file_exists(public_path('css/profile/index.css')) ? filemtime(public_path('css/profile/index.css')) : '1' }}" rel="stylesheet">
+    <link href="{{ asset('css/profile/index.css') }}?v={{ file_exists(public_path('css/profile/index.css')) ? md5_file(public_path('css/profile/index.css')) : '1' }}" rel="stylesheet">
 
     <style>
         .account-signature-content {
@@ -215,13 +215,13 @@
     @php
         $roleLabel = match ($user->role) {
             'master' => 'Admin',
-            'atasan' => 'Atasan',
+            'atasan' => 'Kepala Seksi',
             'kepala_bagian' => 'Kepala Bagian',
             'direktur' => 'Direktur',
             default => 'Pengguna',
         };
 
-        $nama = $user->name ?: 'Pengguna';
+        $nama = $pegawai?->nama ?: $user->name ?: 'Pengguna';
         $inisial = mb_strtoupper(mb_substr($nama, 0, 1));
 
         $jabatan = data_get($pegawai, 'jabatan.nama_jabatan')
@@ -243,16 +243,7 @@
                 ->translatedFormat('d F Y')
             : '-';
 
-        $masaKerja = $tanggalMasuk
-            ? \Illuminate\Support\Carbon::parse($tanggalMasuk)
-                ->locale('id')
-                ->diffForHumans(
-                    \Illuminate\Support\Carbon::now(),
-                    \Carbon\CarbonInterface::DIFF_ABSOLUTE,
-                    false,
-                    3
-                )
-            : '-';
+        $masaKerja = $pegawai?->masaKerjaLabel() ?? '-';
 
         $status = data_get($pegawai, 'status') ?? 'Aktif';
 
@@ -273,19 +264,13 @@
 
             <div class="account-profile-photo-wrap">
 
-                <div class="account-profile-photo">
-                    @if ($foto)
-                        <img src="{{ $foto }}" alt="Foto profil {{ $nama }}">
-                    @else
-                        <span>{{ $inisial }}</span>
-                    @endif
-                </div>
+                <x-person-avatar :pegawai="$pegawai" :user="$user" :initial="$inisial" avatar-class="account-profile-photo" :account="true" />
 
                 @if ($bolehUbahFoto)
                     <button
                         type="button"
                         class="account-profile-camera"
-                        id="profilePhotoButton"
+                        data-photo-open
                         aria-label="Ubah foto profil"
                         title="Ubah foto profil"
                     >
@@ -295,24 +280,21 @@
 
             </div>
 
-            <div class="account-profile-name-row">
-                <h1>{{ $nama }}</h1>
-                <span class="account-profile-role">{{ $roleLabel }}</span>
-            </div>
-
-            <h2>{{ $jabatan }}</h2>
-
+            <div class="account-profile-name-row"><h1>{{ $nama }}</h1></div>
+            <h2 class="profile-position">
+                {{ $jabatan }}
+                @if(in_array($pegawai?->status_kepegawaian, ['tetap', 'kontrak'], true))
+                    <small class="profile-employment-badge">{{ $pegawai->status_kepegawaian === 'tetap' ? 'Pegawai' : 'Kontrak' }}</small>
+                @endif
+            </h2>
             <p>{{ $divisi }} &bull; PDAM Tirta Pinang</p>
+            <p class="profile-nip">NIP: {{ $nip ?: '-' }}</p>
 
             <div class="account-profile-badges">
 
-                <span class="account-profile-status">
+                <span class="account-profile-status {{ strtolower($status) === 'aktif' ? '' : 'is-inactive' }}">
                     <i class="fa-solid fa-circle"></i>
                     {{ ucfirst($status) }}
-                </span>
-
-                <span class="account-profile-meta">
-                    NIP: {{ $nip ?: '-' }}
                 </span>
 
                 <span class="account-profile-meta">
@@ -322,6 +304,9 @@
             </div>
 
         </section>
+        @if($bolehUbahFoto)
+            <x-profile-photo-editor :url="route('profile.photo.update', [], false)" field="foto" />
+        @endif
 
         <section class="account-profile-card">
 
@@ -365,7 +350,7 @@
 
                 <div class="account-profile-detail">
 
-                    <span>Status Pegawai</span>
+                    <span>Status Akun</span>
 
                     <strong class="{{ strtolower($status) === 'aktif' ? 'account-profile-active' : '' }}">
                         <i class="fa-solid fa-circle"></i>
@@ -374,6 +359,14 @@
 
                 </div>
 
+                <div class="account-profile-detail">
+                    <span>Tipe Kerja</span>
+                    <strong>{{ $pegawai?->workTypeLabel() ?? '-' }}</strong>
+                </div>
+                <div class="account-profile-detail">
+                    <span>Jenis Pegawai</span>
+                    <strong>{{ $pegawai?->employmentLabel() ?? '-' }}</strong>
+                </div>
                 <div class="account-profile-detail">
                     <span>Atasan Langsung</span>
                     <strong>{{ $atasan }}</strong>
@@ -403,7 +396,7 @@
 
                     <div>
                         <h3>Informasi Akun</h3>
-                        <p>Kelola identitas akun dan kata sandi Anda</p>
+                        <p>Kelola identitas dan biodata diri Anda</p>
                     </div>
 
                 </div>
@@ -482,6 +475,20 @@
 
                 </div>
 
+                @if ($pegawai)
+                    <div class="account-profile-form-group">
+                        <label for="profileBirthday">Tanggal Lahir</label>
+                        <div class="account-profile-input-wrap">
+                            <input type="date" class="profile-birthday-input" name="tanggal_lahir" id="profileBirthday"
+                                value="{{ old('tanggal_lahir', $pegawai->tanggal_lahir?->format('Y-m-d')) }}"
+                                max="{{ now()->toDateString() }}" autocomplete="bday">
+                        </div>
+                        @error('tanggal_lahir')
+                            <small class="account-profile-error">{{ $message }}</small>
+                        @enderror
+                    </div>
+                @endif
+
                 <div class="account-profile-form-group">
 
                     <label for="profileEmail">
@@ -512,10 +519,32 @@
 
                 </div>
 
+                <button type="submit" class="account-profile-save">
+                    <i class="fa-solid fa-floppy-disk"></i>
+                    Simpan Biodata
+                </button>
+            </form>
+        </section>
+
+        <section class="account-profile-card">
+            <div class="account-profile-card-heading">
+                <div class="account-profile-card-heading-left">
+                    <span class="account-profile-heading-icon"><i class="fa-solid fa-lock"></i></span>
+                    <div>
+                        <h3>Keamanan Akun</h3>
+                        <p>Ubah kata sandi untuk melindungi akun Anda</p>
+                    </div>
+                </div>
+            </div>
+            <form method="POST" action="{{ route('profile.update') }}" class="account-profile-form">
+                @csrf
+                @method('PUT')
+                <input type="hidden" name="profile_section" value="password">
+
                 <div class="account-profile-form-group">
 
                     <label for="profilePassword">
-                        Password Baru
+                        Kata Sandi Baru
                     </label>
 
                     <div class="account-profile-input-wrap">
@@ -524,8 +553,8 @@
                             type="password"
                             name="password"
                             id="profilePassword"
-                            placeholder="Kosongkan jika tidak ingin mengubah"
-                            autocomplete="new-password"
+                            placeholder="Masukkan kata sandi baru"
+                            autocomplete="new-password" required
                         >
 
                         <button
@@ -550,7 +579,7 @@
                 <div class="account-profile-form-group">
 
                     <label for="profilePasswordConfirmation">
-                        Konfirmasi Password Baru
+                        Konfirmasi Kata Sandi Baru
                     </label>
 
                     <div class="account-profile-input-wrap">
@@ -559,8 +588,8 @@
                             type="password"
                             name="password_confirmation"
                             id="profilePasswordConfirmation"
-                            placeholder="Ketik ulang password baru..."
-                            autocomplete="new-password"
+                            placeholder="Ketik ulang kata sandi baru"
+                            autocomplete="new-password" required
                         >
 
                         <button
@@ -578,7 +607,7 @@
 
                 <button type="submit" class="account-profile-save">
                     <i class="fa-solid fa-floppy-disk"></i>
-                    Simpan
+                    Simpan Kata Sandi
                 </button>
 
             </form>
@@ -764,34 +793,6 @@
 
         @endif
 
-        @if ($bolehUbahFoto)
-
-            <form
-                method="POST"
-                action="{{ route('profile.photo.update') }}"
-                enctype="multipart/form-data"
-                id="profilePhotoForm"
-                hidden
-            >
-                @csrf
-
-                <input
-                    type="file"
-                    name="foto"
-                    id="profilePhotoInput"
-                    accept="image/jpeg,image/png,image/webp"
-                >
-
-            </form>
-
-        @endif
-
-        @error('foto')
-            <div class="alert alert-danger mt-3">
-                {{ $message }}
-            </div>
-        @enderror
-
         @include('components.web-push-settings')
 
     </div>
@@ -801,38 +802,6 @@
 <script src="{{ asset('js/signature-pad.js') }}" defer></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-
-            const photoButton = document.getElementById('profilePhotoButton');
-            const photoInput = document.getElementById('profilePhotoInput');
-            const photoForm = document.getElementById('profilePhotoForm');
-
-            photoButton?.addEventListener('click', function () {
-                photoInput?.click();
-            });
-
-            photoInput?.addEventListener('change', function () {
-
-                const file = this.files[0];
-
-                if (!file) {
-                    return;
-                }
-
-                if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-                    alert('Foto harus JPG, PNG, atau WebP.');
-                    this.value = '';
-                    return;
-                }
-
-                if (file.size > 2 * 1024 * 1024) {
-                    alert('Ukuran foto maksimal 2 MB.');
-                    this.value = '';
-                    return;
-                }
-
-                photoForm?.requestSubmit();
-
-            });
 
             document.querySelectorAll('.account-profile-password-toggle').forEach(function (button) {
 

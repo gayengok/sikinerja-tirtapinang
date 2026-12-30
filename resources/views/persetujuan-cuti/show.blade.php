@@ -1780,17 +1780,6 @@
         )
         ->implode('');
 
-    $foto = $item->pegawai?->foto_profil;
-
-    $fotoUrl = null;
-
-    if (is_string($foto) && trim($foto) !== '') {
-        $foto = ltrim(trim($foto), '/');
-
-        $fotoUrl = str_starts_with($foto, 'storage/')
-            ? asset($foto)
-            : asset('storage/' . $foto);
-    }
 
     $mulai = $item->tanggal_mulai->copy()->locale('id');
 
@@ -2013,17 +2002,7 @@
         </div>
 
         <div class="cad-profile">
-            <div class="cad-avatar">
-                {{ $inisial ?: 'P' }}
-
-                @if($fotoUrl)
-                    <img
-                        src="{{ $fotoUrl }}"
-                        alt=""
-                        id="cadProfileImage"
-                    >
-                @endif
-            </div>
+            <x-person-avatar :pegawai="$item->pegawai" avatar-class="cad-avatar" />
 
             <div class="cad-profile-info">
                 <h2 class="cad-profile-name">

@@ -77,7 +77,10 @@ class AbsensiOutsideOfficeTest extends TestCase
                     ->assertDontSee('Presensi tidak diperlukan dan dinonaktifkan otomatis.');
                 $this->post(route('pegawai.absensi.store'), $payload())
                     ->assertSessionHas('success', 'Presensi berhasil disimpan.');
-                $this->assertDatabaseHas('absensis', ['pegawai_id' => $pegawai->id, 'tanggal' => $date, 'status' => 'shift_1']);
+                $record = $pegawai->absensis()->whereDate('tanggal', $date)->sole();
+                $this->assertSame($date, $record->tanggal->toDateString());
+                $this->assertSame('shift_1', $record->status);
+                $this->assertSame('08:00:00', $record->jam_masuk);
             }
 
             $now = Carbon::parse('2027-01-05 08:00:00', 'Asia/Jakarta');
@@ -88,7 +91,7 @@ class AbsensiOutsideOfficeTest extends TestCase
             $this->get(route('pegawai.absensi.index'))->assertOk()->assertSee('Tidak ada shift hari ini.');
             $this->post(route('pegawai.absensi.store'), $payload())
                 ->assertSessionHas('error', 'Tidak ada shift hari ini.');
-            $this->assertDatabaseMissing('absensis', ['pegawai_id' => $pegawai->id, 'tanggal' => '2027-01-05']);
+            $this->assertFalse($pegawai->absensis()->whereDate('tanggal', '2027-01-05')->exists());
             $this->assertSame(2, app(\App\Services\JadwalShiftOperatorService::class)
                 ->jumlahHariKerja($pegawai, Carbon::parse('2027-01-01'), Carbon::parse('2027-01-31')));
         } finally {
@@ -310,7 +313,8 @@ class AbsensiOutsideOfficeTest extends TestCase
             $exitUrl = route('atasan.absensi.foto', ['absensi' => $saved, 'jenis' => 'pulang']);
             $this->actingAs($reviewerUser)->get(route('atasan.absensi.show', $saved))
                 ->assertOk()->assertSee('Bekerja Normal')->assertSee('Bekerja Di Luar')
-                ->assertSee('Lihat foto masuk')->assertSee('Lihat foto pulang');
+                ->assertSee('Bukti Foto Masuk')->assertSee('Bukti Foto Pulang')
+                ->assertSee($entryUrl)->assertSee($exitUrl);
             $entryResponse = $this->get($entryUrl)->assertOk();
             $exitResponse = $this->get($exitUrl)->assertOk();
             $this->assertSame(realpath(Storage::disk('public')->path($entryPhoto)), $entryResponse->baseResponse->getFile()->getRealPath());
@@ -419,16 +423,22 @@ class AbsensiOutsideOfficeTest extends TestCase
         Storage::fake('public');
         [$user, $pegawai] = $this->createPegawai();
 
-        $this->actingAs($user)
-            ->from(route('pegawai.absensi.index'))
-            ->post(route('pegawai.absensi.store'), array_merge($this->attendancePayload('masuk'), [
-                'latitude' => -2.124654,
-                'longitude' => 106.144073,
-            ]))
-            ->assertRedirect(route('pegawai.absensi.index'))
-            ->assertSessionHas('error', 'Presensi ditolak. Penempatan kantor Anda adalah Kantor PDAM Kota Pangkal Pinang; absensi hanya dapat dilakukan di kantor tersebut.');
+        $this->travelTo(Carbon::parse('2027-01-06 08:00:00', 'Asia/Jakarta'));
 
-        $this->assertDatabaseMissing('absensis', ['pegawai_id' => $pegawai->id]);
+        try {
+            $this->actingAs($user)
+                ->from(route('pegawai.absensi.index'))
+                ->post(route('pegawai.absensi.store'), array_merge($this->attendancePayload('masuk'), [
+                    'latitude' => -2.124654,
+                    'longitude' => 106.144073,
+                ]))
+                ->assertRedirect(route('pegawai.absensi.index'))
+                ->assertSessionHas('error', 'Presensi ditolak. Lokasi absensi pegawai hanya di: Kantor PDAM Kota Pangkal Pinang.');
+
+            $this->assertDatabaseMissing('absensis', ['pegawai_id' => $pegawai->id]);
+        } finally {
+            $this->travelBack();
+        }
     }
 
     public function test_kolong_bacang_pegawai_cannot_attend_at_kantor_pdam_kota(): void
@@ -436,13 +446,19 @@ class AbsensiOutsideOfficeTest extends TestCase
         Storage::fake('public');
         [$user, $pegawai] = $this->createPegawai(Pegawai::LOKASI_KANTOR_KOLONG_BACANG);
 
-        $this->actingAs($user)
-            ->from(route('pegawai.absensi.index'))
-            ->post(route('pegawai.absensi.store'), $this->attendancePayload('masuk'))
-            ->assertRedirect(route('pegawai.absensi.index'))
-            ->assertSessionHas('error', 'Presensi ditolak. Penempatan kantor Anda adalah Kantor Bacang; absensi hanya dapat dilakukan di kantor tersebut.');
+        $this->travelTo(Carbon::parse('2027-01-06 08:00:00', 'Asia/Jakarta'));
 
-        $this->assertDatabaseMissing('absensis', ['pegawai_id' => $pegawai->id]);
+        try {
+            $this->actingAs($user)
+                ->from(route('pegawai.absensi.index'))
+                ->post(route('pegawai.absensi.store'), $this->attendancePayload('masuk'))
+                ->assertRedirect(route('pegawai.absensi.index'))
+                ->assertSessionHas('error', 'Presensi ditolak. Lokasi absensi pegawai hanya di: Kantor Bacang.');
+
+            $this->assertDatabaseMissing('absensis', ['pegawai_id' => $pegawai->id]);
+        } finally {
+            $this->travelBack();
+        }
     }
 
     public function test_regular_attendance_is_rejected_outside_office(): void
@@ -477,7 +493,7 @@ class AbsensiOutsideOfficeTest extends TestCase
                 ->assertSee('<fieldset class="manual-disabled" disabled>', false);
 
             $this->actingAs($user)
-                ->post(route('pegawai.absensi.store'))
+                ->post(route('pegawai.absensi.store'), $this->attendancePayload('masuk'))
                 ->assertRedirect(route('pegawai.absensi.index'))
                 ->assertSessionHas('error', 'Presensi tidak tersedia pada hari libur akhir pekan (Sabtu).');
 
@@ -631,13 +647,15 @@ class AbsensiOutsideOfficeTest extends TestCase
         $this->actingAs($user)->get(route('pegawai.absensi.index'))
             ->assertOk()
             ->assertSee('data-account-avatar-image', false)
-            ->assertDontSee('src="/storage/foto-profil/avatar-uji.webp"', false);
+            ->assertDontSee('/foto-profil/pegawai/'.$pegawai->id.'?', false);
 
         $pegawai->update(['foto_profil' => 'foto-profil/avatar-uji.webp']);
 
-        $this->get(route('pegawai.absensi.index'))
+        // A fresh HTTP request hydrates a fresh authenticated user; the test
+        // otherwise retains the old in-memory employee relationship.
+        $this->actingAs($user->fresh())->get(route('pegawai.absensi.index'))
             ->assertOk()
-            ->assertSee('src="/storage/foto-profil/avatar-uji.webp"', false);
+            ->assertSee('src="'.e(\App\Services\ProfilePhotoService::url($pegawai)).'"', false);
     }
 
     public function test_entry_button_remains_waiting_until_the_entry_window_has_closed(): void
@@ -701,10 +719,13 @@ class AbsensiOutsideOfficeTest extends TestCase
                 ->assertOk()
                 ->assertSee('data-entry-duration="0 menit 1 detik"', false);
 
+            // The UI reports the recorded time difference for outside work
+            // too; the separate penalty service still exempts dinas_luar.
             $absensi->update(['status' => 'dinas_luar', 'jam_masuk' => '08:00:32']);
             $this->get(route('pegawai.absensi.index'))
                 ->assertOk()
-                ->assertSee('data-entry-state="present"', false);
+                ->assertSee('data-entry-state="late"', false)
+                ->assertSee('data-entry-duration="15 menit 32 detik"', false);
         } finally {
             Carbon::setTestNow();
         }
@@ -955,7 +976,7 @@ class AbsensiOutsideOfficeTest extends TestCase
             $this->actingAs($user)
                 ->get(route('pegawai.dashboard'))
                 ->assertOk()
-                ->assertSee('Selamat Pagi, Pegawai Uji')
+                ->assertSeeText('Selamat Pagi, Pegawai Uji')
                 ->assertSee('hero-status-pill--missing', false)
                 ->assertSee('Belum Absen');
 
@@ -970,7 +991,7 @@ class AbsensiOutsideOfficeTest extends TestCase
             Carbon::setTestNow(Carbon::create(2026, 9, 28, 5, 0, 0, 'UTC'));
             $this->get(route('pegawai.dashboard'))
                 ->assertOk()
-                ->assertSee('Selamat Siang, Pegawai Uji')
+                ->assertSeeText('Selamat Siang, Pegawai Uji')
                 ->assertSee('hero-status-pill--partial', false)
                 ->assertSee('Sudah Absen Pagi');
 
@@ -986,7 +1007,7 @@ class AbsensiOutsideOfficeTest extends TestCase
             Carbon::setTestNow(Carbon::create(2026, 9, 28, 9, 2, 48, 'UTC'));
             $this->get(route('pegawai.dashboard'))
                 ->assertOk()
-                ->assertSee('Selamat Sore, Pegawai Uji')
+                ->assertSeeText('Selamat Sore, Pegawai Uji')
                 ->assertSee('hero-status-pill--complete', false)
                 ->assertViewHas('ringkasanAbsensiHariIni', ['label' => 'Sudah Absen', 'warna' => 'complete']);
 
@@ -999,7 +1020,7 @@ class AbsensiOutsideOfficeTest extends TestCase
             Carbon::setTestNow(Carbon::create(2026, 9, 28, 12, 0, 0, 'UTC'));
             $this->get(route('pegawai.dashboard'))
                 ->assertOk()
-                ->assertSee('Selamat Malam, Pegawai Uji');
+                ->assertSeeText('Selamat Malam, Pegawai Uji');
 
             $absensi->update(['jam_masuk' => null]);
             $this->get(route('pegawai.dashboard'))
@@ -1032,7 +1053,9 @@ class AbsensiOutsideOfficeTest extends TestCase
                 ->get(route('pegawai.absensi.index'))
                 ->assertOk()
                 ->assertSee('data-completed="true"', false)
-                ->assertSee('Sudah tercatat');
+                ->assertViewHas('absensiMasukHariIni', true)
+                ->assertViewHas('absensiPulangHariIni', false)
+                ->assertSee('data-record-time="08:00:00 WIB"', false);
 
             $duplicateMasuk = $this->actingAs($user)
                 ->post(route('pegawai.absensi.store'), $this->attendancePayload('masuk'));
@@ -1088,7 +1111,9 @@ class AbsensiOutsideOfficeTest extends TestCase
                 ->assertSee(route('atasan.absensi-saya.store'), false)
                 ->assertDontSee('manual-atasan-page', false)
                 ->assertSee('desktop-atasan-attendance', false)
-                ->assertSee('Waktu Sistem Server')
+                ->assertSee('id="attendanceClock"', false)
+                ->assertSee('data-server-timestamp=', false)
+                ->assertSee('id="attendanceClockTime"', false)
                 ->assertSee('Validasi Geolokasi GPS')
                 ->assertSee('Foto Absensi')
                 ->assertSee('manual-attendance-layout', false)
@@ -1115,7 +1140,7 @@ class AbsensiOutsideOfficeTest extends TestCase
             $this->actingAs($user)
                 ->get(route('atasan.absensi-saya.index'))
                 ->assertOk()
-                ->assertSee('is-today is-complete', false);
+                ->assertViewHas('absensiMasukHariIni', true)->assertViewHas('absensiPulangHariIni', true);
 
             $this->actingAs($user)
                 ->get(route('atasan.dashboard'))
@@ -1144,7 +1169,7 @@ class AbsensiOutsideOfficeTest extends TestCase
         $this->actingAs($user)
             ->get(route('atasan.absensi-saya.index'))
             ->assertOk()
-            ->assertSee('class="navbar navbar-sikinerja navbar-expand"', false)
+            ->assertSee('class="navbar navbar-sikinerja sikinerja-capsule-navbar"', false)
             ->assertSee('id="sidebar"', false)
             ->assertSee('mobile-bottom-nav', false)
             ->assertSee('attendance-dashboard-page', false)

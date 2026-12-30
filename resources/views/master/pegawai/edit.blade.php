@@ -34,7 +34,7 @@
             <aside class="master-edit-aside">
                 <section class="master-edit-profile-card">
                     <div class="master-edit-profile-top">
-                        <span class="master-edit-avatar">{{ strtoupper(substr($pegawai->nama, 0, 2)) }}</span>
+                        <x-person-avatar :pegawai="$pegawai" avatar-class="master-edit-avatar" />
                         <div><strong>{{ $pegawai->nama }}</strong><small>{{ $pegawai->user->email ?? '-' }}</small></div>
                     </div>
                     <span class="master-edit-profile-status {{ $currentStatus === 'aktif' ? 'is-active' : 'is-inactive' }}">
@@ -103,7 +103,7 @@
                     <div class="master-edit-field"><label for="role">Peran Akun <em>*</em></label><select name="role"
                             id="role" class="@error('role') invalid @enderror">
                             <option value="pegawai" {{ $currentRole === 'pegawai' ? 'selected' : '' }}>Pegawai</option>
-                            <option value="atasan" {{ $currentRole === 'atasan' ? 'selected' : '' }}>Atasan</option>
+                            <option value="atasan" {{ $currentRole === 'atasan' ? 'selected' : '' }}>Kepala Seksi</option>
                             <option value="kepala_bagian" {{ $currentRole === 'kepala_bagian' ? 'selected' : '' }}>Kepala Bagian</option>
                             <option value="direktur" {{ $currentRole === 'direktur' ? 'selected' : '' }}>Direktur</option>
                         </select>
@@ -172,13 +172,13 @@
                             <small class="edit-error">{{ $message }}</small>
                         @enderror
                     </div>
-                    <div class="master-edit-field"><label for="jenis_pegawai">Jenis Pegawai <em>*</em></label><select
+                    <div class="master-edit-field"><label for="jenis_pegawai">Tipe Kerja <em>*</em></label><select
                             name="jenis_pegawai" id="jenis_pegawai" class="@error('jenis_pegawai') invalid @enderror" required>
-                            <option value="">-- Pilih Jenis Pegawai --</option>
+                            <option value="">-- Pilih Tipe Kerja --</option>
                             @foreach (\App\Models\Pegawai::JENIS_PEGAWAI as $nilai => $label)
                                 <option value="{{ $nilai }}"
                                     {{ old('jenis_pegawai', $pegawai->jenis_pegawai ?? 'pegawai') === $nilai ? 'selected' : '' }}>
-                                    {{ $label }}
+                                    {{ $nilai === 'operator' ? 'Operator Shift' : 'Kantoran' }}
                                 </option>
                             @endforeach
                         </select>
@@ -239,9 +239,9 @@
                         </div>
                     </div>
                     <div class="master-edit-field master-edit-field-full-width">
-                        <label for="status_kepegawaian">Status Kepegawaian <em>*</em></label>
+                        <label for="status_kepegawaian">Jenis Pegawai <em>*</em></label>
                         <select name="status_kepegawaian" id="status_kepegawaian" class="@error('status_kepegawaian') invalid @enderror" required>
-                            <option value="">-- Pilih Status Kepegawaian --</option>
+                            <option value="">-- Pilih Jenis Pegawai --</option>
                             <option value="tetap" {{ old('status_kepegawaian', $pegawai->status_kepegawaian) === 'tetap' ? 'selected' : '' }}>Pegawai Tetap</option>
                             <option value="kontrak" {{ old('status_kepegawaian', $pegawai->status_kepegawaian) === 'kontrak' ? 'selected' : '' }}>Pegawai Kontrak</option>
                         </select>

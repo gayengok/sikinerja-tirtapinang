@@ -301,9 +301,7 @@
 
                                 <td>
                                     <div class="hasil-table-person">
-                                        <span class="hasil-table-avatar">
-                                            {{ mb_strtoupper(mb_substr($hasil->pegawai->nama, 0, 2)) }}
-                                        </span>
+                                        <x-person-avatar :pegawai="$hasil->pegawai" avatar-class="hasil-table-avatar" />
 
                                         <span>
                                             <strong>
@@ -404,9 +402,7 @@
                 @forelse ($hasilPenilaians as $hasil)
                     <article class="hasil-card">
                         <div class="hasil-person">
-                            <span class="hasil-avatar">
-                                {{ mb_strtoupper(mb_substr($hasil->pegawai->nama, 0, 2)) }}
-                            </span>
+                            <x-person-avatar :pegawai="$hasil->pegawai" avatar-class="hasil-avatar" />
 
                             <div>
                                 <h3>{{ $hasil->pegawai->nama }}</h3>

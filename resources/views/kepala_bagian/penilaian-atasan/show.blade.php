@@ -52,9 +52,7 @@
 
             <div class="kepala-kpi-result-hero-bottom">
                 <div class="kepala-kpi-result-hero-person">
-                    <span class="kepala-kpi-result-avatar">
-                        {{ $inisialPegawai }}
-                    </span>
+                    <x-person-avatar :pegawai="$pegawai" avatar-class="kepala-kpi-result-avatar" />
 
                     <div class="kepala-kpi-result-hero-person-info">
                         <small>{{ $targetLabel }} yang Dinilai</small>

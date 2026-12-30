@@ -110,7 +110,7 @@
                 @endphp
                 <article class="team-member-card">
                     <div class="team-person">
-                        <div class="team-avatar">{{ strtoupper(substr($namaTampilan, 0, 1)) }}<i class="team-online-dot"></i></div>
+                        <x-person-avatar :pegawai="$pegawai" avatar-class="team-avatar"><i class="team-online-dot"></i></x-person-avatar>
                         <div class="team-person-copy">
                             <strong>{{ $namaTampilan }}</strong>
                             <span>{{ $pegawai->jabatan->nama_jabatan ?? 'Jabatan belum diatur' }} ·

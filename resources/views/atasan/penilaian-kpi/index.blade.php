@@ -133,7 +133,7 @@
                                 data-kpi-search="{{ \Illuminate\Support\Str::lower($pegawai->nama . ' ' . ($pegawai->nip ?? '') . ' ' . ($pegawai->jabatan->nama_jabatan ?? '') . ' ' . $unitName) }}"
                                 data-kpi-unit="{{ \Illuminate\Support\Str::lower($unitName) }}">
                                 <div class="kepala-kpi-person">
-                                    <span class="kepala-kpi-avatar">{{ strtoupper(substr($pegawai->nama, 0, 2)) }}</span>
+                                    <x-person-avatar :pegawai="$pegawai" avatar-class="kepala-kpi-avatar" />
                                     <span><strong>{{ $pegawai->nama }}</strong><small>{{ $pegawai->nip ? 'NIP: ' . $pegawai->nip : ($isDirectorAssessment ? 'Kepala Bagian langsung' : 'Atasan langsung') }}</small></span>
                                 </div>
                                 <div class="kepala-kpi-position">
@@ -231,8 +231,7 @@
             <div class="kpi-list">
                 @forelse($bawahans as $pegawai)
                     <article class="kpi-employee">
-                        <div class="kpi-employee-top"><span
-                                class="kpi-avatar">{{ strtoupper(substr($pegawai->nama, 0, 2)) }}</span>
+                        <div class="kpi-employee-top"><x-person-avatar :pegawai="$pegawai" avatar-class="kpi-avatar" />
                             <div>
                                 <h3>{{ $pegawai->nama }}</h3>
                                 <p>NIP: {{ $pegawai->nip ?? '-' }}</p>

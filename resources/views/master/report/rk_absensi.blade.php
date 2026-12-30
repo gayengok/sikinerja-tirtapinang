@@ -19,11 +19,15 @@
     <main class="master-attendance-report">
         <header class="master-attendance-report__header">
             <div>
-                <span class="master-attendance-report__eyebrow">LAPORAN ABSENSI KARYAWAN</span>
-                <h1>Rekap Absensi</h1>
-                <p>{{ $namaBulan }} {{ $tahun }}</p>
+                <h1><i class="fa-solid fa-calendar-check" aria-hidden="true"></i> Rekap Absensi</h1>
+                <p>Pantau rekap kehadiran pegawai berdasarkan periode bulanan.</p>
             </div>
+            <span class="master-attendance-report__period">
+                <i class="fa-solid fa-calendar-days" aria-hidden="true"></i> {{ $namaBulan }} {{ $tahun }}
+            </span>
+        </header>
 
+        <section class="master-attendance-report__filter-card" aria-label="Filter periode dan ekspor laporan">
             <form method="GET" action="{{ route('master.report.rk-absensi') }}" class="master-attendance-report__filters">
                 <label>
                     <span>Bulan</span>
@@ -48,16 +52,18 @@
                 <button type="submit" class="master-attendance-report__button master-attendance-report__button--filter">
                     <i class="fa-solid fa-filter" aria-hidden="true"></i> Terapkan
                 </button>
-                <a class="master-attendance-report__button master-attendance-report__button--pdf"
-                    href="{{ route('master.report.rk-absensi.pdf', ['bulan' => $bulan, 'tahun' => $tahun]) }}">
-                    <i class="fa-solid fa-file-pdf" aria-hidden="true"></i> PDF
-                </a>
-                <a class="master-attendance-report__button master-attendance-report__button--excel"
-                    href="{{ route('master.report.rk-absensi.excel', ['bulan' => $bulan, 'tahun' => $tahun]) }}">
-                    <i class="fa-solid fa-file-excel" aria-hidden="true"></i> Excel
-                </a>
+                <div class="master-attendance-report__exports">
+                    <a class="master-attendance-report__button master-attendance-report__button--pdf"
+                        href="{{ route('master.report.rk-absensi.pdf', ['bulan' => $bulan, 'tahun' => $tahun]) }}">
+                        <i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Cetak PDF
+                    </a>
+                    <a class="master-attendance-report__button master-attendance-report__button--excel"
+                        href="{{ route('master.report.rk-absensi.excel', ['bulan' => $bulan, 'tahun' => $tahun]) }}">
+                        <i class="fa-solid fa-file-excel" aria-hidden="true"></i> Ekspor Excel
+                    </a>
+                </div>
             </form>
-        </header>
+        </section>
 
         <section class="master-attendance-report__summary" aria-label="Ringkasan absensi {{ $namaBulan }} {{ $tahun }}">
             @foreach ($summaryItems as [$label, $jumlah, $icon, $class])
@@ -73,15 +79,16 @@
         <section class="master-attendance-report__table-card">
             <div class="master-attendance-report__table-heading">
                 <div>
-                    <h2>Absensi Karyawan</h2>
+                    <h2>Absensi Pegawai</h2>
                     <p>Periode {{ $namaBulan }} {{ $tahun }} &middot; {{ $pegawais->count() }} pegawai</p>
                 </div>
             </div>
-            @include('master.report.partials.rk_absensi_table')
+            @include('master.report.partials.rk_absensi_table', ['webReport' => true])
+            <p class="master-attendance-report__scroll-hint"><i class="fa-solid fa-arrows-left-right" aria-hidden="true"></i> Geser tabel untuk melihat seluruh kolom.</p>
         </section>
     </main>
 @endsection
 
 @push('styles')
-    <link href="{{ asset('css/master/report-rk-absensi.css') }}?v={{ file_exists(public_path('css/master/report-rk-absensi.css')) ? filemtime(public_path('css/master/report-rk-absensi.css')) : now()->timestamp }}" rel="stylesheet">
+    <link href="{{ asset('css/master/report-rk-absensi.css') }}?v={{ file_exists(public_path('css/master/report-rk-absensi.css')) ? md5_file(public_path('css/master/report-rk-absensi.css')) : now()->timestamp }}" rel="stylesheet">
 @endpush

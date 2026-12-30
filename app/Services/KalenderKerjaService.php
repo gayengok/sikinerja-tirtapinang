@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Absensi;
 use App\Models\MasterJamKerja;
 use App\Models\Pegawai;
+use App\Models\PengajuanCuti;
 use App\Services\Cuti\PresensiCutiService;
 use App\Support\HariLibur;
 use Carbon\Carbon;
@@ -31,6 +32,11 @@ class KalenderKerjaService
         $roster = $this->shifts->jadwalKalender($pegawai, $start, $end);
         $holidays = $operator ? [] : HariLibur::daftarUntukPegawai($pegawai);
         $leaveDates = array_fill_keys($this->leave->tanggalDisetujui($pegawai->id, $start->toDateString(), $end->toDateString()), true);
+        $leaveNames = PengajuanCuti::query()->where('pegawai_id', $pegawai->id)
+            ->whereIn('status', ['approved', 'partially_approved'])->whereHas('skCutiTerbit')
+            ->with(['jenisCuti', 'details' => fn ($q) => $q->where('status', 'approved')->where('dihitung_kuota', true)
+                ->where('tanggal', '>=', $start->toDateString())->where('tanggal', '<', $end->copy()->addDay()->toDateString())])
+            ->get()->flatMap(fn ($p) => $p->details->mapWithKeys(fn ($d) => [$d->tanggal->toDateString() => $p->jenisCuti?->nama ?? 'Cuti']))->all();
         $schedules = MasterJamKerja::query()->where(fn ($q) => $q->whereNull('jabatan_id')
             ->orWhere('jabatan_id', $pegawai->jabatan_id))->get();
 
@@ -51,6 +57,7 @@ class KalenderKerjaService
                 $pegawai, $date, $now, $records->get($key), $schedules,
                 $operator, $shiftCodes, $holiday, isset($leaveDates[$key])
             );
+            $days[$key]['leave_name'] = $leaveNames[$key] ?? $days[$key]['label'];
         }
 
         return $days;
@@ -97,6 +104,12 @@ class KalenderKerjaService
             'reason' => $holiday['keterangan'] ?? $holiday['label'] ?? null,
             'source' => $holiday['source'] ?? null,
             'has_record' => $record !== null,
+            'verified' => $record?->status_verifikasi === 'terverifikasi',
+            'verification' => $record?->status_verifikasi,
+            'description' => $record?->keterangan,
+            'overtime' => $record?->durasiLembur(),
+            'workday' => ! $holiday && (! $operator || $planned !== [])
+                && (! $pegawai->tanggal_masuk || $date->toDateString() >= $pegawai->tanggal_masuk->toDateString()),
             'shift' => $operator ? ($holiday ? 'L' : implode(' + ', array_map(fn ($c) => self::SHIFT[$c], $shiftCodes))) : '',
             'schedule' => $lines ? implode("\n", $lines) : ($holiday ? 'Libur' : 'Jadwal belum tersedia'),
             'entry' => $this->formatPunch($entry, $date),
@@ -145,6 +158,8 @@ class KalenderKerjaService
         };
 
         // Daily attendance stores a single pair of punches; do not infer 2 completed shifts from it.
+        $day['late_duration'] = $late ? $this->duration($late) : null;
+        $day['early_duration'] = $early ? $this->duration($early) : null;
         $day['state'] = $state;
         $day['label'] = $label;
         // Distinguish a missing punch whose window is still open from an overdue punch.
@@ -152,7 +167,7 @@ class KalenderKerjaService
             || ($record && isset(self::SHIFT[$status ?? '']) && $shiftCodes !== [] && ! in_array($status, $shiftCodes, true)));
         $day['marker'] = match (true) {
             in_array($state, ['holiday', 'excused', 'missing', 'incomplete', 'complete'], true) => $state,
-            ! $unconfirmedShift && $entry && $exit => $late > 0 ? 'warning' : 'complete',
+            ! $unconfirmedShift && $entry && $exit => ($late || $early) ? 'warning' : 'complete',
             ! $unconfirmedShift && ($entry || $exit) => 'awaiting',
             default => 'pending',
         };
@@ -169,6 +184,9 @@ class KalenderKerjaService
             $day['note'] = trim(($day['note'] ?? '').' Jadwal memuat lebih dari satu shift; riwayat menampilkan presensi harian yang tercatat.');
         }
 
+        if ($day['verified'] && in_array($day['marker'], ['complete', 'warning', 'incomplete'], true)) {
+            $day['marker'] .= '-verified';
+        }
         return $day;
     }
 

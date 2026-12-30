@@ -162,7 +162,7 @@ body.role-master .master-pegawai-show {
             font-weight: 700
         }
 
-        .master-profile-avatar>span {
+        .master-profile-avatar>span.online, .master-profile-avatar>span.offline {
             position: absolute;
             right: -3px;
             bottom: 0;

@@ -73,9 +73,7 @@
 
         <article class="atasan-attendance-card{{ ($absensi?->lemburBisaPulangPada($waktuLembur) || $absensi?->lemburSelesai()) ? ' is-overtime-active' : ($absensi?->status === 'cuti' ? ' is-leave-row' : '') }}">
             <div class="atasan-attendance-employee">
-                <span class="atasan-attendance-avatar">
-                    {{ $initials }}
-                </span>
+                <x-person-avatar :pegawai="$pegawai" avatar-class="atasan-attendance-avatar" />
 
                 <div class="atasan-attendance-employee-info">
                     <h3>{{ $pegawai->nama }}</h3>
@@ -270,9 +268,7 @@
 
                     <td>
                         <div class="attendance-table-employee">
-                            <span class="atasan-attendance-avatar">
-                                {{ $initials }}
-                            </span>
+                            <x-person-avatar :pegawai="$pegawai" avatar-class="atasan-attendance-avatar" />
 
                             <span>
                                 <strong>{{ $pegawai->nama }}</strong>

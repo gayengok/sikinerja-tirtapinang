@@ -3,15 +3,15 @@
 @section('content')
 <div class="master-pegawai-page">
     <header class="master-pegawai-heading">
-        <div><h1><i class="fa-solid fa-users-gear"></i> Data Pegawai</h1><p>Kelola akun Pegawai, Atasan, Kepala Bagian, dan Direktur. Akun Admin dikelola terpisah.</p></div>
+        <div><h1><i class="fa-solid fa-users-gear"></i> Data Pegawai</h1><p>Kelola akun Pegawai, Kepala Seksi, Kepala Bagian, dan Direktur. Akun Admin dikelola terpisah.</p></div>
         <a class="master-pegawai-add" href="{{ route('master.pegawai.create') }}"><i class="fa-solid fa-plus"></i> Tambah Pegawai</a>
     </header>
     <div class="master-pegawai-summary">
         <div><small>TOTAL PEGAWAI</small><strong>{{ $totalPegawai }}</strong><span><i class="fa-solid fa-circle"></i> Terdaftar</span></div>
-        <div><small>ATASAN</small><strong>{{ $roleCounts['atasan'] }}</strong><span>Menilai Pegawai</span></div>
-        <div><small>KEPALA BAGIAN</small><strong>{{ $roleCounts['kepalaBagian'] }}</strong><span>Menilai Atasan</span></div>
+        <div><small>KEPALA SEKSI</small><strong>{{ $roleCounts['atasan'] }}</strong><span>Menilai Pegawai</span></div>
+        <div><small>KEPALA BAGIAN</small><strong>{{ $roleCounts['kepalaBagian'] }}</strong><span>Menilai Kepala Seksi</span></div>
         <div><small>DIREKTUR</small><strong>{{ $roleCounts['direktur'] }}</strong><span>Menilai Kepala Bagian</span></div>
-        <div><small>PEGAWAI</small><strong>{{ $roleCounts['pegawai'] }}</strong><span>Dinilai oleh Atasan</span></div>
+        <div><small>PEGAWAI</small><strong>{{ $roleCounts['pegawai'] }}</strong><span>Dinilai oleh Kepala Seksi</span></div>
     </div>
     <section class="master-pegawai-content" aria-label="Daftar pegawai">
         <div class="master-pegawai-controls">
@@ -20,7 +20,7 @@
         </div>
         <div class="master-pegawai-tabs" id="pegawaiRoleTabs" role="group" aria-label="Filter peran">
             <button type="button" data-role="semua" class="{{ $role === 'semua' ? 'active' : '' }}" aria-pressed="{{ $role === 'semua' ? 'true' : 'false' }}">Semua ({{ $totalPegawai }})</button>
-            <button type="button" data-role="atasan" class="{{ $role === 'atasan' ? 'active' : '' }}" aria-pressed="{{ $role === 'atasan' ? 'true' : 'false' }}">Atasan ({{ $roleCounts['atasan'] }})</button>
+            <button type="button" data-role="atasan" class="{{ $role === 'atasan' ? 'active' : '' }}" aria-pressed="{{ $role === 'atasan' ? 'true' : 'false' }}">Kepala Seksi ({{ $roleCounts['atasan'] }})</button>
             <button type="button" data-role="kepala_bagian" class="{{ $role === 'kepala_bagian' ? 'active' : '' }}" aria-pressed="{{ $role === 'kepala_bagian' ? 'true' : 'false' }}">Kepala Bagian ({{ $roleCounts['kepalaBagian'] }})</button>
             <button type="button" data-role="direktur" class="{{ $role === 'direktur' ? 'active' : '' }}" aria-pressed="{{ $role === 'direktur' ? 'true' : 'false' }}">Direktur ({{ $roleCounts['direktur'] }})</button>
             <button type="button" data-role="pegawai" class="{{ $role === 'pegawai' ? 'active' : '' }}" aria-pressed="{{ $role === 'pegawai' ? 'true' : 'false' }}">Pegawai ({{ $roleCounts['pegawai'] }})</button>

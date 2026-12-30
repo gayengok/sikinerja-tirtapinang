@@ -153,9 +153,7 @@
 
                                 <td data-label="Pegawai" class="kepala-rekap-person-cell">
                                     <div class="kepala-rekap-person">
-                                        <span class="kepala-rekap-avatar" aria-hidden="true">
-                                            {{ strtoupper(substr($pegawai->nama, 0, 1)) }}
-                                        </span>
+                                        <x-person-avatar :pegawai="$pegawai" avatar-class="kepala-rekap-avatar" />
 
                                         <span class="kepala-rekap-person-copy">
                                             <strong>{{ $pegawai->nama }}</strong>

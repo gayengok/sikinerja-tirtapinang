@@ -394,9 +394,7 @@
 
                                 <td class="kc-employee-cell">
                                     <div class="kc-employee">
-                                        <div class="kc-avatar">
-                                            {{ $initials ?: '?' }}
-                                        </div>
+                                        <x-person-avatar :pegawai="$kuota->pegawai" avatar-class="kc-avatar" />
 
                                         <div>
                                             <div class="kc-name">

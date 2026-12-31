@@ -256,8 +256,11 @@ class HasilPenilaianController extends Controller
         $masterKpis = MasterKpi::where('jabatan_id', $pegawaiBawahan->jabatan_id)
             ->orderBy('urutan')
             ->get();
-        $maxKpiScore = (float) ($hasil?->skor_kpi_maksimum ?? $masterKpis->sum(
-            fn (MasterKpi $masterKpi) => (float) $masterKpi->bobot * 1.1
+        $totalBobotKpi = (float) $masterKpis->sum('bobot');
+        $maxKpiScore = (float) ($hasil?->skor_kpi_maksimum ?? (
+            $totalBobotKpi > 0
+                ? $masterKpis->sum(fn (MasterKpi $masterKpi) => (float) $masterKpi->bobot * 1.1) / $totalBobotKpi
+                : 0
         ));
         $pengaturanKinerja = (object) [
             'persentase_tunjangan_kpi' => 60,
@@ -270,6 +273,7 @@ class HasilPenilaianController extends Controller
             'presensiPotongans' => $presensiPotongans,
             'penilaianKpis' => $penilaianKpis,
             'masterKpis' => $masterKpis,
+            'totalBobotKpi' => $totalBobotKpi,
             'maxKpiScore' => $maxKpiScore,
             'calculationIssues' => $calculationIssues,
             'pengaturanKinerja' => $pengaturanKinerja,

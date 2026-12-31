@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Pegawai;
 use App\Http\Controllers\Controller;
 use App\Models\HasilPenilaian;
 use App\Models\PeriodePenilaian;
+use App\Services\HasilPenilaianService;
 use App\Services\PresensiHarianService;
 use App\Services\JadwalShiftOperatorService;
 use App\Support\HariLibur;
@@ -13,7 +14,11 @@ use Carbon\Carbon;
 
 class DashboardPegawaiController extends Controller
 {
-    public function index(Request $request, PresensiHarianService $presensiHarianService)
+    public function index(
+        Request $request,
+        PresensiHarianService $presensiHarianService,
+        HasilPenilaianService $hasilPenilaianService
+    )
     {
         $pegawai = $request->user()->pegawai;
 
@@ -61,6 +66,18 @@ class DashboardPegawaiController extends Controller
         PeriodePenilaian::finalizeExpired();
         $periodeAktif = PeriodePenilaian::aktif()->first()
             ?? PeriodePenilaian::latest('id')->first();
+        $hasilPeriodeAktif = null;
+        $calculationIssues = [];
+        if ($periodeAktif?->status === 'berjalan'
+            && $periodeAktif->tanggal_mulai->lte($hariIni)
+            && $periodeAktif->tanggal_selesai->gte($hariIni)) {
+            $hasilPeriodeAktif = $hasilPenilaianService->syncForPegawai($pegawai, $periodeAktif);
+            if (! $hasilPeriodeAktif) {
+                $calculationIssues = $hasilPenilaianService->calculationBlockers($pegawai, $periodeAktif);
+            }
+        } elseif ($periodeAktif?->status === 'final') {
+            $calculationIssues = ['Periode final dan hasil yang belum tersimpan tidak dihitung ulang.'];
+        }
 
         // Ringkasan periode penilaian untuk dashboard
         $periodeMulai = $periodeAktif?->tanggal_mulai;
@@ -87,10 +104,13 @@ class DashboardPegawaiController extends Controller
         };
 
         // Penilaian Terakhir
-        $hasilTerakhir = HasilPenilaian::where('pegawai_id', $pegawai->id)
-            ->with('periode')
-            ->latest('id')
-            ->first();
+        $hasilTerakhir = $hasilPeriodeAktif
+            ?? ($periodeAktif
+                ? HasilPenilaian::where('pegawai_id', $pegawai->id)
+                    ->where('periode_id', $periodeAktif->id)
+                    ->with('periode')
+                    ->first()
+                : null);
 
         // Penilaian Sebelumnya (untuk menghitung tren persentase)
         $hasilSebelumnya = null;
@@ -136,7 +156,7 @@ class DashboardPegawaiController extends Controller
 
         // Predikat
         $predikat = $hasilTerakhir?->predikat ?: 'Sangat Baik';
-        $tukinNeto = $hasilTerakhir?->tukin_neto ?? ($pegawai->jabatan?->base_tukin ?? 3500000);
+        $tukinNeto = $hasilTerakhir?->tukin_neto;
 
         // Ringkasan Indikator KPI
         $totalKpi = $pegawai->jabatan?->masterKpis?->count() ?: 6;
@@ -180,6 +200,8 @@ class DashboardPegawaiController extends Controller
             'tukinTerakhir' => $tukinTerakhir,
             'periodeAktif' => $periodeAktif,
             'hasilTerakhir' => $hasilTerakhir,
+            'calculationIssues' => $calculationIssues,
+            'baseTukin' => (float) ($hasilTerakhir?->base_tukin_digunakan ?? $pegawai->jabatan?->base_tukin ?? 0),
             'hasilSebelumnya' => $hasilSebelumnya,
             'trendPercent' => $trendPercent,
             'trendIsPositive' => $trendIsPositive,

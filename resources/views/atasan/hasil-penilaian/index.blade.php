@@ -362,14 +362,16 @@
                                     <small class="hasil-table-draft">
                                         {{ !$hasil->exists
                                             ? 'Belum dinilai'
-                                            : ($hasil->status === 'dikirim'
-                                                ? 'Dikirim'
-                                                : 'Draft') }}
+                                            : ($periode?->status === 'final' ? 'Final' : 'Sementara') }}
                                     </small>
-                                    @if (($hasil->hari_kerja_payroll ?? 0) > 0)
+                                    @if ($hasil->exists)
                                         <small class="hasil-table-hint">
-                                            Prorata {{ $hasil->jumlah_laporan_disetujui }}/{{ $hasil->hari_kerja_payroll }}
-                                            hari ({{ number_format((float) $hasil->persentase_prorata_tukin, 2, ',', '.') }}%)
+                                            Base Tukin (Tukin Penuh): Rp {{ number_format((float) ($hasil->base_tukin_digunakan ?? $hasil->pegawai->jabatan?->base_tukin ?? 0), 0, ',', '.') }}
+                                        </small>
+                                    @endif
+                                    @if (($hasil->jumlah_laporan_disetujui ?? 0) > 0)
+                                        <small class="hasil-table-hint">
+                                            {{ $hasil->jumlah_laporan_disetujui }} hari laporan disetujui
                                         </small>
                                     @endif
                                 </td>
@@ -444,7 +446,7 @@
 
                         <div class="hasil-card-footer">
                             <div>
-                                <small>TOTAL TUKIN</small>
+                                <small>TUKIN DITERIMA</small>
 
                                 <strong>
                                     {{ $hasil->exists
@@ -455,14 +457,11 @@
                                 <span>
                                     {{ !$hasil->exists
                                         ? 'Belum dinilai'
-                                        : ($hasil->status === 'dikirim'
-                                            ? 'Dikirim'
-                                            : 'Draft') }}
+                                        : ($periode?->status === 'final' ? 'Final' : 'Sementara') }}
                                 </span>
-                                @if (($hasil->hari_kerja_payroll ?? 0) > 0)
+                                @if ($hasil->exists)
                                     <span>
-                                        Prorata {{ $hasil->jumlah_laporan_disetujui }}/{{ $hasil->hari_kerja_payroll }}
-                                        hari ({{ number_format((float) $hasil->persentase_prorata_tukin, 2, ',', '.') }}%)
+                                        Base Tukin (Tukin Penuh): Rp {{ number_format((float) ($hasil->base_tukin_digunakan ?? $hasil->pegawai->jabatan?->base_tukin ?? 0), 0, ',', '.') }}
                                     </span>
                                 @endif
                             </div>

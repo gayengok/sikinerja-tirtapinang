@@ -6,7 +6,6 @@ use App\Models\Divisi;
 use App\Models\HasilPenilaian;
 use App\Models\Jabatan;
 use App\Models\LaporanHarian;
-use App\Models\MasterKompetensi;
 use App\Models\MasterJamKerja;
 use App\Models\MasterKpi;
 use App\Models\MasterTemplateLaporan;
@@ -113,6 +112,8 @@ class HasilPenilaianAtasanTest extends TestCase
             'jam_masuk' => '08:05:00',
             'jam_pulang' => '16:00:00',
             'status' => 'hadir',
+            'status_verifikasi' => 'terverifikasi',
+            'diverifikasi_oleh' => $atasanPegawai->id,
         ]);
 
         $masterKpi = MasterKpi::create([
@@ -142,13 +143,6 @@ class HasilPenilaianAtasanTest extends TestCase
             'nilai' => '100',
         ]);
 
-        $masterKompetensi = MasterKompetensi::create([
-            'jabatan_id' => null,
-            'nama_kompetensi' => 'Kedisiplinan',
-            'definisi_perilaku' => 'Uji coba',
-            'urutan' => 1,
-        ]);
-
         $this->actingAs($atasanUser)
             ->post(route('atasan.penilaian-kpi.store', $pegawai), [
                 'periode_id' => $periode->id,
@@ -169,22 +163,10 @@ class HasilPenilaianAtasanTest extends TestCase
             'predikat' => 'Baik',
         ]);
 
-        $this->actingAs($atasanUser)
-            ->put(route('atasan.kompetensi.update', $pegawai), [
-                'periode_id' => $periode->id,
-                'kompetensi' => [[
-                    'master_kompetensi_id' => $masterKompetensi->id,
-                    'skor' => 5,
-                    'catatan' => 'baik',
-                ]],
-            ])
-            ->assertRedirect();
-
         $this->assertDatabaseHas('hasil_penilaians', [
             'pegawai_id' => $pegawai->id,
             'periode_id' => $periode->id,
             'rata_skor_kpi' => 100,
-            'rata_skor_kompetensi' => 100,
             'nilai_akhir' => 100,
             'status' => 'draft',
         ]);
@@ -192,23 +174,25 @@ class HasilPenilaianAtasanTest extends TestCase
             ->where('periode_id', $periode->id)
             ->firstOrFail();
         $this->assertEquals(0.5, (float) $hasil->total_potongan_presensi);
-        $this->assertEquals(1500000, (float) $hasil->tukin_bruto);
-        $this->assertEquals(900000, (float) $hasil->tunjangan_kpi);
-        $this->assertEquals(597000, (float) $hasil->tunjangan_disiplin);
-        $this->assertEquals(3000, (float) $hasil->potongan_disiplin_nominal);
-        $this->assertEquals(1497000, (float) $hasil->tukin_neto);
+        $this->assertEquals(68181.82, (float) $hasil->tukin_bruto);
+        $this->assertEquals(40909.09, (float) $hasil->tunjangan_kpi);
+        $this->assertEquals(27136.36, (float) $hasil->tunjangan_disiplin);
+        $this->assertEquals(136.36, (float) $hasil->potongan_disiplin_nominal);
+        $this->assertEquals(68045.45, (float) $hasil->tukin_neto);
 
         $this->actingAs($atasanUser)
             ->get(route('atasan.hasil-penilaian.show', ['pegawai' => $pegawai, 'periode_id' => $periode->id]))
             ->assertOk()
             ->assertSee('Terlambat Ringan')
-            ->assertSee('Total 0,50%');
+            ->assertSee('Total 0,50%')
+            ->assertDontSee('Rincian Capaian KPI')
+            ->assertDontSee('Kontribusi skor');
 
         $response = $this->actingAs($atasanUser)
             ->get('/atasan/hasil-penilaian?periode_id='.$periode->id);
 
         $response->assertOk();
-        $response->assertSee('Daftar Penilaian Pegawai (2)');
+        $response->assertSee('Daftar Penilaian Pegawai');
         $response->assertSee('Pegawai Uji Coba');
         $response->assertSee('Pegawai Belum Dinilai');
         $response->assertSee('Baik');

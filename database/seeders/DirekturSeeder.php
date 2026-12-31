@@ -27,12 +27,12 @@ class DirekturSeeder extends Seeder
             ['nama_divisi' => 'Direksi']
         );
 
-        $jabatan = Jabatan::updateOrCreate(
+        $jabatan = Jabatan::firstOrCreate(
             [
                 'divisi_id' => $divisi->id,
                 'nama_jabatan' => 'Direktur',
             ],
-            ['base_tukin' => 0]
+            ['grade' => 'Direktur']
         );
 
         $direktur = Pegawai::updateOrCreate(

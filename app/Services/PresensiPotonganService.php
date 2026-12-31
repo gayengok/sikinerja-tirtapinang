@@ -65,17 +65,13 @@ class PresensiPotonganService
             }
 
             $absensi = $absensiPerPegawai->get($dateKey);
-            if (
-                ! $absensi
-                && ($pegawai->jenis_pegawai ?? 'pegawai') === 'operator'
-                && ! in_array(
-                    $this->jadwalShiftOperatorService->statusPadaTanggal($pegawai, $tanggal),
-                    ['shift_1', 'shift_2', 'shift_3'],
-                    true
-                )
-            ) {
+            if ($absensi && $absensi->status_verifikasi !== 'terverifikasi') {
                 continue;
             }
+            if (! $absensi) {
+                continue;
+            }
+
             $jadwal = $absensi
                 ? $this->jadwalUntukTanggal($jadwalKerja, $pegawai, $tanggal, $absensi->status)
                 : $this->jadwalTanpaPresensi($jadwalKerja, $pegawai, $tanggal);
@@ -104,19 +100,7 @@ class PresensiPotonganService
                 continue;
             }
 
-            if (! $absensi) {
-                $this->catatKejadian($events, $this->aturan($rules, 'alpa'));
-
-                continue;
-            }
-
             if (in_array($absensi->status, self::EXEMPT_STATUSES, true)) {
-                if ($absensi->status_verifikasi === 'terverifikasi') {
-                    continue;
-                }
-
-                $this->catatKejadian($events, $this->aturan($rules, 'alpa'));
-
                 continue;
             }
 
@@ -211,7 +195,7 @@ class PresensiPotonganService
                 $schedule = $this->jadwalUntukTanggal($schedules, $pegawai, $date, 'hadir');
             }
 
-            if ($this->hariKerja($schedule, $date)) {
+            if ($this->hariKerja($pegawai, $schedule, $date)) {
                 $workingDays++;
             }
         }
@@ -240,6 +224,7 @@ class PresensiPotonganService
             ->whereDate('tanggal', '>=', $start->toDateString())
             ->whereDate('tanggal', '<=', $end->toDateString())
             ->whereIn('status', self::PRESENT_STATUSES)
+            ->where('status_verifikasi', 'terverifikasi')
             ->get();
         $missingDates = [];
 

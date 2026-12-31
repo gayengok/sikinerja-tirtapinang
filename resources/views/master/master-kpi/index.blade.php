@@ -5,7 +5,11 @@
 @section('content')
     @php
         $kpiGroups = $masterKpis->getCollection()->groupBy('jabatan_id');
-        $validGroups = $kpiGroups->filter(fn($items) => $items->sum('bobot') <= 60);
+        $validGroups = $kpiGroups->filter(function ($items) {
+            $totalWeight = round((float) $items->sum('bobot'), 2);
+
+            return in_array($totalWeight, [60.0, 100.0], true);
+        });
     @endphp
     <div class="master-kpi-page">
         <header class="master-kpi-heading">
@@ -14,7 +18,7 @@
                     <i class="fa-solid fa-bullseye"></i>
                     Master KPI
                 </h1>
-                <p>Total bobot KPI harus tepat 100% per jabatan saat dihitung</p>
+                <p>Total bobot KPI harus tepat 60% atau 100% per jabatan saat dihitung. Bobot dinormalisasi sebelum porsi KPI 60% diterapkan.</p>
             </div>
 
             <a href="{{ route('master.master-kpi.create') }}">

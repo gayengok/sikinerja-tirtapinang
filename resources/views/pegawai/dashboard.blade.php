@@ -283,7 +283,7 @@
                             </div>
 
                             <span class="evaluation-status-badge">
-                                {{ $hasilTerakhir->status === 'dikirim' ? 'Dikirim' : 'Draft' }}
+                                {{ $hasilTerakhir->periode?->status === 'final' ? 'Final' : 'Sementara' }}
                             </span>
                         </div>
 
@@ -322,19 +322,13 @@
                             </span>
 
                             <div>
-                                <small>ESTIMASI TUKIN</small>
-                                <strong>Tukin Neto</strong>
-                                @if (($hasilTerakhir->hari_kerja_payroll ?? 0) > 0)
-                                    <small>
-                                        Prorata {{ $hasilTerakhir->jumlah_laporan_disetujui }}
-                                        / {{ $hasilTerakhir->hari_kerja_payroll }} hari kerja
-                                        ({{ number_format((float) $hasilTerakhir->persentase_prorata_tukin, 2, ',', '.') }}%)
-                                    </small>
-                                @endif
+                                <small>BASE TUKIN (TUKIN PENUH)</small>
+                                <strong>Rp {{ number_format($baseTukin, 0, ',', '.') }}</strong>
+                                <small>Tukin diterima</small>
                             </div>
 
                             <b>
-                                Rp {{ number_format((float) ($hasilTerakhir->tukin_neto ?? 0), 0, ',', '.') }}
+                                {{ $tukinNeto !== null ? 'Rp ' . number_format((float) $tukinNeto, 0, ',', '.') : 'Belum tersedia' }}
                             </b>
                         </div>
                     </div>
@@ -348,8 +342,19 @@
 
                     <div class="evaluation-empty-state">
                         <p>Belum ada penilaian.</p>
+                        <small>Base Tukin Jabatan (Tukin Penuh):
+                            {{ $baseTukin > 0 ? 'Rp ' . number_format($baseTukin, 0, ',', '.') : 'Belum diisi' }}
+                        </small>
+                        <small>Tukin diterima belum tersedia sampai data penilaian dan verifikasi lengkap.</small>
+                        @if ($calculationIssues !== [])
+                            <ul>
+                                @foreach ($calculationIssues as $issue)
+                                    <li>{{ $issue }}</li>
+                                @endforeach
+                            </ul>
+                        @endif
                         <small>
-                            Penilaian akan diverifikasi oleh Tim Penilai BKD setelah akhir periode.
+                            Hasil periode berjalan ditampilkan sementara dan diperbarui otomatis setelah data diverifikasi.
                         </small>
                     </div>
                 @endif

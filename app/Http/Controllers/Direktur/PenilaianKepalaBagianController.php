@@ -213,9 +213,14 @@ class PenilaianKepalaBagianController extends Controller
             ->get(['id', 'indikator', 'target_default', 'bobot', 'arah_capaian', 'urutan']);
         $hasNewCalculation = $hasilTunjangan?->tunjangan_kpi !== null;
         $penilaianKpiByMasterId = $penilaianKpis->keyBy('master_kpi_id');
-        $kpiRows = $masterKpis->map(function (MasterKpi $masterKpi) use ($penilaianKpiByMasterId, $hasNewCalculation, $periode) {
+        $totalBobot = $hasNewCalculation
+            ? (float) $penilaianKpis->sum(fn (PenilaianKpi $item) => (float) ($item->bobot_digunakan ?? 0))
+            : (float) $masterKpis->sum('bobot');
+        $kpiRows = $masterKpis->map(function (MasterKpi $masterKpi) use ($penilaianKpiByMasterId, $hasNewCalculation, $periode, $totalBobot) {
             $penilaian = $penilaianKpiByMasterId->get($masterKpi->id);
-            $bobot = (float) ($penilaian?->bobot_digunakan ?? $masterKpi->bobot);
+            $bobot = $hasNewCalculation
+                ? (float) ($penilaian?->bobot_digunakan ?? $masterKpi->bobot)
+                : (float) $masterKpi->bobot;
             $batas = 110;
             $persenCapaian = min(
                 $batas,
@@ -228,25 +233,22 @@ class PenilaianKepalaBagianController extends Controller
                 'bobot' => $bobot,
                 'tertimbang' => $periode?->status === 'final' && ! $hasNewCalculation
                     ? null
-                    : $persenCapaian * ($bobot / 100),
+                    : ($totalBobot > 0 ? $persenCapaian * ($bobot / $totalBobot) : 0),
             ];
         });
 
-        $totalBobot = $hasNewCalculation
-            ? (float) $penilaianKpis->sum(fn (PenilaianKpi $item) => (float) ($item->bobot_digunakan ?? 0))
-            : (float) $masterKpis->sum('bobot');
         $capaianKpi = $hasNewCalculation
             ? (float) $hasilTunjangan->rata_skor_kpi
-            : ($periode?->status === 'final' ? null : round($masterKpis->sum(function (MasterKpi $masterKpi) use ($penilaianKpiByMasterId) {
+            : ($periode?->status === 'final' ? null : round($masterKpis->sum(function (MasterKpi $masterKpi) use ($penilaianKpiByMasterId, $totalBobot) {
                 $penilaian = $penilaianKpiByMasterId->get($masterKpi->id);
-                $bobot = (float) ($penilaian?->bobot_digunakan ?? $masterKpi->bobot);
+                $bobot = (float) $masterKpi->bobot;
                 $batas = 110;
                 $capaian = min(
                     $batas,
                     max(0, (float) ($penilaian?->persen_capaian ?? 0))
                 );
 
-                return $capaian * ($bobot / 100);
+                return $totalBobot > 0 ? $capaian * ($bobot / $totalBobot) : 0;
             }), 2));
         $penilaianDenganSkor = $penilaianKpis->filter(
             fn(PenilaianKpi $penilaian) => $penilaian->skor !== null
@@ -267,6 +269,9 @@ class PenilaianKepalaBagianController extends Controller
             ->where('periode_id', $periode->id)
             ->get()
             : collect();
+        $calculationIssues = $periode && ! $hasilTunjangan && $periode->status !== 'final'
+            ? $hasilPenilaianService->calculationBlockers($kepalaBagian, $periode)
+            : [];
         return [
             'pegawai' => $kepalaBagian,
             'periode' => $periode,
@@ -278,6 +283,8 @@ class PenilaianKepalaBagianController extends Controller
             'hasNewCalculation' => $hasNewCalculation,
             'hasilTunjangan' => $hasilTunjangan,
             'presensiPotongans' => $presensiPotongans,
+            'calculationIssues' => $calculationIssues,
+            'baseTukin' => (float) ($hasilTunjangan?->base_tukin_digunakan ?? $kepalaBagian->jabatan?->base_tukin ?? 0),
         ];
     }
 

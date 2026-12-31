@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Pegawai;
 use App\Http\Controllers\Controller;
 use App\Models\LaporanHarian;
 use App\Models\MasterTemplateLaporan;
+use App\Models\Pegawai;
 use App\Support\HariLibur;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -139,7 +140,7 @@ class LaporanHarianController extends Controller
         $redirect = redirect()
             ->route($this->routePrefix($request) . '.laporan-harian.create');
 
-        if (in_array($role, ['atasan', 'kepala_bagian'], true)) {
+        if (in_array($role, ['atasan', 'kepala_bagian', 'direktur'], true)) {
             return $redirect->with(
                 'success',
                 'Laporan harian berhasil dikirim kepada ' . $this->reviewerLabel($request) . ' untuk diverifikasi.'
@@ -350,6 +351,7 @@ class LaporanHarianController extends Controller
         return match ($request->user()->role) {
             'atasan' => 'atasan',
             'kepala_bagian' => 'kepala_bagian',
+            'direktur' => 'direktur',
             default => 'pegawai',
         };
     }
@@ -359,6 +361,7 @@ class LaporanHarianController extends Controller
         return match ($request->user()->role) {
             'atasan' => 'Kepala Bagian',
             'kepala_bagian' => 'Direktur',
+            'direktur' => 'Master',
             default => 'Atasan',
         };
     }

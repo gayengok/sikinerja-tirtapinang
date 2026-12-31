@@ -11,13 +11,24 @@ class TukinCalculator
      */
     public static function weightedKpiScore(iterable $indicators): float
     {
-        $score = 0.0;
+        $indicatorList = [];
+        $totalWeight = 0.0;
         foreach ($indicators as $indicator) {
+            $indicatorList[] = $indicator;
+            $totalWeight += (float) $indicator['weight'];
+        }
+
+        if ($totalWeight <= 0) {
+            throw new InvalidArgumentException('Total bobot KPI harus lebih dari nol.');
+        }
+
+        $score = 0.0;
+        foreach ($indicatorList as $indicator) {
             $achievement = min(
                 (float) $indicator['cap'],
                 max(0, (float) $indicator['achievement'])
             );
-            $score += $achievement * ((float) $indicator['weight'] / 100);
+            $score += $achievement * ((float) $indicator['weight'] / $totalWeight);
         }
 
         return round($score, 2);

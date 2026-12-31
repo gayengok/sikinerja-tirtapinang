@@ -9,7 +9,7 @@
             'Kurang' => 'assessment-poor',
             default => 'assessment-neutral',
         };
-        $status = $hasil->status === 'dikirim' ? 'Dikirim' : 'Draft';
+        $status = $hasil->periode?->status === 'final' ? 'Final' : 'Sementara';
         $score = (float) ($hasil->nilai_akhir ?? 0);
         $hasAllowanceBreakdown = $hasil->tunjangan_kpi !== null && $hasil->tunjangan_disiplin !== null;
         $scoreMaxDisplay = $hasAllowanceBreakdown ? 110 : 100;
@@ -18,7 +18,7 @@
     <div class="pegawai-page history-detail-page">
         <div class="history-detail-heading">
             <div class="assessment-breadcrumb">Dashboard <span>/</span> <a
-                    href="{{ route('pegawai.riwayat-penilaian.index') }}">Riwayat Penilaian</a> <span>/</span>
+                    href="{{ route(($routePrefix ?? 'pegawai') . '.riwayat-penilaian.index') }}">Riwayat Penilaian</a> <span>/</span>
                 <strong>Detail</strong></div>
             <h1>Detail Penilaian</h1>
             <p>Rincian hasil evaluasi kinerja dan tunjangan Anda.</p>
@@ -48,7 +48,7 @@
             <div><span><i class="fa-solid fa-sparkles"></i></span><strong
                     class="{{ $predicateClass }}">{{ $hasil->predikat ?? '-' }}</strong><small>PREDIKAT</small></div>
             <div><span><i class="fa-solid fa-wallet"></i></span><strong>Rp
-                    {{ number_format($hasil->tukin_neto ?? 0, 0, ',', '.') }}</strong><small>TUKIN NETO</small></div>
+                    {{ number_format($hasil->tukin_neto ?? 0, 0, ',', '.') }}</strong><small>TUKIN DITERIMA</small></div>
         </div>
         <section class="history-evaluation">
             <div class="history-section-head">
@@ -71,8 +71,10 @@
             <div class="history-card-title"><span><i class="fa-solid fa-circle-dollar-to-slot"></i></span>
                 <div>
                     <h2>Rincian Tunjangan Kinerja</h2><small>Skor KPI dan potongan disiplin</small>
-                </div><b><i class="fa-solid fa-circle-check"></i> Terverifikasi</b>
+                </div><b><i class="fa-solid fa-circle-check"></i> {{ $status }}</b>
             </div>
+            <div class="history-money-row"><span>Base Tukin Jabatan (Tukin Penuh)</span><strong>
+                    {{ $hasil->base_tukin_digunakan !== null ? 'Rp ' . number_format($hasil->base_tukin_digunakan, 0, ',', '.') : 'Belum tersedia' }}</strong></div>
             <div class="history-money-row"><span>Tunjangan KPI</span><strong>
                     {{ $hasAllowanceBreakdown ? 'Rp ' . number_format($hasil->tunjangan_kpi, 0, ',', '.') : 'Rincian lama tidak tersedia' }}</strong></div>
             <div class="history-money-row"><span>Tunjangan Disiplin setelah potongan</span><strong>
@@ -93,13 +95,12 @@
             @endforelse
             <div class="history-money-row total">
                 <div>
-                    <span>Tukin Neto</span>
+                    <span>Tukin diterima</span>
                     <small>
-                        @if (($hasil->hari_kerja_payroll ?? 0) > 0)
-                            {{ $hasil->jumlah_laporan_disetujui }}/{{ $hasil->hari_kerja_payroll }} hari kerja disetujui
-                            ({{ number_format((float) $hasil->persentase_prorata_tukin, 2, ',', '.') }}%)
+                        @if (($hasil->jumlah_laporan_disetujui ?? 0) > 0)
+                            {{ $hasil->jumlah_laporan_disetujui }} hari laporan disetujui
                         @else
-                            Total pencairan bulan ini
+                            Jumlah tunjangan setelah skor KPI dan potongan absensi
                         @endif
                     </small>
                 </div><strong>Rp
@@ -108,7 +109,7 @@
         </section>
         <section class="history-status"><span><i class="fa-solid fa-circle-info"></i></span>
             <div><strong>Status Hasil Penilaian <b>{{ $status }}</b></strong>
-                <p>Data penilaian ini merupakan {{ strtolower($status) }} dan menjadi informasi resmi hasil evaluasi Anda.
+                <p>Data penilaian ini berstatus {{ strtolower($status) }} dan dapat berubah sampai periode difinalkan.
                 </p>
             </div>
         </section>

@@ -514,11 +514,7 @@ class AbsensiAtasanController extends Controller
     ) {
         $atasan = $request->user()->pegawai;
 
-        abort_if(
-            ! $atasan,
-            403,
-            'Data pegawai untuk akun Anda tidak ditemukan.'
-        );
+        abort_if(! $atasan, 403, 'Data pegawai untuk akun Anda tidak ditemukan.');
 
         $dataAbsensi = Absensi::query()
             ->whereKey($absensi->getKey())
@@ -527,6 +523,7 @@ class AbsensiAtasanController extends Controller
                 $teamVisibility->attendanceEmployeeIds($request->user())
             )
             ->firstOrFail();
+        abort_if($dataAbsensi->pegawai_id === $atasan?->id, 403, 'Pegawai tidak boleh memverifikasi absensinya sendiri.');
 
         $validated = $request->validate([
             'keputusan' => [
@@ -561,6 +558,7 @@ class AbsensiAtasanController extends Controller
             $dataAbsensi,
             $validated,
             $atasan,
+            $request,
             $reviewerLabel,
             $notifications,
             $request
@@ -610,6 +608,7 @@ class AbsensiAtasanController extends Controller
             $routeAbsensiPenerima = match ($dataAbsensi->pegawai->user?->role) {
                 'atasan' => 'atasan.absensi-saya.show',
                 'kepala_bagian' => 'kepala_bagian.absensi-saya.show',
+                'direktur' => 'direktur.absensi-saya.show',
                 default => 'pegawai.absensi.show',
             };
 

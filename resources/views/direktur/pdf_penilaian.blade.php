@@ -374,7 +374,7 @@
         <table class="tukin-table">
             <tr>
                 <td>
-                    Base Tukin Jabatan (Plafon Struktural)
+                    Base Tukin Jabatan (Tukin Penuh)
                     <span class="description">Base Tukin yang digunakan untuk kalkulasi periode ini</span>
                 </td>
                 <td class="amount">Rp {{ number_format((float) ($hasilTunjangan->base_tukin_digunakan ?? $pegawai->jabatan?->base_tukin ?? 0), 0, ',', '.') }}
@@ -417,13 +417,13 @@
                 </td>
                 <td class="amount deduction-title">{{ $hasilTunjangan->potongan_disiplin_nominal !== null ? '-Rp ' . number_format($nilaiPotongan, 0, ',', '.') : 'Rincian lama tidak tersedia' }}</td>
             </tr>
-            @if (($hasilTunjangan->hari_kerja_payroll ?? 0) > 0)
+            @if (($hasilTunjangan->jumlah_laporan_disetujui ?? 0) > 0)
                 <tr>
                     <td>
-                        Porsi laporan kinerja disetujui
-                        <span class="description">{{ $hasilTunjangan->jumlah_laporan_disetujui }}/{{ $hasilTunjangan->hari_kerja_payroll }} hari kerja dalam bulan payroll</span>
+                        Laporan disetujui
+                        <span class="description">{{ $hasilTunjangan->jumlah_laporan_disetujui }} hari</span>
                     </td>
-                    <td class="amount">{{ number_format((float) $hasilTunjangan->persentase_prorata_tukin, 2, ',', '.') }}%</td>
+                    <td class="amount">{{ $hasilTunjangan->jumlah_laporan_disetujui }} hari</td>
                 </tr>
             @endif
             <tr class="net-row">

@@ -22,7 +22,7 @@
 
         <aside class="master-kpi-rule"><i class="fa-solid fa-circle-info"></i>
             <div><strong>Informasi Ketentuan Bobot:</strong>
-                <p>Total bobot KPI untuk satu jabatan wajib tepat <b>100%</b> saat kalkulasi.</p>
+                <p>Total bobot KPI untuk satu jabatan harus tepat <b>60% atau 100%</b>; bobot dinormalisasi sebelum porsi KPI 60% diterapkan.</p>
             </div>
         </aside>
         <section class="master-kpi-edit-card">

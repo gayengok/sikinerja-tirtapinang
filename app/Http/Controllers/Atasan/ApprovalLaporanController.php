@@ -153,6 +153,7 @@ class ApprovalLaporanController extends Controller
         $bawahanIds = $teamVisibility->reportEmployeeIds($request->user());
 
         abort_unless($bawahanIds->contains($laporanHarian->pegawai_id), 403, 'Anda tidak memiliki akses terhadap laporan ini.');
+        abort_if($laporanHarian->pegawai_id === $atasan?->id, 403, 'Pegawai tidak boleh memverifikasi laporannya sendiri.');
 
         if ($laporanHarian->status !== 'diajukan') {
             return redirect()
@@ -160,7 +161,7 @@ class ApprovalLaporanController extends Controller
                 ->with('error', 'Hanya laporan berstatus "diajukan" yang dapat disetujui.');
         }
 
-        DB::transaction(function () use ($laporanHarian, $atasan, $notifications) {
+        DB::transaction(function () use ($laporanHarian, $atasan, $request, $notifications) {
             $laporanHarian->update([
                 'status' => 'disetujui',
                 'disetujui_oleh' => $atasan->id,
@@ -197,7 +198,8 @@ class ApprovalLaporanController extends Controller
         Request $request,
         LaporanHarian $laporanHarian,
         TeamVisibilityService $teamVisibility,
-        PegawaiNotificationService $notifications
+        PegawaiNotificationService $notifications,
+        HasilPenilaianService $hasilPenilaianService
     ) {
         $atasan = $request->user()->pegawai;
 
@@ -206,6 +208,7 @@ class ApprovalLaporanController extends Controller
         $bawahanIds = $teamVisibility->reportEmployeeIds($request->user());
 
         abort_unless($bawahanIds->contains($laporanHarian->pegawai_id), 403, 'Anda tidak memiliki akses terhadap laporan ini.');
+        abort_if($laporanHarian->pegawai_id === $atasan?->id, 403, 'Pegawai tidak boleh memverifikasi laporannya sendiri.');
 
         if ($laporanHarian->status !== 'diajukan') {
             return redirect()
@@ -232,7 +235,7 @@ class ApprovalLaporanController extends Controller
         $catatanBaru = trim(($laporanHarian->catatan ? $laporanHarian->catatan . "\n\n" : '')
             . '[Ditolak oleh ' . $penolak . ']: ' . $validated['alasan_penolakan']);
 
-        DB::transaction(function () use ($laporanHarian, $atasan, $catatanBaru, $validated, $notifications) {
+        DB::transaction(function () use ($laporanHarian, $atasan, $request, $catatanBaru, $validated, $notifications) {
             $laporanHarian->update([
                 'status' => 'ditolak',
                 'catatan' => $catatanBaru,
@@ -252,8 +255,17 @@ class ApprovalLaporanController extends Controller
             );
         });
 
+        $laporanHarian->loadMissing('pegawai');
+        $sync = $hasilPenilaianService->syncForDate(
+            $laporanHarian->pegawai,
+            $laporanHarian->tanggal->toDateString()
+        );
+
         return redirect()
             ->route($teamVisibility->routePrefix($request->user()) . '.laporan.index')
-            ->with('success', 'Laporan berhasil ditolak.');
+            ->with('success', 'Laporan berhasil ditolak. '
+                . ($sync['result']
+                    ? 'Hasil KPI dan Tukin diperbarui otomatis.'
+                    : 'Laporan ditolak tidak dihitung; perhitungan tertunda: ' . $sync['issue']));
     }
 }

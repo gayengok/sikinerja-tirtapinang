@@ -2860,3 +2860,29 @@ fieldset.manual-disabled {
     background: #fff;
     pointer-events: auto;
 }
+
+/* Izin is a single full-day status, not two attendance punches. */
+.attendance-dashboard-page .manual-types button[data-izin-recorded="true"] {
+    background: #eef3f8;
+    color: #526174;
+    border: 1.5px solid #b8c6d4;
+    box-shadow: none;
+    font-weight: 700;
+}
+.attendance-dashboard-page .manual-presence-card .manual-izin-recorded {
+    align-items: flex-start;
+    margin: 0 0 14px;
+    padding: 2px 4px;
+    line-height: 1.5;
+}
+.attendance-dashboard-page .manual-presence-card .manual-izin-recorded span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.attendance-dashboard-page .manual-izin-recorded + .manual-submit:disabled {
+    background: #e8eef2;
+    color: #526174;
+    box-shadow: none;
+    cursor: default;
+    opacity: 1;
+}

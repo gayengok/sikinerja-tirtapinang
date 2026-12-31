@@ -514,11 +514,7 @@ class AbsensiAtasanController extends Controller
     ) {
         $atasan = $request->user()->pegawai;
 
-        abort_if(
-            ! $atasan,
-            403,
-            'Data pegawai untuk akun Anda tidak ditemukan.'
-        );
+        abort_if(! $atasan, 403, 'Data pegawai untuk akun Anda tidak ditemukan.');
 
         $dataAbsensi = Absensi::query()
             ->whereKey($absensi->getKey())
@@ -527,6 +523,7 @@ class AbsensiAtasanController extends Controller
                 $teamVisibility->attendanceEmployeeIds($request->user())
             )
             ->firstOrFail();
+        abort_if($dataAbsensi->pegawai_id === $atasan?->id, 403, 'Pegawai tidak boleh memverifikasi absensinya sendiri.');
 
         $validated = $request->validate([
             'keputusan' => [
@@ -561,13 +558,16 @@ class AbsensiAtasanController extends Controller
             $dataAbsensi,
             $validated,
             $atasan,
+            $request,
             $reviewerLabel,
             $notifications
         ) {
+            Pegawai::query()->whereKey($dataAbsensi->pegawai_id)->lockForUpdate()->firstOrFail();
             $dataAbsensi = Absensi::query()->whereKey($dataAbsensi->id)->lockForUpdate()->firstOrFail();
             $statusVerifikasiSebelumnya = $dataAbsensi->status_verifikasi;
             if ($validated['keputusan'] === 'batalkan') {
                 abort_unless($statusVerifikasiSebelumnya === 'terverifikasi', 409);
+                app(\App\Services\Cuti\IzinPresensiKuotaService::class)->sinkronkan($dataAbsensi, false, $request->user()->id);
                 $dataAbsensi->forceFill([
                     'status_verifikasi' => null,
                     'catatan_verifikasi' => null,
@@ -582,6 +582,9 @@ class AbsensiAtasanController extends Controller
                 return;
             }
             abort_if($statusVerifikasiSebelumnya === 'terverifikasi', 409);
+            if ($validated['keputusan'] === 'terverifikasi') {
+                app(\App\Services\Cuti\IzinPresensiKuotaService::class)->sinkronkan($dataAbsensi, true, $request->user()->id);
+            }
 
             $dataAbsensi->forceFill([
                 'status_verifikasi' => $validated['keputusan'],
@@ -604,6 +607,7 @@ class AbsensiAtasanController extends Controller
             $routeAbsensiPenerima = match ($dataAbsensi->pegawai->user?->role) {
                 'atasan' => 'atasan.absensi-saya.show',
                 'kepala_bagian' => 'kepala_bagian.absensi-saya.show',
+                'direktur' => 'direktur.absensi-saya.show',
                 default => 'pegawai.absensi.show',
             };
 

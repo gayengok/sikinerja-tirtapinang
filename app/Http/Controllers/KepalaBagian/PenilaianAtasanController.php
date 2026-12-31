@@ -152,7 +152,7 @@ class PenilaianAtasanController extends Controller
             ->with('success', 'Penilaian KPI atasan berhasil disimpan.');
     }
 
-    public function show(Request $request, Pegawai $pegawai)
+    public function show(Request $request, Pegawai $pegawai, HasilPenilaianService $hasilPenilaianService)
     {
         $atasan = $this->cekAtasanBawahan($request, $pegawai);
         $atasan->load('jabatan.divisi');
@@ -163,21 +163,31 @@ class PenilaianAtasanController extends Controller
             ->get();
         $masterKpis = MasterKpi::where('jabatan_id', $atasan->jabatan_id)
             ->get(['id', 'bobot']);
+        $canSyncPeriode = $periode !== null
+            && $periode->status === 'berjalan'
+            && $periode->tanggal_mulai->lte(now()->toDateString())
+            && $periode->tanggal_selesai->gte(now()->toDateString());
         $hasilTunjangan = $periode
-            ? HasilPenilaian::where('pegawai_id', $atasan->id)
-                ->where('periode_id', $periode->id)
-                ->first()
+            ? ($canSyncPeriode
+                ? $hasilPenilaianService->syncForPegawai($atasan, $periode)
+                : HasilPenilaian::where('pegawai_id', $atasan->id)
+                    ->where('periode_id', $periode->id)
+                    ->first())
             : null;
+        $calculationIssues = $periode && ! $hasilTunjangan && $periode->status !== 'final'
+            ? $hasilPenilaianService->calculationBlockers($atasan, $periode)
+            : [];
         $hasNewCalculation = $hasilTunjangan?->tunjangan_kpi !== null;
         $totalBobot = (float) $masterKpis->sum('bobot');
         $penilaianKpiByMasterId = $penilaianKpis->keyBy('master_kpi_id');
         $capaianKpi = $hasNewCalculation
             ? (float) $hasilTunjangan->rata_skor_kpi
-            : ($periode?->status === 'final' ? null : round($masterKpis->sum(function (MasterKpi $masterKpi) use ($penilaianKpiByMasterId) {
+            : ($periode?->status === 'final' ? null : round($masterKpis->sum(function (MasterKpi $masterKpi) use ($penilaianKpiByMasterId, $totalBobot) {
                 $penilaian = $penilaianKpiByMasterId->get($masterKpi->id);
                 $capaian = min(110, max(0, (float) ($penilaian->persen_capaian ?? 0)));
+                $bobot = (float) $masterKpi->bobot;
 
-                return $capaian * ((float) ($penilaian->bobot_digunakan ?? $masterKpi->bobot) / 100);
+                return $totalBobot > 0 ? $capaian * ($bobot / $totalBobot) : 0;
             }), 2));
         $penilaianDenganSkor = $penilaianKpis->filter(
             fn (PenilaianKpi $penilaian) => $penilaian->skor !== null
@@ -210,6 +220,7 @@ class PenilaianAtasanController extends Controller
             'presensiPotongans' => $presensiPotongans,
             'hasNewCalculation' => $hasNewCalculation,
             'baseTukin' => (float) ($hasilTunjangan?->base_tukin_digunakan ?? $atasan->jabatan->base_tukin ?? 0),
+            'calculationIssues' => $calculationIssues,
         ]);
     }
 

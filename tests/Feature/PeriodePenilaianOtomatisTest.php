@@ -148,6 +148,43 @@ class PeriodePenilaianOtomatisTest extends TestCase
         }
     }
 
+    public function test_final_period_cannot_be_edited_or_deleted(): void
+    {
+        $master = User::create([
+            'name' => 'Master Uji',
+            'email' => 'master.final.periode@contoh.test',
+            'password' => bcrypt('password'),
+            'role' => 'master',
+        ]);
+        $periode = PeriodePenilaian::create([
+            'nama_periode' => 'Periode Final Terkunci',
+            'tanggal_mulai' => '2026-09-01',
+            'tanggal_selesai' => '2026-09-30',
+            'status' => 'final',
+        ]);
+
+        $this->actingAs($master)
+            ->get(route('master.periode-penilaian.edit', $periode))
+            ->assertUnprocessable();
+
+        $this->put(route('master.periode-penilaian.update', $periode), [
+            'nama_periode' => 'Nama Baru',
+            'tanggal_mulai' => '2026-09-01',
+            'tanggal_selesai' => '2026-10-01',
+            'status' => 'berjalan',
+        ])->assertUnprocessable();
+
+        $this->delete(route('master.periode-penilaian.destroy', $periode))
+            ->assertRedirect(route('master.periode-penilaian.index'))
+            ->assertSessionHas('error', 'Periode final tidak dapat diubah atau dihapus.');
+
+        $this->assertDatabaseHas('periode_penilaians', [
+            'id' => $periode->id,
+            'nama_periode' => 'Periode Final Terkunci',
+            'status' => 'final',
+        ]);
+    }
+
     private function createPegawai(): array
     {
         $divisi = Divisi::create(['nama_divisi' => 'Divisi Uji']);

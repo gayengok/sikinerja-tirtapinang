@@ -162,20 +162,25 @@
                         </div>
 
                         <div class="atasan-detail-row">
-                            <span>Tukin Neto</span>
+                            <span>Base Tukin Jabatan (Tukin Penuh)</span>
+                            <strong>
+                                {{ $hasilTerakhir->base_tukin_digunakan !== null
+                                    ? 'Rp ' . number_format($hasilTerakhir->base_tukin_digunakan, 0, ',', '.')
+                                    : 'Belum tersedia' }}
+                            </strong>
+                        </div>
+                        <div class="atasan-detail-row">
+                            <span>Tukin diterima</span>
                             <strong>
                                 {{ $hasilTerakhir->tukin_neto !== null
                                     ? 'Rp ' . number_format($hasilTerakhir->tukin_neto, 0, ',', '.')
                                     : 'Belum tersedia' }}
                             </strong>
                         </div>
-                        @if (($hasilTerakhir->hari_kerja_payroll ?? 0) > 0)
+                        @if (($hasilTerakhir->jumlah_laporan_disetujui ?? 0) > 0)
                             <div class="atasan-detail-row">
-                                <span>Prorata laporan disetujui</span>
-                                <strong>
-                                    {{ $hasilTerakhir->jumlah_laporan_disetujui }}/{{ $hasilTerakhir->hari_kerja_payroll }}
-                                    hari ({{ number_format((float) $hasilTerakhir->persentase_prorata_tukin, 2, ',', '.') }}%)
-                                </strong>
+                                <span>Laporan disetujui</span>
+                                <strong>{{ $hasilTerakhir->jumlah_laporan_disetujui }} hari</strong>
                             </div>
                         @endif
                     </div>

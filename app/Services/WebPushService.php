@@ -31,7 +31,7 @@ class WebPushService
 
     public static function personalAttendanceEligible(User $user): bool
     {
-        return in_array($user->role, ['pegawai', 'atasan', 'kepala_bagian'], true)
+        return in_array($user->role, ['pegawai', 'atasan', 'kepala_bagian', 'direktur'], true)
             && self::eligible($user);
     }
 
@@ -56,6 +56,7 @@ class WebPushService
         return match ($user->role) {
             'atasan' => 'atasan.absensi-saya',
             'kepala_bagian' => 'kepala_bagian.absensi-saya',
+            'direktur' => 'direktur.absensi-saya',
             default => 'pegawai.absensi',
         };
     }

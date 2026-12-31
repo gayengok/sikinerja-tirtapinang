@@ -43,7 +43,7 @@
                 </div>
                 <div class="master-kpi-show-progress"><i style="width: {{ min((float) $masterKpi->bobot, 100) }}%"></i>
                 </div>
-                <p>Total bobot semua indikator harus tepat <b>100%</b> saat kalkulasi.</p>
+                <p>Total bobot semua indikator harus tepat <b>60% atau 100%</b>; bobot dinormalisasi sebelum porsi KPI 60% diterapkan.</p>
             </div>
 
             <div class="master-kpi-show-direction">

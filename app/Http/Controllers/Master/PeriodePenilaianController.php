@@ -65,11 +65,15 @@ class PeriodePenilaianController extends Controller
 
     public function edit(PeriodePenilaian $periodePenilaian)
     {
+        abort_if($periodePenilaian->status === 'final', 422, 'Periode final tidak dapat diubah.');
+
         return view('master.periode-penilaian.edit', compact('periodePenilaian'));
     }
 
     public function update(Request $request, PeriodePenilaian $periodePenilaian)
     {
+        abort_if($periodePenilaian->status === 'final', 422, 'Periode final tidak dapat diubah.');
+
         $validated = $request->validate([
             'nama_periode' => [
                 'required',
@@ -98,6 +102,12 @@ class PeriodePenilaianController extends Controller
 
     public function destroy(PeriodePenilaian $periodePenilaian)
     {
+        if ($periodePenilaian->status === 'final') {
+            return redirect()
+                ->route('master.periode-penilaian.index')
+                ->with('error', 'Periode final tidak dapat diubah atau dihapus.');
+        }
+
         $jumlahHasil = $periodePenilaian->hasilPenilaians()->count();
         $jumlahPenilaianKpi = $periodePenilaian->penilaianKpis()->count();
         if ($jumlahHasil > 0 || $jumlahPenilaianKpi > 0) {

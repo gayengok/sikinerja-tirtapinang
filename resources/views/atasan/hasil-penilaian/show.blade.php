@@ -8,7 +8,7 @@
         $hasAllowanceBreakdown = $hasil && $hasil->tunjangan_kpi !== null && $hasil->tunjangan_disiplin !== null;
         $scoreMaxDisplay = $hasAllowanceBreakdown ? $maxKpiScore : 100;
         $scoreProgress = $scoreMaxDisplay > 0 ? min(100, max(0, ($score / $scoreMaxDisplay) * 100)) : 0;
-        $statusLabel = $hasil?->status === 'dikirim' ? 'Dikirim' : 'Draft / Meninjau Ulang';
+        $statusLabel = $periode?->status === 'final' ? 'Final' : 'Sementara';
         $badge = match ($hasil?->predikat) {
             'Istimewa', 'Sangat Baik' => 'excellent',
             'Baik' => 'good',
@@ -64,7 +64,9 @@
                 <i class="fa-solid fa-triangle-exclamation"></i>
                 <div>
                     <strong>Hasil belum dihitung</strong>
-                    <p>Pastikan laporan KPI terkait sudah disetujui, target dan realisasi semua KPI lengkap, bobot total 100%, serta aturan potongan dan jadwal kerja tersedia.</p>
+                    <p>Base Tukin Jabatan (Tukin Penuh): {{ $baseTukin > 0 ? 'Rp ' . number_format($baseTukin, 0, ',', '.') : 'Belum diisi' }}</p>
+                    <p>Tukin diterima belum tersedia sampai data penilaian dan verifikasi lengkap.</p>
+                    <p>Pastikan laporan KPI terkait sudah disetujui, target dan realisasi semua KPI lengkap, bobot total 60% atau 100%, serta aturan potongan dan jadwal kerja tersedia.</p>
                     @if ($calculationIssues !== [])
                         <ul>
                             @foreach ($calculationIssues as $issue)
@@ -126,16 +128,13 @@
                     <div><h2>Rincian Tunjangan Kinerja</h2><p>Kalkulasi skor KPI dan potongan disiplin</p></div>
                 </div>
                 <div class="hasil-money-row">
-                    <span>Base Tukin Jabatan</span>
+                    <span>Base Tukin Jabatan (Tukin Penuh)</span>
                     <strong>Rp {{ number_format($baseTukin, 0, ',', '.') }}</strong>
                 </div>
                 @if (($hasil->hari_kerja_payroll ?? 0) > 0)
                     <div class="hasil-money-row">
-                        <span>Porsi laporan yang disetujui</span>
-                        <strong>
-                            {{ number_format((float) $hasil->persentase_prorata_tukin, 2, ',', '.') }}%
-                            ({{ $hasil->jumlah_laporan_disetujui }}/{{ $hasil->hari_kerja_payroll }} hari kerja)
-                        </strong>
+                        <span>Laporan yang disetujui</span>
+                        <strong>{{ $hasil->jumlah_laporan_disetujui }} hari</strong>
                     </div>
                 @endif
                 <div class="hasil-money-row">
@@ -163,31 +162,8 @@
                     @endforelse
                 </div>
                 <div class="hasil-net-total">
-                    <small>TOTAL TUNJANGAN DITERIMA</small>
+                    <small>TUKIN DITERIMA</small>
                     <strong>Rp {{ number_format($hasil->tukin_neto ?? 0, 0, ',', '.') }}</strong>
-                </div>
-                <h3 class="mt-4">Rincian Capaian KPI</h3>
-                <div class="table-responsive">
-                    <table class="table table-sm">
-                        <thead><tr><th>Indikator</th><th>Target</th><th>Realisasi</th><th>Capaian</th><th>Bobot</th><th>Kontribusi skor</th></tr></thead>
-                        <tbody>
-                            @foreach ($masterKpis as $masterKpi)
-                                @php
-                                    $penilaian = $penilaianKpis->get($masterKpi->id);
-                                    $capaian = (float) ($penilaian?->persen_capaian ?? 0);
-                                    $bobotDipakai = (float) ($penilaian?->bobot_digunakan ?? $masterKpi->bobot);
-                                @endphp
-                                <tr>
-                                    <td>{{ $masterKpi->indikator }}</td>
-                                    <td>{{ number_format((float) $penilaian?->target, 2, ',', '.') }}</td>
-                                    <td>{{ number_format((float) $penilaian?->realisasi_final, 2, ',', '.') }}</td>
-                                    <td>{{ number_format($capaian, 2, ',', '.') }}%</td>
-                                    <td>{{ number_format($bobotDipakai, 2, ',', '.') }}%</td>
-                                    <td>{{ number_format($capaian * $bobotDipakai / 100, 2, ',', '.') }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
                 </div>
             </section>
             <div class="hasil-date">

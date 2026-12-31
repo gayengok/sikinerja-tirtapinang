@@ -54,16 +54,18 @@ class TeamVisibilityService
 
     public function reportEmployeeIds(User $user): Collection
     {
-        $pegawaiIds = $this->employeeIds($user);
+        $pegawai = $user->pegawai;
+        abort_if(! $pegawai, 403, 'Data pegawai untuk akun Anda tidak ditemukan.');
 
-        if ($user->role !== 'kepala_bagian') {
-            return $pegawaiIds;
-        }
-
-        $kepalaBagian = $user->pegawai;
-        $atasanIds = $this->assignedAtasanIds($kepalaBagian);
-
-        return $pegawaiIds->merge($atasanIds)->unique()->values();
+        return match ($user->role) {
+            'atasan' => $pegawai->bawahans()->pluck('id'),
+            'kepala_bagian' => $this->assignedAtasanIds($pegawai),
+            'direktur' => $pegawai->bawahans()
+                ->whereHas('user', fn ($query) => $query->where('role', 'kepala_bagian'))
+                ->where('status', 'aktif')
+                ->pluck('id'),
+            default => collect(),
+        };
     }
 
     public function teamMemberIds(User $user): Collection

@@ -65,7 +65,7 @@ class JabatanController extends Controller
             'divisi_id' => ['required', 'exists:divisis,id'],
             'nama_jabatan' => ['required', 'string', 'max:255'],
             'grade' => ['required', 'string', 'max:50'],
-            'base_tukin' => ['required', 'numeric', 'min:0'],
+            'base_tukin' => ['required', 'numeric', 'gt:0'],
         ], [
             'divisi_id.required' => 'Divisi wajib dipilih.',
             'divisi_id.exists' => 'Divisi yang dipilih tidak valid.',
@@ -73,6 +73,7 @@ class JabatanController extends Controller
             'grade.required' => 'Grade wajib diisi.',
             'base_tukin.required' => 'Base tukin wajib diisi.',
             'base_tukin.numeric' => 'Base tukin harus berupa angka.',
+            'base_tukin.gt' => 'Base tukin harus lebih dari nol.',
         ]);
 
         Jabatan::create($validated);
@@ -122,7 +123,7 @@ class JabatanController extends Controller
             'divisi_id' => ['required', 'exists:divisis,id'],
             'nama_jabatan' => ['required', 'string', 'max:255'],
             'grade' => ['required', 'string', 'max:50'],
-            'base_tukin' => ['required', 'numeric', 'min:0'],
+            'base_tukin' => ['required', 'numeric', 'gt:0'],
         ], [
             'divisi_id.required' => 'Divisi wajib dipilih.',
             'divisi_id.exists' => 'Divisi yang dipilih tidak valid.',
@@ -130,6 +131,7 @@ class JabatanController extends Controller
             'grade.required' => 'Grade wajib diisi.',
             'base_tukin.required' => 'Base tukin wajib diisi.',
             'base_tukin.numeric' => 'Base tukin harus berupa angka.',
+            'base_tukin.gt' => 'Base tukin harus lebih dari nol.',
         ]);
 
         $jabatan->update($validated);

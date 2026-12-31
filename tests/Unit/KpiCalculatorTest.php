@@ -39,6 +39,21 @@ class KpiCalculatorTest extends TestCase
         $this->assertSame(2400000.0, $allowances['tukin_neto']);
     }
 
+    public function test_legacy_sixty_point_kpi_weights_are_normalized_before_the_sixty_percent_share(): void
+    {
+        $score = TukinCalculator::weightedKpiScore([
+            ['achievement' => 100, 'weight' => 15, 'cap' => 110],
+            ['achievement' => 100, 'weight' => 15, 'cap' => 110],
+            ['achievement' => 100, 'weight' => 15, 'cap' => 110],
+            ['achievement' => 100, 'weight' => 15, 'cap' => 110],
+        ]);
+        $allowances = TukinCalculator::calculateAllowances(2000000, $score, 60, 40, 0);
+
+        $this->assertSame(100.0, $score);
+        $this->assertSame(1200000.0, $allowances['tunjangan_kpi']);
+        $this->assertSame(2000000.0, $allowances['tukin_neto']);
+    }
+
     public function test_predicate_boundaries_use_the_requested_labels(): void
     {
         $this->assertSame('Istimewa', TukinCalculator::predicate(110));

@@ -560,8 +560,7 @@ class AbsensiAtasanController extends Controller
             $atasan,
             $request,
             $reviewerLabel,
-            $notifications,
-            $request
+            $notifications
         ) {
             Pegawai::query()->whereKey($dataAbsensi->pegawai_id)->lockForUpdate()->firstOrFail();
             $dataAbsensi = Absensi::query()->whereKey($dataAbsensi->id)->lockForUpdate()->firstOrFail();

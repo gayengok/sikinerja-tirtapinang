@@ -129,6 +129,13 @@
                     <div><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i><span>Absen masuk</span><strong id="workCalendarDetailEntry"></strong></div>
                     <div><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i><span>Absen pulang</span><strong id="workCalendarDetailExit"></strong></div>
                 </div>
+                <div class="work-calendar-detail-schedule" id="workCalendarReasonSection" hidden>
+                    <span class="work-calendar-schedule-icon" aria-hidden="true"><i class="fa-solid fa-message"></i></span>
+                    <div class="work-calendar-schedule-copy">
+                        <span>Alasan Izin</span>
+                        <p id="workCalendarDetailReason" style="white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 500;"></p>
+                    </div>
+                </div>
                 <p id="workCalendarDetailNote" class="work-calendar-note" hidden></p>
             </div>
         </dialog>
@@ -154,7 +161,9 @@
                     line(item, 'strong', day.title);
                     if (category === 'missing') return;
                     if (category === 'excused') {
-                        line(item, 'p', day.leave_name || day.label).className = 'summary-leave-name';
+                        const isIzin = day.label === 'Izin';
+                        line(item, 'p', isIzin ? 'Izin' : (day.leave_name || day.label)).className = 'summary-leave-name';
+                        if (isIzin) line(item, 'p', day.description?.trim() || 'Alasan izin tidak tercatat.');
                         return;
                     }
                     const punches = document.createElement('div'); punches.className = 'work-calendar-punches'; item.append(punches);
@@ -188,19 +197,24 @@
                     trigger = button;
                     setText('workCalendarDetailDate', day.title);
                     const isHoliday = day.holiday;
+                    const isExcused = !isHoliday && day.state === 'excused';
+                    const isIzin = isExcused && day.label === 'Izin';
+                    const hidePunches = isHoliday || isExcused;
                     dialog.classList.toggle('is-holiday-detail', isHoliday);
                     setText('workCalendarDetailTitle', isHoliday ? 'Hari Libur' : 'Riwayat Presensi');
                     const icon = document.querySelector('#workCalendarDetailIcon i');
                     icon.className = isHoliday ? 'fa-solid fa-calendar-xmark' : 'fa-solid fa-clock-rotate-left';
-                    document.getElementById('workCalendarScheduleSection').hidden = isHoliday;
-                    document.getElementById('workCalendarPunchSection').hidden = isHoliday;
-                    setText('workCalendarDetailStatus', isHoliday ? (day.reason || day.label) : day.label);
+                    document.getElementById('workCalendarScheduleSection').hidden = hidePunches;
+                    document.getElementById('workCalendarPunchSection').hidden = hidePunches;
+                    document.getElementById('workCalendarReasonSection').hidden = !isIzin;
+                    setText('workCalendarDetailReason', isIzin ? (day.description?.trim() || 'Alasan izin tidak tercatat.') : '');
+                    setText('workCalendarDetailStatus', isHoliday ? (day.reason || day.label) : (isExcused && !isIzin ? (day.leave_name || day.label) : day.label));
                     const statusStyle = ['incomplete', 'awaiting'].includes(day.marker) ? day.marker : (day.state === 'neutral' ? day.marker : day.state);
                     document.getElementById('workCalendarDetailStatus').className = 'work-calendar-status work-calendar-status--' + statusStyle;
-                    setText('workCalendarDetailSchedule', day.schedule);
-                    setText('workCalendarDetailEntry', day.entry || 'Belum tercatat');
-                    setText('workCalendarDetailExit', day.exit || 'Belum tercatat');
-                    setText('workCalendarDetailNote', isHoliday ? '' : day.note);
+                    setText('workCalendarDetailSchedule', hidePunches ? '' : day.schedule);
+                    setText('workCalendarDetailEntry', hidePunches ? '' : (day.entry || 'Belum tercatat'));
+                    setText('workCalendarDetailExit', hidePunches ? '' : (day.exit || 'Belum tercatat'));
+                    setText('workCalendarDetailNote', hidePunches ? '' : day.note);
                     if (typeof dialog.showModal === 'function') dialog.showModal();
                     else dialog.setAttribute('open', '');
                 });

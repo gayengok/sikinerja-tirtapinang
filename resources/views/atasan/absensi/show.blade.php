@@ -236,6 +236,17 @@
                         @endif
                     </div>
 
+                    @if ($absensi->status === 'izin')
+                        <div class="attendance-verification-history">
+                            <strong>Alasan Izin</strong>
+                            <p style="white-space:pre-wrap;overflow-wrap:anywhere;">{{ $absensi->keterangan ?? '-' }}</p>
+                            @if (data_get($absensi->detail_presensi, 'masuk.izin_potong_cuti') || data_get($absensi->detail_presensi, 'pulang.izin_potong_cuti'))
+                                <small>Verifikasi izin memotong 1 hari kuota cuti tahunan. Pembatalan verifikasi mengembalikan kuota.</small>
+                            @endif
+                            @error('keputusan') <p role="alert" style="color:#b91c1c;">{{ $message }}</p> @enderror
+                        </div>
+                    @endif
+
                     @if ($statusVerifikasi)
                         <div class="attendance-verification-history">
                             <span>

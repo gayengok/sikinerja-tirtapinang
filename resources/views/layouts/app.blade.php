@@ -85,6 +85,7 @@
 <body data-role="{{ auth()->user()->role ?? 'guest' }}"
     class="mobile-only-mode role-{{ auth()->user()->role ?? 'guest' }} {{ in_array(auth()->user()?->role, ['kepala_bagian', 'direktur'], true) ? 'role-atasan' : '' }} {{ request()->routeIs('atasan.absensi.*', 'atasan.absensi-saya.*', 'kepala_bagian.absensi.*') ? 'desktop-atasan-attendance' : '' }}">
     @include('components.pwa-splash')
+    @include('components.new-year-popup')
 
 
     <script>

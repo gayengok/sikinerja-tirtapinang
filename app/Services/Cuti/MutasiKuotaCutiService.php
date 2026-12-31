@@ -2,6 +2,7 @@
 
 namespace App\Services\Cuti;
 
+use App\Models\Absensi;
 use App\Models\KuotaCuti;
 use App\Models\MutasiKuotaCuti;
 use App\Models\PengajuanCuti;
@@ -206,7 +207,8 @@ class MutasiKuotaCutiService
         string $jenisMutasi,
         int $jumlahHari,
         array $saldoSebelum,
-        array $saldoSesudah
+        array $saldoSesudah,
+        ?string $aksiIzin = null
     ): void {
         $this->validasiJenisMutasi($jenisMutasi);
 
@@ -302,7 +304,11 @@ class MutasiKuotaCutiService
                 'kuota_akumulasi' => -$jumlahHari,
             ],
 
-            MutasiKuotaCuti::JENIS_KOREKSI => null,
+            MutasiKuotaCuti::JENIS_KOREKSI => match ($aksiIzin) {
+                'potong' => $jumlahHari === 1 && !$tanpaBatas && $saldoSebelum['sisa_kuota'] >= 1 ? ['kuota_terpakai' => 1] : null,
+                'kembali' => $jumlahHari === 1 && !$tanpaBatas && $saldoSebelum['kuota_terpakai'] >= 1 ? ['kuota_terpakai' => -1] : null,
+                default => null,
+            },
         };
 
         if (
@@ -436,11 +442,28 @@ class MutasiKuotaCutiService
             }
         }
 
+        // A narrowly scoped correction for verified attendance leave; ordinary
+        // cuti usage still requires a director-approved PengajuanCuti.
+        $aksiIzin = null;
+        if ($jenisMutasi === MutasiKuotaCuti::JENIS_KOREKSI && ($metadata['sumber'] ?? null) === 'izin_presensi') {
+            $absensi = Absensi::query()->find($metadata['absensi_id'] ?? 0);
+            if (!$absensi || $absensi->status !== 'izin'
+                || (int) $absensi->pegawai_id !== (int) $kuotaTersimpan->pegawai_id
+                || $kuotaTersimpan->jenisCuti?->kode !== 'CT-PDAM'
+                || (string) $kuotaTersimpan->kode_periode !== (string) $absensi->tanggal->year
+                || ! (data_get($absensi->detail_presensi, 'masuk.izin_potong_cuti') || data_get($absensi->detail_presensi, 'pulang.izin_potong_cuti'))
+                || $userId === null || $pengajuanId !== null || $persetujuanId !== null
+                || (($metadata['aksi'] ?? null) === 'kembali') !== ($absensi->status_verifikasi === 'terverifikasi')) {
+                throw new InvalidArgumentException('Referensi koreksi izin presensi tidak valid.');
+            }
+            $aksiIzin = $metadata['aksi'] ?? null;
+        }
         $this->validasiPerubahan(
             $jenisMutasi,
             $jumlahHari,
             $saldoSebelum,
-            $saldoSesudah
+            $saldoSesudah,
+            $aksiIzin
         );
 
         $jenisMemerlukanPengajuan = [

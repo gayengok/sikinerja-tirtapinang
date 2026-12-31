@@ -562,12 +562,15 @@ class AbsensiAtasanController extends Controller
             $validated,
             $atasan,
             $reviewerLabel,
-            $notifications
+            $notifications,
+            $request
         ) {
+            Pegawai::query()->whereKey($dataAbsensi->pegawai_id)->lockForUpdate()->firstOrFail();
             $dataAbsensi = Absensi::query()->whereKey($dataAbsensi->id)->lockForUpdate()->firstOrFail();
             $statusVerifikasiSebelumnya = $dataAbsensi->status_verifikasi;
             if ($validated['keputusan'] === 'batalkan') {
                 abort_unless($statusVerifikasiSebelumnya === 'terverifikasi', 409);
+                app(\App\Services\Cuti\IzinPresensiKuotaService::class)->sinkronkan($dataAbsensi, false, $request->user()->id);
                 $dataAbsensi->forceFill([
                     'status_verifikasi' => null,
                     'catatan_verifikasi' => null,
@@ -582,6 +585,9 @@ class AbsensiAtasanController extends Controller
                 return;
             }
             abort_if($statusVerifikasiSebelumnya === 'terverifikasi', 409);
+            if ($validated['keputusan'] === 'terverifikasi') {
+                app(\App\Services\Cuti\IzinPresensiKuotaService::class)->sinkronkan($dataAbsensi, true, $request->user()->id);
+            }
 
             $dataAbsensi->forceFill([
                 'status_verifikasi' => $validated['keputusan'],

@@ -1,0 +1,58 @@
+.ny27-popup{border:0;padding:34px 18px 12px;margin:auto;width:min(680px,96vw);max-height:calc(100dvh - 24px);box-sizing:border-box;overflow:auto;background:transparent;color:#fff;text-align:center;box-shadow:none;outline:0;isolation:isolate}
+.ny27-popup:not([open]){display:none}
+.ny27-popup::backdrop{background:radial-gradient(ellipse at center,rgba(13,87,121,.65),rgba(3,26,43,.88));backdrop-filter:blur(5px)}
+.ny27-popup[open]{animation:ny27-appear .55s cubic-bezier(.2,.8,.2,1) both}
+.ny27-close{position:absolute;z-index:4;top:12px;right:12px;width:44px;height:44px;box-sizing:border-box;padding:0;line-height:1;border:1px solid #ffffff70;border-radius:50%;background:#0d4a66;color:white;font-size:1.2rem;display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 15px #001a3480}
+.ny27-close:focus-visible{outline:3px solid #fbe2a0;outline-offset:3px}
+.ny27-logo{display:flex;flex-direction:column;align-items:center;gap:8px;margin:0 auto 4px;font-weight:800;font-size:clamp(.68rem,2vw,.9rem);letter-spacing:.11em;text-shadow:0 2px 4px #001c33}
+.ny27-logo img{width:66px;height:66px;object-fit:contain;border-radius:18px;background:white;padding:4px;box-shadow:0 6px 25px #002b4e88}
+.ny27-art{position:relative;max-width:610px;margin:8px auto 0;animation:ny27-float 3s ease-in-out infinite;filter:drop-shadow(0 14px 17px #00243b88)}
+.ny27-art-image{width:100%;height:auto;display:block;pointer-events:none}
+.ny27-popup h2{font-size:clamp(1.3rem,4vw,2rem);line-height:1.16;margin:6px 0 8px;font-weight:850;color:#fff;text-shadow:0 2px 8px #002b4e}
+.ny27-popup p{font-size:clamp(.82rem,2vw,1rem);line-height:1.5;color:#eaf8fb;margin:0 auto 18px;max-width:440px;text-shadow:0 2px 4px #002b4e}
+.ny27-timer{width:100px;height:3px;overflow:hidden;background:#ffffff35;border-radius:99px;margin:auto}
+.ny27-timer i{display:block;height:100%;background:#a2f6ef;transform-origin:left;animation:ny27-time 5s linear both}
+.ny27-flow{position:absolute;inset:10% -2% 0;pointer-events:none;overflow:hidden}
+.ny27-flow i{position:absolute;bottom:0;left:var(--x);width:var(--size);height:var(--size);border-radius:65% 35% 65% 35%;background:radial-gradient(circle at 32% 26%,#fff 3%,#bcfaff 15%,#41bce9 55%,#007faab0 90%);box-shadow:inset 0 -2px 5px #006e9e88,0 0 11px #72eeff80;transform:rotate(-45deg);opacity:0;animation:ny27-stream 2.4s linear infinite;animation-delay:var(--delay)}
+.ny27-flow i:nth-child(1){--x:3%;--size:18px;--delay:-.4s}.ny27-flow i:nth-child(2){--x:13%;--size:9px;--delay:-1.4s}.ny27-flow i:nth-child(3){--x:25%;--size:13px;--delay:-2s}.ny27-flow i:nth-child(4){--x:78%;--size:12px;--delay:-.9s}.ny27-flow i:nth-child(5){--x:90%;--size:21px;--delay:-1.8s}.ny27-flow i:nth-child(6){--x:97%;--size:10px;--delay:-.1s}
+@keyframes ny27-appear{from{opacity:0;transform:translateY(18px) scale(.89)}to{opacity:1;transform:none}}
+@keyframes ny27-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@keyframes ny27-stream{0%{opacity:0;transform:translate(0,0) rotate(-45deg) scale(.55)}18%{opacity:.85}80%{opacity:.65}100%{opacity:0;transform:translate(-12px,-210px) rotate(-45deg) scale(.85)}}
+@keyframes ny27-time{to{transform:scaleX(0)}}
+@media(max-width:480px){.ny27-popup{padding:39px 10px 14px}.ny27-logo img{width:54px;height:54px}.ny27-flow i{scale:.72}}
+
+/* The original artwork is always rendered as one intact image.
+   Only light reflections are masked and animated; no split image layers. */
+.ny27-art::before,.ny27-art::after{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    -webkit-mask-image:url("../../img/happy-new-year-2027.webp");
+    mask-image:url("../../img/happy-new-year-2027.webp");
+    -webkit-mask-size:100% 100%;mask-size:100% 100%;
+    -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
+    mix-blend-mode:screen;
+}
+/* A diagonal gloss passes across the lettering and gold numerals. */
+.ny27-art::before{
+    clip-path:polygon(15% 20%,85% 20%,88% 39%,92% 69%,84% 82%,15% 82%,10% 67%,12% 38%);
+    background:linear-gradient(112deg,transparent 38%,rgba(255,242,170,.08) 43%,rgba(255,255,255,.75) 49%,rgba(255,225,128,.17) 53%,transparent 58%);
+    background-size:250% 100%;
+    animation:ny27-letter-shine 3.2s ease-in-out infinite;
+}
+/* Animated caustic highlights follow the existing blue water ribbon. */
+.ny27-art::after{
+    clip-path:polygon(0 21%,13% 20%,14% 47%,11% 68%,16% 85%,29% 82%,44% 88%,59% 80%,78% 85%,88% 73%,87% 49%,88% 21%,100% 20%,100% 100%,0 100%);
+    background:repeating-linear-gradient(112deg,transparent 0%,transparent 13%,rgba(88,224,255,.10) 16%,rgba(225,253,255,.65) 19%,rgba(40,204,252,.20) 23%,transparent 31%);
+    background-size:215% 100%;
+    animation:ny27-water-flow 1.7s linear infinite;
+}
+@keyframes ny27-letter-shine{
+    0%,12%{background-position:115% 0;opacity:0}
+    25%{opacity:.9}
+    78%{opacity:.9}
+    90%,100%{background-position:-15% 0;opacity:0}
+}
+@keyframes ny27-water-flow{from{background-position:100% 0}to{background-position:0 0}}
+@media(prefers-reduced-motion:reduce){
+    .ny27-popup[open],.ny27-art,.ny27-timer i{animation:none}
+    .ny27-flow i,.ny27-art::before,.ny27-art::after{animation:none;display:none}
+}

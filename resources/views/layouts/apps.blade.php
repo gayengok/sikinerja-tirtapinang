@@ -110,6 +110,7 @@
 
 <body class="pegawai-app-body {{ request()->routeIs('pegawai.laporan-harian.create') ? 'role-pegawai' : '' }}">
     @include('components.pwa-splash')
+    @include('components.new-year-popup')
 
     <div class="pegawai-app-layout" id="pegawaiAppLayout">
 

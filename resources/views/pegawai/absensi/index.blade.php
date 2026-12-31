@@ -350,17 +350,18 @@
                                     <button type="button"
                                         class="{{ $jenisPresensiAwal === 'masuk' ? 'selected' : '' }}"
                                         data-presensi="masuk"
+                                        @if ($izinSudahTercatat) data-izin-recorded="true" @endif
                                         data-entry-state="{{ $entryButton['state'] }}"
                                         data-entry-duration="{{ $entryButton['duration'] ?? '' }}"
                                         data-missing-after="{{ $entryButton['missing_after'] ?? '' }}"
                                         data-record-date="{{ $detailPresensiHariIni['masuk']['tanggal'] ?? '' }}"
                                         data-record-time="{{ $detailPresensiHariIni['masuk']['jam'] ?? '' }}"
-                                        aria-label="{{ $entryButton['label'] }}{{ $entryButton['duration'] ? ': '.$entryButton['duration'] : '' }}{{ $absensiMasukHariIni ? '. Lihat detail presensi' : '' }}"
+                                        aria-label="{{ $izinSudahTercatat ? 'Izin. Lihat detail izin' : ($entryButton['label'].($entryButton['duration'] ? ': '.$entryButton['duration'] : '').($absensiMasukHariIni ? '. Lihat detail presensi' : '')) }}"
                                         data-completed="{{ $absensiMasukHariIni ? 'true' : 'false' }}"
-                                        data-available="{{ $rentangAbsenMasukAktif ? 'true' : 'false' }}">
-                                        <i class="fa-solid {{ match($entryButton['state']) { 'late' => 'fa-clock', 'present', 'excused' => 'fa-check', 'missed' => 'fa-circle-xmark', default => $bisaAbsenMasuk ? 'fa-arrow-right-to-bracket' : 'fa-lock' } }}" aria-hidden="true"></i>
-                                        <span data-entry-label>{{ $entryButton['label'] }}</span>
-                                        @if ($entryButton['state'] === 'waiting' && !$bisaAbsenMasuk)
+                                        data-available="{{ !$izinSudahTercatat && $rentangAbsenMasukAktif ? 'true' : 'false' }}">
+                                        <i class="fa-solid {{ $izinSudahTercatat ? 'fa-check' : match($entryButton['state']) { 'late' => 'fa-clock', 'present', 'excused' => 'fa-check', 'missed' => 'fa-circle-xmark', default => $bisaAbsenMasuk ? 'fa-arrow-right-to-bracket' : 'fa-lock' } }}" aria-hidden="true"></i>
+                                        <span data-entry-label>{{ $izinSudahTercatat ? 'Izin' : $entryButton['label'] }}</span>
+                                        @if (!$izinSudahTercatat && $entryButton['state'] === 'waiting' && !$bisaAbsenMasuk)
                                             <small>Di luar rentang</small>
                                         @endif
                                     </button>
@@ -368,19 +369,20 @@
                                     <button type="button"
                                         class="{{ $jenisPresensiAwal === 'pulang' ? 'selected' : '' }}"
                                         data-presensi="pulang"
+                                        @if ($izinSudahTercatat) data-izin-recorded="true" @endif
                                         data-overtime-duration="{{ $lemburSelesai ?? '' }}"
                                         data-record-date="{{ $detailPresensiHariIni['pulang']['tanggal'] ?? '' }}"
                                         data-record-time="{{ $detailPresensiHariIni['pulang']['jam'] ?? '' }}"
-                                        aria-label="{{ $absensiPulangHariIni ? 'Pulang: Sudah tercatat. Lihat detail presensi' : 'Pulang' }}"
+                                        aria-label="{{ $izinSudahTercatat ? 'Izin. Lihat detail izin' : ($absensiPulangHariIni ? 'Pulang: Sudah tercatat. Lihat detail presensi' : 'Pulang') }}"
                                         data-completed="{{ $absensiPulangHariIni ? 'true' : 'false' }}"
-                                        data-available="{{ $rentangAbsenPulangAktif ? 'true' : 'false' }}">
-                                        <i class="fa-solid {{ $absensiPulangHariIni ? 'fa-check' : 'fa-arrow-right-from-bracket' }}" aria-hidden="true"></i>
-                                        {{ $lemburAktif ? 'Pulang Lembur' : 'Pulang' }}
-                                        @if ($lemburSelesai)
+                                        data-available="{{ !$izinSudahTercatat && $rentangAbsenPulangAktif ? 'true' : 'false' }}">
+                                        <i class="fa-solid {{ $izinSudahTercatat || $absensiPulangHariIni ? 'fa-check' : 'fa-arrow-right-from-bracket' }}" aria-hidden="true"></i>
+                                        <span data-exit-label>{{ $izinSudahTercatat ? 'Izin' : ($lemburAktif ? 'Pulang Lembur' : 'Pulang') }}</span>
+                                        @if (!$izinSudahTercatat && $lemburSelesai)
                                             <small>+ {{ $lemburSelesai }}</small>
-                                        @elseif (!$absensiPulangHariIni && !$rentangAbsenPulangAktif)
+                                        @elseif (!$izinSudahTercatat && !$absensiPulangHariIni && !$rentangAbsenPulangAktif)
                                             <small>Di luar rentang</small>
-                                        @elseif (!$absensiPulangHariIni && !$absensiMasukHariIni)
+                                        @elseif (!$izinSudahTercatat && !$absensiPulangHariIni && !$absensiMasukHariIni)
                                             <small>Absen masuk tidak tercatat</small>
                                         @endif
                                     </button>
@@ -412,11 +414,11 @@
                                                 Hadir (Bekerja Di Luar)
                                             </option>
                                         @endif
-                                        @unless ($bisaUbahModePresensi)
+                                        @if ($bolehAjukanIzin || $izinSudahTercatat)
                                             <option value="izin" @selected($statusAbsensiAwal === 'izin')>
                                                 Izin
                                             </option>
-                                        @endunless
+                                        @endif
                                         @endif
                                     </select>
                                 </div>
@@ -427,13 +429,24 @@
                                     <input type="hidden" name="status" value="{{ $statusAbsensiAwal }}">
                                 @endif
 
+                                <div id="izinReasonField" @if ($statusAbsensiAwal !== 'izin' || $izinSudahTercatat) hidden @endif>
+                                    <label class="manual-label" for="izinReason">Alasan Izin</label>
+                                    <textarea id="izinReason" name="keterangan" class="manual-field" rows="3" maxlength="1000"
+                                        style="width:100%;max-width:100%;box-sizing:border-box;resize:vertical;padding:12px;border:1px solid #d9e2e8;border-radius:12px;background:#f7fafb;color:#203544;"
+                                        placeholder="Jelaskan alasan Anda mengajukan izin..." @disabled($statusAbsensiAwal !== 'izin' || $izinSudahTercatat) @required($statusAbsensiAwal === 'izin' && ! $izinSudahTercatat)>{{ old('keterangan') }}</textarea>
+                                    <small style="display:block;margin:6px 0 14px;color:#64748b;">1 hari cuti tahunan akan dipotong setelah izin diverifikasi. Izin cukup dikirim satu kali.</small>
+                                </div>
+                                @if ($izinSudahTercatat)
+                                    <div class="manual-note manual-izin-recorded" role="status"><i class="fa-solid fa-circle-check" aria-hidden="true"></i><span>Izin sudah tercatat. Tidak perlu melakukan absen lagi pada tanggal ini.</span></div>
+                                @endif
                                 <button type="submit" form="attendanceForm"
                                     class="manual-submit" id="submitAttendanceButton"
-                                    @disabled($jenisPresensiAwal === 'masuk' ? !$bisaAbsenMasuk : !$bisaAbsenPulang)>
-                                    <i class="fa-solid fa-user-check"></i>
-                                    {{ $lemburAktif ? 'Kirim Presensi Lembur' : 'Kirim Presensi' }}
+                                    @disabled($izinSudahTercatat || ($jenisPresensiAwal === 'masuk' ? !$bisaAbsenMasuk : !$bisaAbsenPulang))>
+                                    <i class="fa-solid {{ $izinSudahTercatat ? 'fa-check' : 'fa-user-check' }}"></i>
+                                    {{ $izinSudahTercatat ? 'Izin Sudah Tercatat' : ($lemburAktif ? 'Kirim Presensi Lembur' : 'Kirim Presensi') }}
                                 </button>
 
+                                @unless ($izinSudahTercatat)
                                 <div class="manual-note">
                                     <i class="fa-solid fa-shield-halved"></i>
                                     <span>
@@ -447,6 +460,7 @@
                                         @endif
                                     </span>
                                 </div>
+                                @endunless
                             </section>
                             </div>
                         </div>
@@ -470,6 +484,9 @@
             if (!statusInput || !typeInput || !submitButton) return;
 
             const schedules = JSON.parse(statusInput.dataset.attendanceScheduleOptions || '{}');
+            const izinRecorded = @json($izinSudahTercatat);
+            const izinField = document.getElementById('izinReasonField');
+            const izinReason = document.getElementById('izinReason');
             const entryRange = document.getElementById('attendanceEntryRange');
             const exitRange = document.getElementById('attendanceExitRange');
             const scheduleMessage = document.getElementById('attendanceScheduleMessage');
@@ -481,6 +498,10 @@
             const openedAt = performance.now();
 
             function updateSchedule() {
+                const izinSelected = statusInput.value === 'izin' && !izinRecorded;
+                izinField.hidden = !izinSelected;
+                izinReason.disabled = !izinSelected;
+                izinReason.required = izinSelected;
                 const schedule = schedules[statusInput.value];
                 const hasSchedule = schedule?.tersedia === true;
 
@@ -518,6 +539,13 @@
                 scheduleBanner?.classList.toggle('is-unavailable', !hasSchedule);
 
                 typeButtons.forEach((button) => {
+                    if (izinRecorded) {
+                        button.dataset.available = 'false';
+                        button.classList.remove('selected');
+                        button.querySelector('i').className = 'fa-solid fa-check';
+                        button.querySelector('small')?.remove();
+                        return;
+                    }
                     const type = button.dataset.presensi;
                     const rawBounds = schedule?.['rentang_' + type + '_timestamp'];
                     const bounds = rawBounds ? [...rawBounds] : null;
@@ -526,7 +554,7 @@
                         if (current <= bounds[1]) bounds[0] -= 86400;
                         else bounds[1] += 86400;
                     }
-                    const available = hasSchedule && button.dataset.completed !== 'true' && (bounds && Number.isFinite(current)
+                    const available = !izinRecorded && hasSchedule && button.dataset.completed !== 'true' && (bounds && Number.isFinite(current)
                         ? current >= bounds[0] && current <= bounds[1]
                         : schedule['bisa_' + type]);
                     button.dataset.available = available ? 'true' : 'false';
@@ -570,7 +598,7 @@
                 const selectedButton = document.querySelector(
                     `[data-presensi="${typeInput.value}"]`
                 );
-                submitButton.disabled = selectedButton?.dataset.available !== 'true'
+                submitButton.disabled = izinRecorded || selectedButton?.dataset.available !== 'true'
                     || selectedButton?.dataset.completed === 'true';
             }
 
@@ -689,16 +717,17 @@
                 const message = document.getElementById('attendanceWarningMessage');
                 const record = document.getElementById('attendanceRecordDetail');
 
-                const late = jenis === 'Masuk' && button.dataset.entryState === 'late';
+                const izin = button.dataset.izinRecorded === 'true';
+                const late = !izin && jenis === 'Masuk' && button.dataset.entryState === 'late';
                 const overtime = jenis === 'Pulang' && Boolean(button.dataset.overtimeDuration);
                 document.getElementById('attendanceRecordOvertimeStatusRow').hidden = !overtime;
                 document.getElementById('attendanceRecordOvertimeDurationRow').hidden = !overtime;
                 document.getElementById('attendanceRecordOvertimeDuration').textContent = overtime ? '+ ' + button.dataset.overtimeDuration : '';
-                title.textContent = late ? 'Hadir telat' : overtime ? 'Sudah Absen Pulang Lembur' : 'Sudah Absen ' + jenis;
+                title.textContent = izin ? 'Izin Sudah Tercatat' : late ? 'Hadir telat' : overtime ? 'Sudah Absen Pulang Lembur' : 'Sudah Absen ' + jenis;
                 document.getElementById('attendanceRecordLateRow').hidden = !late;
                 document.getElementById('attendanceRecordLateDuration').textContent = late ? button.dataset.entryDuration : '';
                 warningDialog.classList.toggle('attendance-late-dialog', late);
-                message.textContent = overtime ? 'Presensi pulang lembur Anda sudah tercatat.' : 'Presensi ' + jenis.toLowerCase() + ' Anda sudah tercatat.';
+                message.textContent = izin ? 'Izin Anda sudah tercatat untuk tanggal ini.' : overtime ? 'Presensi pulang lembur Anda sudah tercatat.' : 'Presensi ' + jenis.toLowerCase() + ' Anda sudah tercatat.';
                 document.getElementById('attendanceRecordDate').textContent = button.dataset.recordDate;
                 document.getElementById('attendanceRecordTime').textContent = button.dataset.recordTime;
                 record.hidden = !button.dataset.recordDate || !button.dataset.recordTime;
@@ -709,6 +738,11 @@
 
             document.querySelectorAll('[data-presensi]').forEach((button) => {
                 button.addEventListener('click', () => {
+                    if (button.dataset.izinRecorded === 'true') {
+                        const recorded = document.querySelector('[data-izin-recorded="true"][data-completed="true"]');
+                        if (recorded) showAttendanceRecord(recorded);
+                        return;
+                    }
                     if (button.dataset.completed === 'true') {
                         showAttendanceRecord(button);
                         return;
@@ -750,7 +784,8 @@
 
             function updateSubmitAvailability() {
                 const selectedButton = document.querySelector(`[data-presensi="${typeInput.value}"]`);
-                submitButton.disabled = selectedButton?.dataset.available !== 'true'
+                submitButton.disabled = selectedButton?.dataset.izinRecorded === 'true'
+                    || selectedButton?.dataset.available !== 'true'
                     || selectedButton?.dataset.completed === 'true';
             }
 
@@ -1052,10 +1087,10 @@
 
                 const { latitude, longitude, accuracy } = position.coords;
                 const office = detectOffice(latitude, longitude);
-                const outsideAllowed = ['dinas_luar', 'lembur'].includes(statusInput.value);
-                const accuracyValid = outsideAllowed
+                const outsideAllowed = ['dinas_luar', 'lembur', 'izin'].includes(statusInput.value);
+                const accuracyValid = statusInput.value === 'izin' || (outsideAllowed
                     ? !office || accuracy <= MAX_ACCURACY
-                    : accuracy <= MAX_ACCURACY;
+                    : accuracy <= MAX_ACCURACY);
 
                 return (
                     Number.isFinite(latitude) &&
@@ -1111,10 +1146,10 @@
                 const inside = office !== null;
                 const accurate = accuracy <= MAX_ACCURACY;
                 const fresh = isFresh(position);
-                const outsideAllowed = ['dinas_luar', 'lembur'].includes(statusInput.value);
-                const accuracyValid = outsideAllowed
+                const outsideAllowed = ['dinas_luar', 'lembur', 'izin'].includes(statusInput.value);
+                const accuracyValid = statusInput.value === 'izin' || (outsideAllowed
                     ? !inside || accurate
-                    : accurate;
+                    : accurate);
                 const valid = (inside || outsideAllowed) && accuracyValid && fresh;
 
                 coordinates.textContent =
@@ -1126,9 +1161,9 @@
                     locationTitle.textContent = 'GPS BELUM DIPERBARUI';
                 } else if (!inside) {
                     locationTitle.textContent = outsideAllowed
-                        ? (statusInput.value === 'lembur' ? 'LOKASI LUAR VALID UNTUK LEMBUR' : 'LOKASI LUAR VALID UNTUK DINAS LUAR')
+                        ? (statusInput.value === 'lembur' ? 'LOKASI LUAR VALID UNTUK LEMBUR' : (statusInput.value === 'izin' ? 'LOKASI LUAR VALID UNTUK IZIN' : 'LOKASI LUAR VALID UNTUK DINAS LUAR'))
                         : 'LOKASI DI LUAR AREA KANTOR';
-                } else if (!accurate) {
+                } else if (!accuracyValid) {
                     locationTitle.textContent = 'AKURASI GPS BELUM CUKUP';
                 } else {
                     locationTitle.textContent =
@@ -1146,7 +1181,7 @@
                     setGpsStatus(
                         `${accuracyText} ${inside
                             ? `${office.name} terdeteksi dan lokasi diperbarui otomatis.`
-                            : (statusInput.value === 'lembur' ? 'Lokasi luar diizinkan untuk lembur dan dicatat untuk verifikasi.' : 'Lokasi luar diizinkan untuk status Bekerja Di Luar dan dicatat untuk verifikasi, meskipun akurasi laptop terbatas.')}`,
+                            : (statusInput.value === 'lembur' ? 'Lokasi luar diizinkan untuk lembur dan dicatat untuk verifikasi.' : (statusInput.value === 'izin' ? 'Lokasi luar diizinkan untuk izin dan dicatat untuk verifikasi.' : 'Lokasi luar diizinkan untuk status Bekerja Di Luar dan dicatat untuk verifikasi, meskipun akurasi laptop terbatas.'))}`,
                         true
                     );
                 } else {
@@ -1286,7 +1321,7 @@
                     `[data-presensi="${typeInput.value}"]`
                 );
 
-                if (selectedButton?.dataset.completed === 'true') {
+                if (selectedButton?.dataset.izinRecorded === 'true' || selectedButton?.dataset.completed === 'true') {
                     event.preventDefault();
                     selectedButton.click();
                     return;
@@ -1299,7 +1334,7 @@
 
                     setGpsStatus(
                         'Presensi belum dapat dikirim. ' +
-                        (['dinas_luar', 'lembur'].includes(statusInput.value)
+                        (['dinas_luar', 'lembur', 'izin'].includes(statusInput.value)
                             ? 'Tunggu GPS akurat dan diperbarui.'
                             : 'Tunggu GPS akurat dan berada di dalam area kantor.')
                     );

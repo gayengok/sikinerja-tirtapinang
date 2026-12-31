@@ -109,7 +109,9 @@ class MutasiKuotaCuti extends Model
             self::JENIS_PENYESUAIAN_KURANG => 'Pengurangan Kuota',
             self::JENIS_KEDALUWARSA => 'Kuota Kedaluwarsa',
             self::JENIS_RESET_AKUMULASI => 'Reset Akumulasi',
-            self::JENIS_KOREKSI => 'Koreksi Kuota',
+            self::JENIS_KOREKSI => ($this->metadata['sumber'] ?? null) === 'izin_presensi'
+                ? (($this->metadata['aksi'] ?? null) === 'potong' ? 'Penggunaan Izin Presensi' : 'Pengembalian Izin Presensi')
+                : 'Koreksi Kuota',
             default => 'Tidak Diketahui',
         };
     }
